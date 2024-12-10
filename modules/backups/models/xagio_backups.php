@@ -15,6 +15,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $bs = get_option('XAGIO_BACKUP_SPEED');
             $bz = get_option('XAGIO_BACKUP_SIZE');
 
+			if (!$bs) $bs = '';
+			if (!$bz) $bz = '';
+
             wp_localize_script('xagio_backup', 'xagio_backup', [
                 'backup_speed' => [
                     'grade'      => esc_html($bs['grade']),

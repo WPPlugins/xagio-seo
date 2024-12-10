@@ -13,9 +13,6 @@ if (!class_exists('XAGIO_API')) {
                 'XAGIO_API',
                 'registerXagioRoutes'
             ]);
-
-            /** Support for new API names  */
-
             // Plugin Triggers
             add_action('deleted_plugin', [
                 'XAGIO_API',

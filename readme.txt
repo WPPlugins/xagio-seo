@@ -1,9 +1,9 @@
 === Xagio SEO ===
 Contributors: xagio
-Tags: SEO, AI SEO, Content Optimization, Schema Markup, XML Sitemaps
+Tags: SEO, AI, Content Optimization, Schema Markup, XML Sitemaps
 Requires at least: 5.4
 Tested up to: 6.7
-Stable tag: 7.0.0.4
+Stable tag: 7.0.0.5
 Requires PHP: 7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -42,6 +42,40 @@ Intelligent WordPress SEO with AI driven Analysis, Schema & Content Optimization
 
 **Q:** How often are updates released?
 **A:** We release updates regularly, including feature enhancements, bug fixes, and security patches. You can easily update directly from your WordPress admin dashboard.
+
+== Support ==
+
+For any issues or support inquiries, please visit the [Xagio Support Center](https://support.xagio.net) or contact us directly through the plugin’s support forum.
+
+== Screenshots ==
+
+1. Dashboard
+2. AI Wizard
+3. Audit Website
+4. Project Planner
+5. Projects in Project Planner
+6. Backup and Restore
+7. Niche Hunter
+8. Rescue Center
+9. Silo Builder
+
+== Changelog ==
+
+= 7.0.0.2 =
+* Initial release with AI-driven SEO analysis, content optimization, and schema management.
+
+= 7.0.0.3 =
+* Hotfix for plugin requirements to be more relaxed
+
+= 7.0.0.4 =
+* Added missing assets and images
+
+= 7.0.0.5 =
+* Small bug fixes and performance updates
+
+== Upgrade Notice ==
+
+* Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact. For major version updates, please review the release notes and changelog to understand new features and any required configuration changes.
 
 == License ==
 
@@ -157,39 +191,3 @@ This plugin relies on third-party services to provide certain functionalities. B
 – **Service URL:** [Gravatar](https://gravatar.com/)
 – **Terms of Use:** [Gravatar Terms of Service](https://wordpress.com/tos/)
 – **Privacy Policy:** [Gravatar Privacy Policy](https://automattic.com/privacy/)
-
-== Support ==
-
-For any issues or support inquiries, please visit the [Xagio Support Center](https://support.xagio.net) or contact us directly through the plugin’s support forum.
-
-== Screenshots ==
-
-1. Dashboard
-2. AI Wizard
-3. Audit Website
-4. Project Planner
-5. Projects in Project Planner
-6. Backup and Restore
-7. Niche Hunter
-8. Rescue Center
-9. Silo Builder
-
-== Changelog ==
-
-= 7.0.0.2 =
-* Initial release with AI-driven SEO analysis, content optimization, and schema management.
-
-= 7.0.0.3 =
-* Hotfix for plugin requirements to be more relaxed
-
-= 7.0.0.4 =
-* Added missing assets and images
-
-= Future Updates =
-* Integration with additional content management systems.
-* Enhanced AI algorithms for even more accurate SEO analysis.
-* Improved user interface with customizable options for advanced users.
-
-== Upgrade Notice ==
-
-* Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact. For major version updates, please review the release notes and changelog to understand new features and any required configuration changes.
