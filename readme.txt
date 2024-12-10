@@ -3,7 +3,7 @@ Contributors: xagio
 Tags: SEO, AI SEO, Content Optimization, Schema Markup, XML Sitemaps
 Requires at least: 5.4
 Tested up to: 6.7
-Stable tag: 7.0.0.3
+Stable tag: 7.0.0.4
 Requires PHP: 7.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -181,6 +181,9 @@ For any issues or support inquiries, please visit the [Xagio Support Center](htt
 
 = 7.0.0.3 =
 * Hotfix for plugin requirements to be more relaxed
+
+= 7.0.0.4 =
+* Added missing assets and images
 
 = Future Updates =
 * Integration with additional content management systems.
