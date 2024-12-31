@@ -25,7 +25,7 @@ if (!$redirect_mask) $redirect_mask = 'xredirect';
     </h2>
     <div class="xagio-header-actions">
         <button class="xagio-button xagio-button-primary create-shortcode" data-url="" data-group="Custom" data-xagio-modal="shortcodeModal"><i class="xagio-icon xagio-icon-plus"></i> Create Shortcode</button>
-        <button type="button" class="xagio-button xagio-button-primary show-filters"><i class="xagio-icon xagio-icon-filter"></i> Filters</button>
+        <button type="button" class="xagio-button xagio-button-primary show-filters"><i class="xagio-icon xagio-icon-search"></i> Search</button>
         <button type="button" class="xagio-button xagio-button-primary export-links"><i class="xagio-icon xagio-icon-download"></i> Export</button>
         <button type="button" class="xagio-button xagio-button-primary" data-xagio-modal="importLinks"><i class="xagio-icon xagio-icon-upload"></i> Import</button>
         <?php if(isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>

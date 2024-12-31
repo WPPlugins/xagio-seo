@@ -811,10 +811,7 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
             $nofollow     = isset($_POST['nofollow']) ? intval($_POST['nofollow']) : false;
 
             // Calculate offset with bounds checking
-            $offset = ($page - 1) * $length;
-            if ($offset < 0) {
-                $offset = 0;
-            }
+            $offset = $page * $length;
 
             // Set group to an empty string if 'all' is selected
             if ($group === 'all') {
@@ -831,17 +828,17 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
             }
 
             if (!empty($shortcode)) {
-                $where_conditions[] = 'shortcode = %s';
+                $where_conditions[] = 'shortcode LIKE CONCAT(CHAR(37), %s, CHAR(37))';
                 $query_values[]     = $shortcode;
             }
 
             if (!empty($title)) {
-                $where_conditions[] = 'title = %s';
+                $where_conditions[] = 'title LIKE CONCAT(CHAR(37), %s, CHAR(37))';
                 $query_values[]     = $title;
             }
 
             if (!empty($url)) {
-                $where_conditions[] = 'url = %s';
+                $where_conditions[] = 'url LIKE CONCAT(CHAR(37), %s, CHAR(37))';
                 $query_values[]     = $url;
             }
 
@@ -869,12 +866,13 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
             $count_query = "SELECT COUNT(*) as total FROM xag_shortcodes" . $where_clause;
             $total_items = $wpdb->get_var($wpdb->prepare("$count_query", $query_values));
 
+
             // Then, get the paginated results
             $query_values[] = $offset;
             $query_values[] = $length;
             $results = $wpdb->get_results(
                 $wpdb->prepare(
-                    "SELECT * FROM xag_shortcodes {$where_clause} LIMIT %d, %d",
+                    "SELECT * FROM xag_shortcodes {$where_clause} ORDER BY id DESC LIMIT %d, %d",
                     ...$query_values
                 ),
                 ARRAY_A

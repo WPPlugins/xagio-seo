@@ -732,7 +732,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             return str_replace(".", "_", $domain);
         }
 
-        private static function loadClassAndTokens($class, $classFile = false)
+        public static function loadClassAndTokens($class, $classFile = false)
         {
             $class_dir = dirname(__FILE__) . "/../ext/";
 

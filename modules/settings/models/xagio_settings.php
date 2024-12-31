@@ -516,6 +516,40 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
             }
 
+            if (isset($_POST['XAGIO_SEO_DEFAULT_TAXONOMIES'])) {
+                $XAGIO_SEO_DEFAULT_TAXONOMIES = map_deep(wp_unslash($_POST['XAGIO_SEO_DEFAULT_TAXONOMIES']), 'sanitize_text_field');
+
+                $option_name = "XAGIO_SEO_DEFAULT_TAXONOMIES";
+
+                // Get the option or initialize it
+                $option = get_option($option_name, []);
+
+                foreach ($XAGIO_SEO_DEFAULT_TAXONOMIES as $type => $fields) {
+                    if (!isset($option[$type])) {
+                        $option[$type] = [];
+                    }
+
+                    foreach ($fields as $field => $field_value) {
+                        // Sanitize field names and values
+                        $field = sanitize_text_field($field);
+
+                        if (empty($field_value)) {
+                            unset($option[$type][$field]);
+                        } else {
+                            // Sanitize as URL if field is an image, otherwise as a text field or boolean
+                            if (strpos($field, 'IMAGE') !== false) {
+                                $field_value = sanitize_url(wp_unslash($field_value));
+                            } else {
+                                $field_value = xagio_parse_bool(sanitize_text_field(wp_unslash($field_value)));
+                            }
+                            $option[$type][$field] = $field_value;
+                        }
+                    }
+                }
+                // Update the option in the database
+                update_option($option_name, $option);
+            }
+
             // Send success response
             xagio_json('success', "Operation completed!");
         }
