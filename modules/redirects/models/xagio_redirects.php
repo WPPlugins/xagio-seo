@@ -190,7 +190,7 @@ if (!class_exists('XAGIO_MODEL_REDIRECTS')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $ID = intval($_POST['id']);
+            $ID = sanitize_text_field(wp_unslash($_POST['id']));
 
             $RemoveIDs = explode(',', $ID);
 
@@ -198,12 +198,15 @@ if (!class_exists('XAGIO_MODEL_REDIRECTS')) {
                 $wpdb->delete('xag_redirects', ['id' => $i_d]);
             }
 
+            xagio_json('success', 'Selected redirects successfully deleted.');
         }
 
         public static function deleteAllRedirects()
         {
             global $wpdb;
             $wpdb->query('TRUNCATE TABLE xag_redirects');
+
+            xagio_json('success', 'All redirects successfully deleted.');
         }
 
 

@@ -372,6 +372,11 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                     return;
                 }
 
+                if (sizeof($keywords) >= 1000) {
+                    xagio_json('error', 'Maximum number of keywords allowed is 1000 per request. Please split your keywords into multiple requests.');
+                    return;
+                }
+
                 $output_array    = [];
                 $filter_keywords = [];
 
@@ -392,6 +397,20 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                     }
 
                     $keyword        = strtolower($keyword);
+
+                    // Enforce maximum character and word count
+                    if (mb_strlen($keyword) > 80) {
+                        xagio_json('error', 'Each keyword must not exceed 80 characters.<br>Keyword found: <br>"' . $keyword . '"');
+                        return;
+                    }
+
+                    $word_count = str_word_count($keyword, 0, "àáãäåçèéêëìíîïñòóôõöùúûüýÿ"); // Consider multibyte characters
+                    if ($word_count > 10) {
+                        xagio_json('error', 'Each keyword phrase must not exceed 10 words.<br>Keyword found: <br>"' . $keyword . '"');
+                        return;
+                    }
+
+
                     $output_array[] = [
                         'id'             => $id,
                         'keyword'        => $keyword,

@@ -181,7 +181,7 @@ if (!class_exists('XAGIO_CORE')) {
         public static function registerAssets()
         {
             // Register Fonts
-            wp_register_style('xagio_font_outfit', XAGIO_URL . 'assets/css/fonts/Outfit/outfit.css', [], '1.0');
+            wp_register_style('xagio_font_outfit', XAGIO_URL . 'assets/css/fonts/Outfit/outfit.css', [], XAGIO_CURRENT_VERSION);
 
             // Register all scripts that we'll load
             $vendor_scripts = glob(XAGIO_PATH . '/assets/js/vendor/*.js');
@@ -190,7 +190,7 @@ if (!class_exists('XAGIO_CORE')) {
             foreach (array_merge($vendor_scripts, $global_scripts, $page_scripts) as $script) {
                 $script      = str_replace(XAGIO_PATH . '/', '', $script);
                 $script_name = str_replace('.js', '', basename($script));
-                wp_register_script('xagio_' . $script_name, XAGIO_URL . $script, ['jquery'], '1.0', true);
+                wp_register_script('xagio_' . $script_name, XAGIO_URL . $script, ['jquery'], XAGIO_CURRENT_VERSION, true);
             }
 
             /**
@@ -225,7 +225,7 @@ if (!class_exists('XAGIO_CORE')) {
             foreach (array_merge($vendor_styles, $global_styles, $page_styles) as $style) {
                 $style      = str_replace(XAGIO_PATH . '/', '', $style);
                 $style_name = str_replace('.css', '', basename($style));
-                wp_register_style('xagio_' . $style_name, XAGIO_URL . $style, [], '1.0');
+                wp_register_style('xagio_' . $style_name, XAGIO_URL . $style, [], XAGIO_CURRENT_VERSION);
             }
         }
 

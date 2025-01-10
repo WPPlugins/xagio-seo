@@ -3456,7 +3456,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 if (balance < 1) {
 
-                    xagioNotify("danger", "You do not have enough XAGS to continue this operation. Get more by vising Shop on Xagio.net");
+                    xagioNotify("danger", "You do not have enough XAGS to perform this operation. You can either upgrade your account or buy some XAGS at the Xagio store");
 
                     btn.disable();
                     return;
@@ -3495,7 +3495,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 if (balance < 1) {
 
-                    xagioNotify("danger", "You do not have enough XAGS to continue this operation. Get more by vising Shop on Xagio.net");
+                    xagioNotify("danger", "You do not have enough Xags to perform this operation. You can either upgrade your account or buy some Xags at the Xagio store");
 
                     btn.disable();
                     return;
@@ -5228,6 +5228,10 @@ let cf_template = cf_templates[cf_default_template].data;
                 placeholder: "drop-placeholder",
                 cursorAt   : {left: 20},
                 opacity    : 0.8,
+                stop: function () {
+                    // Update tablesorter on both source and target tables
+                    $(".keywords").trigger("update");
+                }
             }).on("sortreceive", function (event, ui) {
 
                 let target = $(this);

@@ -89,15 +89,15 @@ if (!class_exists('XAGIO_MODEL_REVIEWS')) {
             $url = xagio_get_model_url(__FILE__);
 
             /** Load global CSS */
-            wp_register_style('xagio_icons', XAGIO_URL . 'assets/css/icons.css', [], '1.0');
+            wp_register_style('xagio_icons', XAGIO_URL . 'assets/css/icons.css', [], XAGIO_CURRENT_VERSION);
 
             if (XAGIO_DISABLE_REVIEW_WIDGET_CSS_JS == FALSE || XAGIO_DISABLE_REVIEW_WIDGET_CSS_JS == 0) {
-                wp_register_script('xagio_review_widget_form', $url . 'review_widget_form.js', ['jquery'], '1.0', TRUE);
+                wp_register_script('xagio_review_widget_form', $url . 'review_widget_form.js', ['jquery'], XAGIO_CURRENT_VERSION, TRUE);
             }
 
             if (XAGIO_DISABLE_REVIEW_WIDGET_CSS_JS == FALSE || XAGIO_DISABLE_REVIEW_WIDGET_CSS_JS == 0) {
-                wp_register_style('xagio_review_widget_form', $url . 'review_widget_form.css', [], '1.0');
-                wp_register_style('xagio_review_widget_display', $url . 'review_widget_display.css', [], '1.0');
+                wp_register_style('xagio_review_widget_form', $url . 'review_widget_form.css', [], XAGIO_CURRENT_VERSION);
+                wp_register_style('xagio_review_widget_display', $url . 'review_widget_display.css', [], XAGIO_CURRENT_VERSION);
             }
 
             // Enqueue Scripts

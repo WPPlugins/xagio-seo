@@ -680,7 +680,7 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
 
             } else if ($tag === 'xagio_project_keyword') {
                 // Render!
-                $a = '<a class="prs-group-keyword" href="' . $atts['url'] . '"';
+                $a = '<a class="prs-group-keyword" href="' . esc_url($atts['url']) . '"';
 
                 if ($atts['target'] === 'true')
                     $a .= ' target="_blank"';
@@ -690,7 +690,7 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
                 if ($atts['capitalize'] === 'true')
                     $atts['keyword'] = ucfirst(strtolower($atts['keyword']));
 
-                $a .= $atts['keyword'];
+                $a .= sanitize_text_field(wp_unslash($atts['keyword']));
                 $a .= '</a>';
                 return $a;
             } else {

@@ -913,8 +913,8 @@ if (!class_exists('XAGIO_MODEL_SEO')) {
 
             $google_tag = get_option('XAGIO_SEO_VERIFICATION_GOOGLE_TAG_BODY');
             if (!empty($google_tag)) {
-                wp_register_script('google-tag-manager-body', false); // We register it without a source
-                wp_enqueue_script('google-tag-manager-body'); // Enqueue the script
+                wp_register_script('google-tag-manager-body', false, [], XAGIO_CURRENT_VERSION); // We register it without a source
+                wp_enqueue_script('google-tag-manager-body', false, [], XAGIO_CURRENT_VERSION); // Enqueue the script
 
                 $xagio_comment_start = '';
                 $xagio_comment_end   = '';
@@ -959,8 +959,8 @@ if (!class_exists('XAGIO_MODEL_SEO')) {
 
             // Enqueue Google Tag Manager script
             if (!empty($google_tag)) {
-                wp_register_script('google-tag-manager', false); // We register it without a source
-                wp_enqueue_script('google-tag-manager'); // Enqueue the script
+                wp_register_script('google-tag-manager', false, [], XAGIO_CURRENT_VERSION); // We register it without a source
+                wp_enqueue_script('google-tag-manager', false, [], XAGIO_CURRENT_VERSION); // Enqueue the script
 
                 // Add the inline script depending on the condition
                 if (strlen($google_tag) > 15) {

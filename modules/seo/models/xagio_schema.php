@@ -129,7 +129,12 @@ if (!class_exists('XAGIO_MODEL_SCHEMA')) {
             }
 
             $post_id = intval($_POST['id']);
-            $schema  = get_post_meta($post_id, 'XAGIO_SEO_SCHEMA_DATA', TRUE);
+
+            if (XAGIO_MODEL_SEO::is_homepage($post_id)) {
+                $schema = get_option('XAGIO_SEO_SCHEMA_DATA');
+            } else {
+                $schema  = get_post_meta($post_id, 'XAGIO_SEO_SCHEMA_DATA', TRUE);
+            }
 
             if ($schema === FALSE || empty($schema)) {
                 xagio_json('error', 'Schema is not assigned for this page/post. Please save your page/post changes and try again.');

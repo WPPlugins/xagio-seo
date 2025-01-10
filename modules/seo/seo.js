@@ -1921,10 +1921,12 @@ let aiSchemaStatusTimeout = null;
                                     obj.value + "' required/>";
                             break;
                         case "text":
+                            obj.value = obj.value.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
                             html += "<input class='xagio-input-text-mini' name='" + fieldName + "' id='" + property +
                                     "' value='" + obj.value + "' required/>";
                             break;
                         case "textarea":
+                            obj.value = obj.value.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
                             html += "<textarea class='xagio-input-textarea' name='" + fieldName + "' id='" + property +
                                     "' required>" + obj.value + "</textarea>";
                             break;
@@ -1989,7 +1991,9 @@ let aiSchemaStatusTimeout = null;
                     $('.swSelectedType').text(type);
 
                     // Set the final name
-                    $('#swName').val($('#title').length != 0 ? $('#title').val() : $('#post-title-0').val());
+                    let finalName = $('#title').length != 0 ? $('#title').val() : $('#post-title-0').val();
+                    finalName = finalName.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+                    $('#swName').val(finalName);
 
                     // Render the fields
                     swFields.empty();

@@ -3360,6 +3360,18 @@ if (!class_exists('XAGIO_API')) {
             }
         }
 
+        public static function getRenderedSchemaData($request = null) {
+            $page_id = !empty($request->get_param('page_id')) ? intval($request->get_param('page_id')) : 0;
+
+            if ($page_id == 0) {
+                $schema = get_option('XAGIO_SEO_SCHEMA_DATA');
+            } else {
+                $schema  = get_post_meta($page_id, 'XAGIO_SEO_SCHEMA_DATA', TRUE);
+            }
+
+            xagio_json('success', 'Retrieved schema json.', $schema);
+        }
+
 
         public static function getPost($request = null)
         {

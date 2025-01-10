@@ -82,8 +82,8 @@ let selected_logs = [];
 
         loadRedirects         : function () {
             var messages = {
-                empty  : '<tr><td colspan="5">Can\'t find any active redirects.</td></tr>',
-                loading: '<tr><td colspan="5"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i> Loading ...</td></tr>'
+                empty  : '<tr><td colspan="5" class="xagio-text-center">Can\'t find any active redirects.</td></tr>',
+                loading: '<tr><td colspan="5" class="xagio-text-center"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i> Loading ...</td></tr>'
             };
             var table    = $('.table-redirects');
             var tbody    = table.find('tbody');
@@ -96,6 +96,7 @@ let selected_logs = [];
                     let redirects_total = d.data.length;
                     if (d.data.length == 0) {
                         tbody.empty().append(messages.empty);
+                        $('.total-number-of-redirects').html("");
                     } else {
                         tbody.empty();
 
@@ -205,8 +206,13 @@ let selected_logs = [];
                     if (yes) {
                         button.disable();
                         $.post(xagio_data.wp_post, 'action=xagio_delete_redirect&id=' + ids, function (d) {
-                            button.disable();
+                            button.disable().hide();
                             link.loadRedirects();
+
+                            // clear selected redirects array
+                            selected_redirects = [];
+
+                            xagioNotify(d.status, d.message);
                         });
                     }
                 });
@@ -221,6 +227,8 @@ let selected_logs = [];
                         $.post(xagio_data.wp_post, 'action=xagio_delete_all_redirects', function (d) {
                             button.disable();
                             link.loadRedirects();
+
+                            xagioNotify(d.status, d.message);
                         });
                     }
                 });

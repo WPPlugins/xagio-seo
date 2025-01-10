@@ -81,7 +81,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         </thead>
                         <tbody>
                         <tr>
-                            <td colspan="5">Can't find any active redirects.</td>
+                            <td colspan="5" class="xagio-text-center">Can't find any active redirects.</td>
                         </tr>
                         </tbody>
                     </table>
