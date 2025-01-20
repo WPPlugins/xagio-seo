@@ -1494,11 +1494,38 @@ let cf_template = cf_templates[cf_default_template].data;
                 $(document).on('click', '.sort-groups-asc', function (e) {
                     $(this).hide();
                     $('.sort-groups-desc').show();
+
+                    let groups = $('.project-groups .xagio-group');
+
+                    let sortedGroups = groups.toArray().sort(function (a, b) {
+                        let valueA = $(a).find('input[name="group_name"]').val().toLowerCase().trim();
+                        let valueB = $(b).find('input[name="group_name"]').val().toLowerCase().trim();
+
+                        return valueA.localeCompare(valueB);
+                    });
+
+                    $('.project-groups .data').empty().append(sortedGroups);
+
+                    actions.updateGrid();
+                    actions.updateElements();
                 });
 
                 $(document).on('click', '.sort-groups-desc', function (e) {
                     $(this).hide();
                     $('.sort-groups-asc').show();
+
+                    let groups = $('.project-groups .xagio-group');
+
+                    let sortedGroups = groups.toArray().sort(function (a, b) {
+                        let valueA = $(a).find('input[name="group_name"]').val().toLowerCase().trim();
+                        let valueB = $(b).find('input[name="group_name"]').val().toLowerCase().trim();
+                        return valueB.localeCompare(valueA);
+                    });
+
+                    $('.project-groups .data').empty().append(sortedGroups);
+
+                    actions.updateGrid();
+                    actions.updateElements();
                 });
 
                 $(document).on('click', '.select-all-recommended-websites', function () {
@@ -2598,6 +2625,11 @@ let cf_template = cf_templates[cf_default_template].data;
         trackRankings                : function () {
             $(document).on('click', '.track_rankings', function (e) {
                 e.preventDefault();
+
+                if (!xagio_data.connected) {
+                    xagioConnectModal();
+                    return;
+                }
 
                 let group = $(this).parents('.xagio-group');
                 let ids = [];

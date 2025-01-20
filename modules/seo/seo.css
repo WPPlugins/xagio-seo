@@ -2120,16 +2120,13 @@ a.schema-toggle-collapse {
 }
 
 pre#renderedSchema {
-    background: whitesmoke;
-    border: 1px solid gainsboro;
-    padding: 20px;
-    border-radius: 10px;
+    padding: 40px;
     margin: 0;
     white-space: pre-wrap;
 }
 
 pre#renderedSchema code.json {
-    background: whitesmoke;
+    background: #f5f7fb;
 }
 
 #wizardSchemaModal .uk-modal-footer {

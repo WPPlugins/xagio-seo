@@ -939,7 +939,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                        id="ps_seo_slider-<?php echo esc_attr($post_type) ?>"
                                                        value="<?php echo (@$miscellaneous[$post_type]['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
                                                 <div class="xagio-slider-frame">
-                                                    <span class="xagio-slider-button <?php echo (@$miscellaneous['search']['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
+                                                    <span class="xagio-slider-button <?php echo (@$miscellaneous[$post_type]['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
                                                           data-element="ps_seo_slider-<?php echo esc_attr($post_type) ?>"></span>
                                                 </div>
                                                 <p class="xagio-slider-label">Don't Index & Follow <i
@@ -1113,7 +1113,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                value="<?php echo esc_attr(get_option('XAGIO_SEO_VERIFICATION_YANDEX')); ?>"/>
 
                         <div class="xagio-flex-right xagio-margin-top-large">
-                            <button type="button" class="xagio-button xagio-button-primary xagio-save-webmaster"><i
+                            <button type="button" class="xagio-button xagio-button-primary xagio-save-scripts"><i
                                         class="xagio-icon xagio-icon-check"></i> Save Changes
                             </button>
                         </div>

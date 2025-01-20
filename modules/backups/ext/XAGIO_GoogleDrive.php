@@ -16,8 +16,8 @@ if (!class_exists('XAGIO_GoogleDrive')) {
 
         function __construct ($token)
         {
-            $this->clientId     = XAGIO_GoogleDrive_KEY;
-            $this->clientSecret = XAGIO_GoogleDrive_SECRET;
+            $this->clientId     = XAGIO_GOOGLEDRIVE_KEY;
+            $this->clientSecret = XAGIO_GOOGLEDRIVE_SECRET;
 
             $this->accessToken = $token;
 

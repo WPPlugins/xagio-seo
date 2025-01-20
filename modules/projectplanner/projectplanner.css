@@ -1483,8 +1483,13 @@ table.groupSettings tr > td:first-child + td {
 }
 
 .data > div[data-name] {
-    width: calc(50% - 40px);
+    width: calc(50% - 20px);
     margin-bottom: 40px;
+}
+
+.data > div[data-name]:nth-child(even) {
+    right: 0;
+    left: unset !important;
 }
 
 /*@media (max-width:1350px) {*/

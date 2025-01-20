@@ -159,7 +159,6 @@
         editorFooter  : null,
         init          : function () {
             scripts.initEditors();
-            scripts.updateVerifications();
         },
         refreshEditors: function () {
             cm_settings.e1.codemirror.refresh();
@@ -183,13 +182,13 @@
             $(document).on('click', '.xagio-save-scripts', function (e) {
                 e.preventDefault();
 
-                let $this = $(this);
-                $this.disable("Saving");
+                // disable both buttons
+                $(".xagio-save-scripts").disable("Saving");
 
                 let data = [
                     {
                         name : 'action',
-                        value: 'xagio_save_editors'
+                        value: 'xagio_save_scripts'
                     },
                     {
                         name : 'XAGIO_SEO_GLOBAL_SCRIPTS_HEAD',
@@ -204,47 +203,21 @@
                         value: btoa(cm_settings.e3.codemirror.getValue())
                     }
                 ];
-                $.post(xagio_data.wp_post, data, function (d) {
-                    setTimeout(function () {
-                        $this.disable();
-                        xagioNotify("success", "Setting updated.");
-                    }, 1000);
-                });
 
-            });
-
-        },
-
-        updateVerifications: function () {
-            $(document).on('click', '.xagio-save-webmaster', function (e) {
-                e.preventDefault();
-
-                let $this = $(this);
-                let parent = $this.parents('.xagio-panel');
-                $this.disable("Saving");
-
-                let data = [
-                    {
-                        name : 'action',
-                        value: 'xagio_save_verifications'
-                    }
-                ];
-
-                parent.find('.verification-input').each(function () {
-
+                $('.verification-input').each(function () {
                     data.push({
-                                  name : $(this).attr('name'),
-                                  value: btoa($(this).val())
-                              });
-
+                        name : $(this).attr('name'),
+                        value: btoa($(this).val())
+                    });
                 });
 
                 $.post(xagio_data.wp_post, data, function (d) {
                     setTimeout(function () {
-                        $this.disable();
+                        $(".xagio-save-scripts").disable();
                         xagioNotify("success", "Setting updated.");
                     }, 1000);
                 });
+
             });
 
         }

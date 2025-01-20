@@ -42,10 +42,10 @@ if (!class_exists('XAGIO_S3')) {
          * @param string $bucket S3 Bucket Name.
          */
         public function __construct(
-            string $access_key = 'AKIASOPBCLRDQ7VEN3MN',
-            string $secret_key = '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',
+            string $access_key = '',
+            string $secret_key = '',
             string $region = 'us-east-2',
-            string $bucket = 'mbs-test-bucket'
+            string $bucket = ''
         )
         {
             $this->access_key = $access_key;
@@ -436,6 +436,7 @@ if (!class_exists('XAGIO_S3')) {
                 'method'  => $method,
                 'headers' => $headers,
                 'body'    => $body,
+                'timeout' => 400,
             ];
 
             $response = wp_remote_request($endpoint, $args);

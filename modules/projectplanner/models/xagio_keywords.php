@@ -1657,7 +1657,7 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
             if ($http_code == 200) {
                 xagio_json('success', 'Keywords are added successfully!');
             } else {
-                xagio_json('error', $result);
+                xagio_json('error', 'To use this feature, you need to have a Xagio account connected with this website. Getting a Xagio account is Free!');
             }
 
             /////////////////////////////////////////////// NEW CALL

@@ -7,7 +7,7 @@
  * Slug: xagio-linkmanagement
  * Parent_Slug: xagio-dashboard
  * Icon: /assets/img/logo-menu-xagio.webp
- * JavaScript: xagio_datatables,media-upload,thickbox,xagio_google_charts,xagio_linkmanagement
+ * JavaScript: xagio_datatables,media-upload,thickbox,xagio_chart,xagio_linkmanagement
  * Css: xagio_datatables,thickbox,xagio_linkmanagement
  * Position: 9
  * Version: 1.0.0
@@ -271,7 +271,7 @@ if (!$redirect_mask) $redirect_mask = 'xredirect';
         <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
     </div>
     <div class="xagio-modal-body">
-        <div id="tracking_charts" style="width: 100%; height: 350px;"></div>
+        <canvas id="tracking_charts" style="width: 100%; height: 350px;"></canvas>
 
         <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
             <button type="button" class="xagio-button xagio-button-primary uk-button-truncate-tracking" data-xagio-close-modal><i class="xagio-icon xagio-icon-delete"></i> Reset</button>
@@ -286,7 +286,7 @@ if (!$redirect_mask) $redirect_mask = 'xredirect';
         <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
     </div>
     <div class="xagio-modal-body">
-        <div id="url_tracking_charts" style="width: 100%; height: 350px;"></div>
+        <canvas id="tracking_charts_url" style="width: 100%; height: 350px;"></canvas>
 
         <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
             <button type="button" class="xagio-button xagio-button-primary uk-button-url-truncate-tracking" data-xagio-close-modal><i class="xagio-icon xagio-icon-delete"></i> Reset</button>

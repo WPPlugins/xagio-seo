@@ -22,6 +22,7 @@ $copies    = get_option("XAGIO_BACKUP_LIMIT");
 $frequency = get_option("XAGIO_BACKUP_DATE");
 
 $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+
 ?>
 
 <div class="xagio-main-header xagio-main-header-big-gaps">
@@ -92,6 +93,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                     <option value="dropbox">Dropbox</option>
                                     <option value="googledrive">Google Drive</option>
                                     <option value="onedrive">OneDrive</option>
+                                    <option value="amazons3">Amazon S3</option>
                                 </optgroup>
                             </select>
                         </div>
@@ -267,6 +269,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             <option value="none">View Backups from...</option>
                             <optgroup label="Remote Locations">
                                 <option value="onedrive">OneDrive</option>
+                                <option value="amazons3">Amazon S3</option>
                                 <option value="googledrive">Google Drive</option>
                                 <option value="dropbox">Dropbox</option>
                             </optgroup>
@@ -462,6 +465,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             <option value="">View Backups from...</option>
                             <optgroup label="Remote Locations">
                                 <option value="onedrive">OneDrive</option>
+                                <option value="amazons3">Amazon S3</option>
                                 <option value="googledrive">Google Drive</option>
                                 <option value="dropbox">Dropbox</option>
                             </optgroup>
@@ -548,6 +552,176 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                     </div>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- Amazon S3 -->
+                        <div class="xagio-accordion xagio-margin-bottom-medium">
+
+                            <?php
+                            $amazon_s3_key    = @$tokens['amazon']['access_key'];
+                            $amazon_s3_secret = @$tokens['amazon']['secret_key'];
+                            $amazon_s3_bucket = @$tokens['amazon']['bucket'];
+                            $amazon_s3_region = @$tokens['amazon']['region'];
+                            ?>
+
+                            <h3 class="xagio-accordion-title">
+
+                                <img src="<?php echo wp_kses_post(XAGIO_URL); ?>/assets/img/logos/amazon-s3.webp"/>
+
+                                <?php if (!empty($amazon_s3_key) && !empty($amazon_s3_secret) && !empty($amazon_s3_bucket) && !empty($amazon_s3_region)): ?>
+
+                                    <span class="ribbon-wrapper authorized">
+                                        Authorized
+                                    </span>
+
+                                <?php else: ?>
+
+                                    <span class="ribbon-wrapper not-authorized">
+                                        Not Authorized
+                                    </span>
+
+                                <?php endif; ?>
+
+                            </h3>
+
+                            <div class="xagio-accordion-content">
+                                <div>
+                                    <div class="xagio-accordion-panel">
+
+                                        <p class="info-paragraph">
+                                            <b class="lg">How to connect Amazon S3?</b>
+                                            In order to use Amazon S3 Remote Storage, you need to insert your Access and
+                                            Secret keys which you can obtain <a target="_blank"
+                                                                                href="https://console.aws.amazon.com/iam/home?region=us-west-2#security_credential">here</a>.
+                                        </p>
+
+                                        <form class="backup-amazons3">
+
+                                            <input type="hidden" name="action" value="xagio_save_backup_amazons3_settings"/>
+
+                                            <div class="form-group">
+                                                <label class="">Access Key</label>
+                                                <input type="text" class="xagio-input-text-mini showHidePassword"
+                                                       name="amazon_s3_key"
+                                                       placeholder="eg. AKIAITIG7N65GQQ4W5FB"
+                                                       value="<?php echo esc_attr($amazon_s3_key); ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="">Secret Key</label>
+                                                <input type="text" class="xagio-input-text-mini showHidePassword"
+                                                       name="amazon_s3_secret"
+                                                       placeholder="eg. h/o1OAspM1v8T5s4VAiVolNUDpc7kRxNFzu4KdBn"
+                                                       value="<?php echo esc_attr($amazon_s3_secret); ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="">Bucket Name</label>
+                                                <input type="text" class="xagio-input-text-mini" name="amazon_s3_bucket"
+                                                       placeholder="eg. mybucket" value="<?php echo esc_attr($amazon_s3_bucket); ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="">Region</label>
+                                                <select class="xagio-input-select xagio-input-select-gray"
+                                                        name="amazon_s3_region">
+                                                    <option value="us-east-1" <?php echo ($amazon_s3_region == "us-east-1") ? 'selected' : '' ?>>
+                                                        US East (N. Virginia)
+                                                    </option>
+                                                    <option value="us-east-2" <?php echo ($amazon_s3_region == "us-east-2") ? 'selected' : '' ?>>
+                                                        US East (Ohio)
+                                                    </option>
+                                                    <option value="us-west-1" <?php echo ($amazon_s3_region == "us-west-1") ? 'selected' : '' ?>>
+                                                        US West (N. California)
+                                                    </option>
+                                                    <option value="us-west-2" <?php echo ($amazon_s3_region == "us-west-2") ? 'selected' : '' ?>>
+                                                        US West (Oregon)
+                                                    </option>
+                                                    <option value="af-south-1" <?php echo ($amazon_s3_region == "af-south-1") ? 'selected' : '' ?>>
+                                                        Africa (Cape Town)
+                                                    </option>
+                                                    <option value="ap-east-1" <?php echo ($amazon_s3_region == "ap-east-1") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Hong Kong)
+                                                    </option>
+                                                    <option value="ap-south-2" <?php echo ($amazon_s3_region == "ap-south-2") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Hyderabad)
+                                                    </option>
+                                                    <option value="ap-southeast-3" <?php echo ($amazon_s3_region == "ap-southeast-3") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Jakarta)
+                                                    </option>
+                                                    <option value="ap-southeast-4" <?php echo ($amazon_s3_region == "ap-southeast-4") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Melbourne)
+                                                    </option>
+                                                    <option value="ap-south-1" <?php echo ($amazon_s3_region == "ap-south-1") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Mumbai)
+                                                    </option>
+                                                    <option value="ap-northeast-3" <?php echo ($amazon_s3_region == "ap-northeast-3") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Osaka)
+                                                    </option>
+                                                    <option value="ap-northeast-2" <?php echo ($amazon_s3_region == "ap-northeast-2") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Seoul)
+                                                    </option>
+                                                    <option value="ap-southeast-1" <?php echo ($amazon_s3_region == "ap-southeast-1") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Singapore)
+                                                    </option>
+                                                    <option value="ap-southeast-2" <?php echo ($amazon_s3_region == "ap-southeast-2") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Sydney)
+                                                    </option>
+                                                    <option value="ap-northeast-1" <?php echo ($amazon_s3_region == "ap-northeast-1") ? 'selected' : '' ?>>
+                                                        Asia Pacific (Tokyo)
+                                                    </option>
+                                                    <option value="ca-central-1" <?php echo ($amazon_s3_region == "ca-central-1") ? 'selected' : '' ?>>
+                                                        Canada (Central)
+                                                    </option>
+                                                    <option value="eu-central-1" <?php echo ($amazon_s3_region == "eu-central-1") ? 'selected' : '' ?>>
+                                                        Europe (Frankfurt)
+                                                    </option>
+                                                    <option value="eu-west-1" <?php echo ($amazon_s3_region == "eu-west-1") ? 'selected' : '' ?>>
+                                                        Europe (Ireland)
+                                                    </option>
+                                                    <option value="eu-west-2" <?php echo ($amazon_s3_region == "eu-west-2") ? 'selected' : '' ?>>
+                                                        Europe (London)
+                                                    </option>
+                                                    <option value="eu-south-1" <?php echo ($amazon_s3_region == "eu-south-1") ? 'selected' : '' ?>>
+                                                        Europe (Milan)
+                                                    </option>
+                                                    <option value="eu-west-3" <?php echo ($amazon_s3_region == "eu-west-3") ? 'selected' : '' ?>>
+                                                        Europe (Paris)
+                                                    </option>
+                                                    <option value="eu-south-2" <?php echo ($amazon_s3_region == "eu-south-2") ? 'selected' : '' ?>>
+                                                        Europe (Spain)
+                                                    </option>
+                                                    <option value="eu-north-1" <?php echo ($amazon_s3_region == "eu-north-1") ? 'selected' : '' ?>>
+                                                        Europe (Stockholm)
+                                                    </option>
+                                                    <option value="eu-central-2" <?php echo ($amazon_s3_region == "eu-central-2") ? 'selected' : '' ?>>
+                                                        Europe (Zurich)
+                                                    </option>
+                                                    <option value="il-central-1" <?php echo ($amazon_s3_region == "il-central-1") ? 'selected' : '' ?>>
+                                                        Israel (Tel Aviv)
+                                                    </option>
+                                                    <option value="me-south-1" <?php echo ($amazon_s3_region == "me-south-1") ? 'selected' : '' ?>>
+                                                        Middle East (Bahrain)
+                                                    </option>
+                                                    <option value="me-central-1" <?php echo ($amazon_s3_region == "me-central-1") ? 'selected' : '' ?>>
+                                                        Middle East (UAE)
+                                                    </option>
+                                                    <option value="sa-east-1" <?php echo ($amazon_s3_region == "sa-east-1") ? 'selected' : '' ?>>
+                                                        South America (São Paulo)
+                                                    </option>
+
+                                                </select>
+                                            </div>
+
+                                            <div class="xagio-flex-right xagio-margin-top-medium">
+                                                <button type="submit"
+                                                        class="xagio-button xagio-button-primary btn-save-amazons3">
+                                                    Save & Verify
+                                                </button>
+                                            </div>
+                                        </form>
+
+                                    </div>
+                                </div>
+                            </div>
+
                         </div>
 
                         <!-- XAGIO_GoogleDrive -->
@@ -701,6 +875,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                 <option value="none">Backup Location</option>
                                 <optgroup label="Remote Locations">
                                     <option value="onedrive">OneDrive</option>
+                                    <option value="amazons3">Amazon S3</option>
                                     <option value="googledrive">Google Drive</option>
                                     <option value="dropbox">Dropbox</option>
                                 </optgroup>

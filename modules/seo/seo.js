@@ -999,7 +999,7 @@ let aiSchemaStatusTimeout = null;
                 let schemas = d.data;
 
                 if (schemas.length > 0) {
-                    let schema_html = '<div class="assigned-schema-panel">';
+                    let schema_html = '<p class="xagio-text-info">Click the schema name to open the editor.</p><div class="assigned-schema-panel">';
                     let selected = '';
                     for (let i = 0; i < schemas.length; i++) {
                         let schema = schemas[i];
@@ -1198,12 +1198,14 @@ let aiSchemaStatusTimeout = null;
                     if (d.status == 'error') {
                         xagioNotify("danger", d.message);
                     } else {
+                        let container = $(".schemaValidationResult");
+                        container.empty();
+
+                        container.append('<pre id="renderedSchema"><code class="json"></code></pre>');
+
                         let renderedSchema = $('#renderedSchema').find('code');
                         renderedSchema.html('&lt;script type="application/ld+json"&gt;' + "\n" +
                                             JSON.stringify(d.data, null, 2) + "\n" + '&lt;/script&gt;');
-
-                        let modal = $("#renderSchemasModal");
-                        modal[0].showModal();
                     }
                 });
             });
@@ -1218,6 +1220,11 @@ let aiSchemaStatusTimeout = null;
                     if (d.status == 'error') {
                         xagioNotify("danger", d.message);
                     } else {
+                        let container = $(".schemaValidationResult");
+                        container.empty();
+
+                        container.append('<div class="schemaValidationOutput">');
+
                         let schemaOutput = $('.schemaValidationOutput');
                         schemaOutput.empty();
                         if (d.data.numObjects > 0) {
@@ -1991,7 +1998,7 @@ let aiSchemaStatusTimeout = null;
                     $('.swSelectedType').text(type);
 
                     // Set the final name
-                    let finalName = $('#title').length != 0 ? $('#title').val() : $('#post-title-0').val();
+                    let finalName = search_preview.getH1();
                     finalName = finalName.replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
                     $('#swName').val(finalName);
 
@@ -4578,7 +4585,7 @@ let aiSchemaStatusTimeout = null;
             } else {
                 title = $('#prs-title').val().trim();
             }
-            return title.toLowerCase();
+            return title;
         },
         getTitleLength              : () => {
             let title = $('#XAGIO_SEO_TITLE').html();

@@ -1148,39 +1148,39 @@ if (!class_exists('XAGIO_MODEL_SEO')) {
         public static function changeMetaRobots()
         {
             $object = $GLOBALS['wp_query']->get_queried_object();
+            $robots = '';
 
             if (is_feed()) {
                 return FALSE;
             }
 
-            if (!is_object($object)) {
-                return FALSE;
+            if (is_object($object)) {
+                if (is_singular()) {
+                    $robots = XAGIO_MODEL_SEO::getRobots($object);
+
+                } else if (is_category() || is_tag() || is_tax()) {
+                    $robots = XAGIO_MODEL_SEO::getRobotsTaxonomy($object);
+
+                }
+            } else {
+                if (is_search()) {
+                    $robots = XAGIO_MODEL_SEO::getRobotsMisc();
+
+                } else if (is_author()) {
+                    $robots = XAGIO_MODEL_SEO::getRobotsMisc();
+
+                } else if (is_post_type_archive()) {
+                    $robots = XAGIO_MODEL_SEO::getRobotsMisc();
+
+                } else if (is_archive()) {
+                    $robots = XAGIO_MODEL_SEO::getRobotsMisc();
+
+                } else if (is_404()) {
+                    $robots = XAGIO_MODEL_SEO::getRobotsMisc();
+
+                }
             }
 
-            $robots = '';
-
-            if (is_singular()) {
-                $robots = XAGIO_MODEL_SEO::getRobots($object);
-
-            } else if (is_category() || is_tag() || is_tax()) {
-                $robots = XAGIO_MODEL_SEO::getRobotsTaxonomy($object);
-
-            } else if (is_search()) {
-                $robots = XAGIO_MODEL_SEO::getRobotsMisc();
-
-            } else if (is_author()) {
-                $robots = XAGIO_MODEL_SEO::getRobotsMisc();
-
-            } else if (is_post_type_archive()) {
-                $robots = XAGIO_MODEL_SEO::getRobotsMisc();
-
-            } else if (is_archive()) {
-                $robots = XAGIO_MODEL_SEO::getRobotsMisc();
-
-            } else if (is_404()) {
-                $robots = XAGIO_MODEL_SEO::getRobotsMisc();
-
-            }
 
             if (get_option('XAGIO_SEO_FORCE_NOODP') == "1") {
                 if (empty($robots)) {

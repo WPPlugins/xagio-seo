@@ -1,5 +1,6 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
+if (!defined('ABSPATH'))
+    exit; // Exit if accessed directly
 
 if (!class_exists('XAGIO_DropboxClient')) {
 
@@ -127,7 +128,7 @@ if (!class_exists('XAGIO_DropboxClient')) {
                 while ($file_pointer !== false && $file_offset < $file_size) {
                     $chunk = substr($file_pointer, $file_offset, self::UPLOAD_CHUNK_SIZE);
                     if ($file_session === null) {
-                        $session = $this->uploadCall('files/upload_session/start', array(
+                        $session      = $this->uploadCall('files/upload_session/start', array(
                             'close' => false
                         ), $chunk);
                         $file_session = $session['session_id'];
@@ -198,7 +199,7 @@ if (!class_exists('XAGIO_DropboxClient')) {
                     'Authorization'   => 'Bearer ' . $this->accessToken['access_token'],
                     'Dropbox-API-Arg' => wp_json_encode($fields),
                 ),
-                'timeout'   => 45,
+                'timeout'   => 400,
                 'sslverify' => false,
             ));
 
@@ -228,13 +229,14 @@ if (!class_exists('XAGIO_DropboxClient')) {
             $response = wp_remote_request($url, array(
                 'method'    => 'POST',
                 'headers'   => array(
-                    'Authorization'    => 'Bearer ' . $this->accessToken['access_token'],
-                    'Dropbox-API-Arg'  => wp_json_encode($fields),
-                    'Content-Type'     => 'application/octet-stream',
+                    'Authorization'   => 'Bearer ' . $this->accessToken['access_token'],
+                    'Dropbox-API-Arg' => wp_json_encode($fields),
+                    'Content-Type'    => 'application/octet-stream',
                 ),
                 'body'      => $file,
-                'timeout'   => 45,
-                'sslverify' => false, // Set to true in production for better security
+                'timeout'   => 400,
+                'sslverify' => false,
+                // Set to true in production for better security
             ));
 
             if (is_wp_error($response)) {
@@ -257,8 +259,9 @@ if (!class_exists('XAGIO_DropboxClient')) {
                     'Content-Type'  => 'application/json',
                 ),
                 'body'      => wp_json_encode($fields),
-                'timeout'   => 45,
-                'sslverify' => false, // Set to true in production for better security
+                'timeout'   => 400,
+                'sslverify' => false,
+                // Set to true in production for better security
             ));
 
             if (is_wp_error($response)) {
@@ -275,13 +278,14 @@ if (!class_exists('XAGIO_DropboxClient')) {
             $url = $this->cleanUrl('https://api.dropboxapi.com/' . $path);
 
             $response = wp_remote_post($url, array(
-                'headers' => array(
-                    'User-Agent' => 'PSv3 (SSL Connection)',
+                'headers'   => array(
+                    'User-Agent'      => 'PSv3 (SSL Connection)',
                     'Accept-Encoding' => 'gzip, deflate',
                 ),
                 'body'      => $request_data,
                 'timeout'   => 400,
-                'sslverify' => false, // Set to true in production for better security
+                'sslverify' => false,
+                // Set to true in production for better security
             ));
 
             if (is_wp_error($response)) {

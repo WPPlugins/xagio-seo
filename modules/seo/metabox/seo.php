@@ -660,7 +660,6 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE']           = !isset($meta['XAGIO_SEO_SCRIPTS_EN
         </div>
 
         <div class="xagio-panel xagio-margin-bottom-medium">
-            <h3 class="xagio-panel-title">Assigned Schema</h3>
             <?php
             $schemas         = XAGIO_MODEL_SCHEMA::getSchemas($post->ID);
 
@@ -675,12 +674,12 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE']           = !isset($meta['XAGIO_SEO_SCRIPTS_EN
                 }
             }
             ?>
+            <h3 class="xagio-panel-title">Assigned Schema (<?php echo (is_array($schemas) && sizeof($schemas) > 0) ? absint(sizeof($schemas)) : "0" ?>)</h3>
 
             <input type="hidden" name="XAGIO_SEO_SCHEMAS" id="selectedSchemas" value="<?php echo esc_attr($selectedSchemas); ?>"/>
             <div class="assigned-schemas">
 
                 <?php if (is_array($schemas) && sizeof($schemas) > 0) { ?>
-                    <p class="xagio-text-info">You have <?php echo absint(sizeof($schemas)) ?> Schema assigned to your page</p>
                     <div class="assigned-schema-panel">
                         <?php foreach ($schemas as $k => $s) {
                             ?>
@@ -966,22 +965,6 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE']           = !isset($meta['XAGIO_SEO_SCRIPTS_EN
         </div>
     </div>
 
-</dialog>
-
-<!-- Modal for displaying Rendered Schemas -->
-<dialog class="xagio-modal xagio-modal-lg" id="renderSchemasModal">
-    <div class="xagio-modal-header">
-        <h3 class="xagio-modal-title"><i class="xagio-icon xagio-icon-code"></i> Render Schema(s)</h3>
-        <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
-    </div>
-    <div class="xagio-modal-body">
-
-        <pre id="renderedSchema"><code class="json"></code></pre>
-
-        <div class="xagio-flex-right xagio-margin-top-large">
-            <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Close</button>
-        </div>
-    </div>
 </dialog>
 
 <!-- Modal for YouTube -->

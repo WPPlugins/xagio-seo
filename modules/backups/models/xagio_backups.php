@@ -108,6 +108,11 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 "saveSettings"
             ]);
 
+            add_action("admin_post_xagio_save_backup_amazons3_settings", [
+                "XAGIO_MODEL_BACKUPS",
+                "saveAmazonS3Settings"
+            ]);
+
             add_action("admin_post_xagio_get_backups", [
                 "XAGIO_MODEL_BACKUPS",
                 "getBackups"
@@ -190,6 +195,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                         xagio_jsonc(self::getBackups_GoogleDrive($domain));
                         break;
 
+                    case 'amazons3':
+                        xagio_jsonc(self::getBackups_AmazonS3($domain));
+                        break;
+
                     default:
                         xagio_json('error', 'Unknown storage method.');
                         break;
@@ -239,6 +248,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                         xagio_jsonc(self::downloadBackup_GoogleDrive($backup));
                         break;
 
+                    case 'amazons3':
+                        xagio_jsonc(self::downloadBackup_AmazonS3($id));
+                        break;
+
                     default:
                         xagio_json('error', 'Unknown storage method.');
                         break;
@@ -286,6 +299,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                     case 'googledrive':
                         xagio_jsonc(self::deleteBackup_GoogleDrive($id));
+                        break;
+
+                    case 'amazons3':
+                        xagio_jsonc(self::deleteBackup_AmazonS3($id));
                         break;
 
                     default:
@@ -422,6 +439,37 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         }
 
+        private static function downloadBackup_AmazonS3($id)
+        {
+            $tokens = self::loadClassAndTokens('XAGIO_S3');
+
+            $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
+            $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
+            $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
+            $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+
+            // if any of these is empty, return error
+            if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
+                return array(
+                    'status'  => 'error',
+                    'message' => 'Missing Amazon S3 credentials. Please fill your Amazon S3 credentials on the Settings page.'
+                );
+            }
+
+            $S3 = new XAGIO_S3(
+                $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+            );
+
+            return array(
+                'status'  => 'redirect',
+                'message' => 'Successfully retrieved backup temporary URL!',
+                'data'    => $S3->get_download_link($id)
+            );
+
+
+        }
+
+
         /*
          *  Deleting Backups
          */
@@ -534,6 +582,42 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 'status'  => 'success',
                 'message' => 'Successfully deleted backup!'
             );
+
+        }
+
+        private static function deleteBackup_AmazonS3($id)
+        {
+            $tokens = self::loadClassAndTokens('XAGIO_S3');
+
+            $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
+            $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
+            $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
+            $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+
+            // if any of these is empty, return error
+            if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
+                return array(
+                    'status'  => 'error',
+                    'message' => 'Missing Amazon S3 credentials. Please fill your Amazon S3 credentials on the Settings page.'
+                );
+            }
+
+            $S3 = new XAGIO_S3(
+                $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+            );
+
+            if ($S3->remove_file($id)) {
+                return array(
+                    'status'  => 'success',
+                    'message' => 'Successfully deleted selected backup!'
+                );
+            } else {
+                return array(
+                    'status'  => 'error',
+                    'message' => 'Failed to delete selected backup! Please remove it manually!'
+                );
+            }
+
 
         }
 
@@ -724,6 +808,72 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         }
 
+        private static function getBackups_AmazonS3($domain)
+        {
+            $tokens = self::loadClassAndTokens('XAGIO_S3');
+
+            $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
+            $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
+            $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
+            $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+
+            // if any of these is empty, return error
+            if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
+                return array(
+                    'status'  => 'error',
+                    'message' => 'Missing Amazon S3 credentials. Please fill your Amazon S3 credentials on the Settings page.'
+                );
+            }
+
+            $S3 = new XAGIO_S3(
+                $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+            );
+
+            $folder   = self::getFolderName($domain);
+            $contents = $S3->list_files($folder);
+
+            if (!is_wp_error($contents)) {
+
+                $output = array();
+
+                foreach ($contents as $file) {
+
+                    $name = str_replace($domain . '/', '', $file['Key']);
+                    if (empty($name))
+                        continue;
+
+                    $output[] = array(
+                        'file' => str_replace($domain . '/', '', $file['Key']),
+                        'size' => $file['Size'],
+                        'date' => gmdate('Y-m-d H:i:s', strtotime($file['LastModified'])),
+                        'id'   => $file['Key']
+                    );
+                }
+
+                usort($output, function ($a, $b) {
+                    if ($a['date'] == $b['date']) {
+                        return 0;
+                    }
+                    return ($a['date'] > $b['date']) ? -1 : 1;
+                });
+
+                return array(
+                    'status'  => 'success',
+                    'message' => 'Retrieved backups from Amazon S3.',
+                    'files'   => $output
+                );
+
+            } else {
+                return array(
+                    'status'  => 'error',
+                    'message' => 'Failed to list files from ' . $bucket[0] . ' Amazon S3 bucket. Please verify that your bucket exists!'
+                );
+            }
+
+
+        }
+
+
         /*
          *  Utilities
          */
@@ -768,6 +918,67 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
 
             return true;
+        }
+
+        public static function saveAmazonS3Settings()
+        {
+            error_reporting(E_ALL);
+            ini_set('display_errors', true);
+
+            // amazon_s3_key
+            // amazon_s3_secret
+            // amazon_s3_bucket
+            // amazon_s3_region
+
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            // check if AmazonS3 configuration is valid by trying to connect to the bucket
+            $backup_AmazonAccessKey = sanitize_text_field(wp_unslash($_POST["amazon_s3_key"]));
+            $backup_AmazonSecretKey = sanitize_text_field(wp_unslash($_POST["amazon_s3_secret"]));
+            $backup_AmazonBucket    = sanitize_text_field(wp_unslash($_POST["amazon_s3_bucket"]));
+            $backup_AmazonRegion    = sanitize_text_field(wp_unslash($_POST["amazon_s3_region"]));
+
+            if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
+                xagio_json('error', 'Please fill in all the fields.');
+            }
+
+            $class_dir = dirname(__FILE__) . "/../ext/";
+
+            // Include the Amazon S3 Class
+            $amazonClass = $class_dir . "XAGIO_S3.php";
+            if (!class_exists("XAGIO_S3")) {
+                require_once $amazonClass;
+            }
+
+            $S3 = new XAGIO_S3(
+                $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+            );
+
+            $domain = wp_parse_url(get_site_url(), PHP_URL_HOST);
+
+            $folder   = self::getFolderName($domain);
+            $contents = $S3->list_files($folder);
+
+            if (is_wp_error($contents)) {
+                xagio_json('error', 'Failed to connect to Amazon S3. Please check your credentials and try again.');
+            }
+
+            $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+
+            // Update the settings
+            $tokens["amazon"] = [
+                "access_key" => $backup_AmazonAccessKey,
+                "secret_key" => $backup_AmazonSecretKey,
+                "bucket"     => $backup_AmazonBucket,
+                "region"     => $backup_AmazonRegion
+            ];
+
+            update_option("XAGIO_BACKUP_SETTINGS", $tokens);
+
+            XAGIO_SYNC::updateBackupSettings();
+
+            xagio_json('success', 'Amazon S3 settings have been saved.');
+
         }
 
         public static function saveSettings()
@@ -933,7 +1144,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
 
                 if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
-                    if (!XAGIO_GoogleDrive_KEY || !XAGIO_GoogleDrive_SECRET) {
+                    if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
                         return [
                             "status"  => "error",
                             "message" => "Please synchronize your Backup Settings to obtain latest updated settings.",
@@ -1739,7 +1950,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
 
                 if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
-                    if (!XAGIO_GoogleDrive_KEY || !XAGIO_GoogleDrive_SECRET) {
+                    if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
                         return;
                     }
 
@@ -1783,6 +1994,72 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 }
             }
             /* XAGIO_GoogleDrive */
+
+            /* AMAZON S3 */
+            if ($backupLocation === "amazons3") {
+                // Include the Amazon S3 Class
+                $amazonClass = $class_dir . "XAGIO_S3.php";
+                if (!class_exists("XAGIO_S3")) {
+                    require_once $amazonClass;
+                }
+
+                $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
+                $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
+                $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
+                $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+
+                if (!empty($backup_AmazonAccessKey) && !empty($backup_AmazonSecretKey) && !empty($backup_AmazonRegion) && !empty($backup_AmazonBucket)) {
+
+                    $S3 = new XAGIO_S3(
+                        $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+                    );
+
+                    $folder   = self::getFolderName($domain);
+                    $contents = $S3->list_files($folder);
+
+                    if (!is_wp_error($contents)) {
+                        $output = [];
+
+                        foreach ($contents as $file) {
+                            $name = str_replace(
+                                $folder . "/", "", $file["Key"]
+                            );
+                            if (empty($name))
+                                continue;
+                            if (strpos($file["Key"], $folder) !== false) {
+                                $output[] = [
+                                    "file" => $name,
+                                    "size" => $file["Size"],
+                                    "date" => gmdate(
+                                        "Y-m-d H:i:s", strtotime($file['LastModified'])
+                                    ),
+                                    "id"   => $file["Key"],
+                                ];
+                            }
+                        }
+
+                        usort($output, function ($a, $b) {
+                            if ($a["date"] == $b["date"]) {
+                                return 0;
+                            }
+                            return $a["date"] > $b["date"] ? -1 : 1;
+                        });
+
+                        if (sizeof($output) > $limit) {
+                            $trimBy            = sizeof($output) - $limit;
+                            $backupsForRemoval = array_slice(
+                                $output, -$trimBy, $trimBy, true
+                            );
+
+                            // Remove backups
+                            foreach ($backupsForRemoval as $backup) {
+                                $S3->remove_file($backup["id"]);
+                            }
+                        }
+                    }
+                }
+            }
+            /* AMAZON S3 */
 
             return false;
         }
@@ -2042,7 +2319,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
 
 
-
             if (!file_exists($backupFile)) {
                 return self::handleError($createID, "Failed to create a backup. Could not zip the files.");
             }
@@ -2104,11 +2380,43 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     self::uploadToOnedrive($tokens, $backupFile, $siteName, $createID);
                     break;
                 case "googledrive":
-                    self::uploadToXAGIO_GoogleDrive($tokens, $backupFile, $siteName, $createID);
+                    self::uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID);
+                    break;
+                case "amazons3":
+                    self::uploadToAmazonS3($tokens, $backupFile, $siteName, $createID);
                     break;
                 default:
                     self::handleError($createID, "Unsupported backup location.");
                     break;
+            }
+        }
+
+        private static function uploadToAmazonS3($tokens, $backupFile, $siteName, $createID)
+        {
+            $amazonClass = dirname(__FILE__) . "/../ext/XAGIO_S3.php";
+            if (!class_exists("XAGIO_S3")) {
+                require_once $amazonClass;
+            }
+
+            $backup_AmazonAccessKey = $tokens["amazon"]["access_key"] ?? "";
+            $backup_AmazonSecretKey = $tokens["amazon"]["secret_key"] ?? "";
+            $backup_AmazonBucket    = $tokens["amazon"]["bucket"] ?? "";
+            $backup_AmazonRegion    = $tokens["amazon"]["region"] ?? "";
+
+            if (!empty($backup_AmazonAccessKey) && !empty($backup_AmazonSecretKey) && !empty($backup_AmazonBucket) && !empty($backup_AmazonRegion)) {
+
+                $S3 = new XAGIO_S3(
+                    $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+                );
+
+                $folder       = self::getFolderName($siteName);
+                $amazonOutput = $S3->upload_file($backupFile, $folder . '/' . basename($backupFile));
+
+                if (is_wp_error($amazonOutput)) {
+                    self::handleError($createID, "Failed to upload backup to Amazon S3.");
+                }
+            } else {
+                self::handleError($createID, "Please synchronize backup settings on this website before trying again.");
             }
         }
 
@@ -2160,7 +2468,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
         }
 
-        private static function uploadToXAGIO_GoogleDrive($tokens, $backupFile, $siteName, $createID)
+        private static function uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID)
         {
             $XAGIO_GoogleDriveClass = dirname(__FILE__) . "/../ext/XAGIO_GoogleDrive.php";
             if (!class_exists("XAGIO_GoogleDrive")) {
@@ -2169,7 +2477,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             $backup_XAGIO_GoogleDriveAccessToken = $tokens["googledrive"] ?? "";
 
-            if (!empty($backup_XAGIO_GoogleDriveAccessToken) && XAGIO_GoogleDrive_KEY && XAGIO_GoogleDrive_SECRET) {
+            if (!empty($backup_XAGIO_GoogleDriveAccessToken) && XAGIO_GOOGLEDRIVE_KEY && XAGIO_GOOGLEDRIVE_SECRET) {
                 $XAGIO_GoogleDriveClient = new XAGIO_GoogleDrive($backup_XAGIO_GoogleDriveAccessToken);
 
                 $XAGIO_GoogleDriveClient->CreateFolder("Xagio");
@@ -2226,30 +2534,31 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $i = 0;
 
             foreach ($tables as $table) {
-                $table = $table[0];
+                $table  = $table[0];
                 $i_file = str_pad($i, 6, "0", STR_PAD_LEFT);
 
                 // Create table structure file
-                $tableDump = "DROP TABLE IF EXISTS `{$table}`;\n";
+                $tableDump   = "DROP TABLE IF EXISTS `{$table}`;\n";
                 $createTable = $wpdb->get_row("SHOW CREATE TABLE `$table`", ARRAY_N);
-                $tableDump .= $createTable[1] . ";\n\n";
+                $tableDump   .= $createTable[1] . ";\n\n";
 
                 $wp_filesystem->put_contents(
-                    $backupFolder . "/" . $i_file . "_" . $table . ".sql",
-                    $tableDump,
-                    0777
+                    $backupFolder . "/" . $i_file . "_" . $table . ".sql", $tableDump, 0777
                 );
 
                 // Create data file and handle rows in batches
                 $sqlFilePath = $backupFolder . "/" . $i_file . "_" . $table . "_data.sql";
-                $batchSize = 1000; // Adjust based on your needs
-                $offset = 0;
+                $batchSize   = 1000; // Adjust based on your needs
+                $offset      = 0;
 
                 // Initialize the file using wp_filesystem
                 $wp_filesystem->put_contents($sqlFilePath, '', 0777);
 
                 // Open the file for appending using call_user_func_array
-                $fileHandle = call_user_func_array('fopen', array($sqlFilePath, 'a'));
+                $fileHandle = call_user_func_array('fopen', array(
+                    $sqlFilePath,
+                    'a'
+                ));
 
                 if (!$fileHandle) {
                     return false;
@@ -2259,11 +2568,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     // Get a batch of rows
                     $rows = $wpdb->get_results(
                         $wpdb->prepare(
-                            "SELECT * FROM `$table` LIMIT %d OFFSET %d",
-                            $batchSize,
-                            $offset
-                        ),
-                        ARRAY_A
+                            "SELECT * FROM `$table` LIMIT %d OFFSET %d", $batchSize, $offset
+                        ), ARRAY_A
                     );
 
                     if (empty($rows)) {
@@ -2280,14 +2586,20 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                         // Write to file when batch reaches 1MB to prevent memory buildup
                         if (strlen($insertData) > 1024 * 1024) {
-                            call_user_func_array('fwrite', array($fileHandle, $insertData));
+                            call_user_func_array('fwrite', array(
+                                $fileHandle,
+                                $insertData
+                            ));
                             $insertData = '';
                         }
                     }
 
                     // Write any remaining data
                     if (!empty($insertData)) {
-                        call_user_func_array('fwrite', array($fileHandle, $insertData));
+                        call_user_func_array('fwrite', array(
+                            $fileHandle,
+                            $insertData
+                        ));
                     }
 
                     $offset += $batchSize;
@@ -2500,14 +2812,14 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     "XAGIO_ONEDRIVE_SECRET", isset($secret_keys["onedrive"]) ? $secret_keys["onedrive"]["private"] : false
                 );
             }
-            if (!defined("XAGIO_GoogleDrive_KEY")) {
+            if (!defined("XAGIO_GOOGLEDRIVE_KEY")) {
                 define(
-                    "XAGIO_GoogleDrive_KEY", isset($secret_keys["googledrive"]) ? $secret_keys["googledrive"]["public"] : false
+                    "XAGIO_GOOGLEDRIVE_KEY", isset($secret_keys["googledrive"]) ? $secret_keys["googledrive"]["public"] : false
                 );
             }
-            if (!defined("XAGIO_GoogleDrive_SECRET")) {
+            if (!defined("XAGIO_GOOGLEDRIVE_SECRET")) {
                 define(
-                    "XAGIO_GoogleDrive_SECRET", isset($secret_keys["googledrive"]) ? $secret_keys["googledrive"]["private"] : false
+                    "XAGIO_GOOGLEDRIVE_SECRET", isset($secret_keys["googledrive"]) ? $secret_keys["googledrive"]["private"] : false
                 );
             }
             /** Backup Application Keys */

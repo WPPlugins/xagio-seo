@@ -34,6 +34,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
             <?php
         } ?>
         <a href="#" class="xagio-circle-btn xagio-circle-btn-primary view-changelog" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="View Readme"><i class="xagio-icon xagio-icon-file"></i></a>
+        <a target="_blank" data-img="<?php echo esc_url(plugins_url('xagio-seo/assets/img/logo-xagio-white-bg.png')); ?>" href="https://docs.xagio.com/" class="xagio-rounded-btn xagio-rounded-btn-primary whats-new"><i class="xagio-icon xagio-icon-question-circle"></i> Visit HelpDocs</a>
     </div>
 </div>
 

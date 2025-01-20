@@ -40,10 +40,10 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
             </ul>
 
         </div>
-        <?php if(isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
-            <a href="https://xagio.com/trial/" target="_blank" class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i> Buy XAGS</a>
-        <?php } else { ?>
+        <?php if(XAGIO_CONNECTED) { ?>
             <a href="https://xagio.com/store/" target="_blank" class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i> Buy XAGS</a>
+        <?php } else { ?>
+            <a href="https://xagio.com/?goto=upluginplan" target="_blank" class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i> TRY A XAGIO PLAN</a>
         <?php } ?>
     </div>
     <div class="xagio-header-actions">
@@ -186,12 +186,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                     </select>
                 </button>
 
-                <div class="uk-button-dropdown" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="Sort Groups">
-                    <ul id="groupSort" class="uk-subnav uk-subnav-pill">
-                        <li class="xagio-button xagio-button-primary xagio-action-button sort-groups-asc " data-uk-sort="name:asc" style="display: none">
+                <div data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="Sort Groups">
+                    <ul id="groupSort">
+                        <li class="xagio-button xagio-button-primary xagio-action-button sort-groups-asc" style="display: none">
                             <a href="#"><i class="xagio-icon xagio-icon-sort-up"></i></a>
                         </li>
-                        <li data-uk-sort="name:desc" class="xagio-button xagio-button-primary xagio-action-button sort-groups-desc ">
+                        <li class="xagio-button xagio-button-primary xagio-action-button sort-groups-desc">
                             <a href="#"><i class="xagio-icon xagio-icon-sort"></i></a>
                         </li>
                     </ul>

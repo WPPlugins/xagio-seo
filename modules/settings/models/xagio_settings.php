@@ -78,17 +78,13 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'XAGIO_MODEL_SETTINGS',
                 'saveSettings'
             ]);
-            add_action('admin_post_xagio_save_editors', [
-                'XAGIO_MODEL_SETTINGS',
-                'saveEditors'
-            ]);
             add_action('admin_post_xagio_save_defaults', [
                 'XAGIO_MODEL_SETTINGS',
                 'saveDefaults'
             ]);
-            add_action('admin_post_xagio_save_verifications', [
+            add_action('admin_post_xagio_save_scripts', [
                 'XAGIO_MODEL_SETTINGS',
-                'saveVerifications'
+                'saveScripts'
             ]);
             add_action('admin_post_xagio_save_separator', [
                 'XAGIO_MODEL_SETTINGS',
@@ -446,108 +442,51 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            if (isset($_POST['XAGIO_SEO_DEFAULT_POST_TYPES'])) {
-                $XAGIO_SEO_DEFAULT_POST_TYPES = map_deep(wp_unslash($_POST['XAGIO_SEO_DEFAULT_POST_TYPES']), 'sanitize_text_field');
+            $keysToUpdate = [
+                'XAGIO_SEO_DEFAULT_POST_TYPES',
+                'XAGIO_SEO_DEFAULT_OG',
+                'XAGIO_SEO_DEFAULT_TAXONOMIES',
+                'XAGIO_SEO_DEFAULT_MISCELLANEOUS',
+            ];
 
-                $option_name = "XAGIO_SEO_DEFAULT_POST_TYPES";
+            foreach ($keysToUpdate as $optionKey) {
+                if (!isset($_POST[$optionKey])) {
+                    continue;
+                }
 
-                // Get the option or initialize it
-                $option = get_option($option_name, []);
+                // Retrieve and sanitize posted data
+                $postedData = map_deep(wp_unslash($_POST[$optionKey]), 'sanitize_text_field');
 
-                foreach ($XAGIO_SEO_DEFAULT_POST_TYPES as $type => $fields) {
+                $option = get_option($optionKey, []);
+
+                foreach ($postedData as $type => $fields) {
+
                     if (!isset($option[$type])) {
                         $option[$type] = [];
                     }
 
-                    foreach ($fields as $field => $field_value) {
-                        // Sanitize field names and values
+                    // Process each field
+                    foreach ($fields as $field => $value) {
+                        // Always sanitize the field name
                         $field = sanitize_text_field($field);
 
-                        if (empty($field_value)) {
+                        if (empty($value)) {
                             unset($option[$type][$field]);
                         } else {
-                            // Sanitize as URL if field is an image, otherwise as a text field or boolean
+                            // Check if it's an "IMAGE" field to sanitize as a URL
                             if (strpos($field, 'IMAGE') !== false) {
-                                $field_value = sanitize_url(wp_unslash($field_value));
+                                $value = sanitize_url(wp_unslash($value));
                             } else {
-                                $field_value = xagio_parse_bool(sanitize_text_field(wp_unslash($field_value)));
+                                // Otherwise parse as boolean or treat as text
+                                $value = xagio_parse_bool(sanitize_text_field(wp_unslash($value)));
                             }
-                            $option[$type][$field] = $field_value;
+                            $option[$type][$field] = $value;
                         }
                     }
                 }
+
                 // Update the option in the database
-                update_option($option_name, $option);
-            }
-
-            if (isset($_POST['XAGIO_SEO_DEFAULT_OG'])) {
-
-                $XAGIO_SEO_DEFAULT_OG = map_deep(wp_unslash($_POST['XAGIO_SEO_DEFAULT_OG']), 'sanitize_text_field');
-
-                $option_name = "XAGIO_SEO_DEFAULT_OG";
-
-                // Get the option or initialize it
-                $option = get_option($option_name, []);
-
-                foreach ($XAGIO_SEO_DEFAULT_OG as $type => $fields) {
-                    if (!isset($option[$type])) {
-                        $option[$type] = [];
-                    }
-
-                    foreach ($fields as $field => $field_value) {
-                        // Sanitize field names and values
-                        $field = sanitize_text_field($field);
-
-                        if (empty($field_value)) {
-                            unset($option[$type][$field]);
-                        } else {
-                            // Sanitize as URL if field is an image, otherwise as a text field or boolean
-                            if (strpos($field, 'IMAGE') !== false) {
-                                $field_value = sanitize_url(wp_unslash($field_value));
-                            } else {
-                                $field_value = xagio_parse_bool(sanitize_text_field(wp_unslash($field_value)));
-                            }
-                            $option[$type][$field] = $field_value;
-                        }
-                    }
-                }
-                // Update the option in the database
-                update_option($option_name, $option);
-
-            }
-
-            if (isset($_POST['XAGIO_SEO_DEFAULT_TAXONOMIES'])) {
-                $XAGIO_SEO_DEFAULT_TAXONOMIES = map_deep(wp_unslash($_POST['XAGIO_SEO_DEFAULT_TAXONOMIES']), 'sanitize_text_field');
-
-                $option_name = "XAGIO_SEO_DEFAULT_TAXONOMIES";
-
-                // Get the option or initialize it
-                $option = get_option($option_name, []);
-
-                foreach ($XAGIO_SEO_DEFAULT_TAXONOMIES as $type => $fields) {
-                    if (!isset($option[$type])) {
-                        $option[$type] = [];
-                    }
-
-                    foreach ($fields as $field => $field_value) {
-                        // Sanitize field names and values
-                        $field = sanitize_text_field($field);
-
-                        if (empty($field_value)) {
-                            unset($option[$type][$field]);
-                        } else {
-                            // Sanitize as URL if field is an image, otherwise as a text field or boolean
-                            if (strpos($field, 'IMAGE') !== false) {
-                                $field_value = sanitize_url(wp_unslash($field_value));
-                            } else {
-                                $field_value = xagio_parse_bool(sanitize_text_field(wp_unslash($field_value)));
-                            }
-                            $option[$type][$field] = $field_value;
-                        }
-                    }
-                }
-                // Update the option in the database
-                update_option($option_name, $option);
+                update_option($optionKey, $option);
             }
 
             // Send success response
@@ -555,10 +494,35 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
         }
 
 
-        public static function saveVerifications()
+        public static function saveScripts()
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
+            $allowed_tags = [
+                'script' => [
+                    'type' => true,
+                    'src'  => true
+                ]
+            ];
+
+            // SAVE GLOBAL SCRIPTS
+            // Process each POST field individually and safely
+            if (isset($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_HEAD'])) {
+                $XAGIO_SEO_GLOBAL_SCRIPTS_HEAD = base64_decode(wp_kses(wp_unslash($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_HEAD']), $allowed_tags));
+                update_option('XAGIO_SEO_GLOBAL_SCRIPTS_HEAD', $XAGIO_SEO_GLOBAL_SCRIPTS_HEAD);
+            }
+
+            if (isset($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_BODY'])) {
+                $XAGIO_SEO_GLOBAL_SCRIPTS_BODY = base64_decode(wp_kses(wp_unslash($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_BODY']), $allowed_tags));
+                update_option('XAGIO_SEO_GLOBAL_SCRIPTS_BODY', $XAGIO_SEO_GLOBAL_SCRIPTS_BODY);
+            }
+
+            if (isset($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER'])) {
+                $XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER = base64_decode(wp_kses(wp_unslash($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER']), $allowed_tags));
+                update_option('XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER', $XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER);
+            }
+
+            // SAVE WEBMASTER SCRIPTS
             // Process each POST field individually and safely
             if (isset($_POST['XAGIO_SEO_VERIFICATION_GOOGLE'])) {
                 $XAGIO_SEO_VERIFICATION_GOOGLE = base64_decode(sanitize_text_field(wp_unslash($_POST['XAGIO_SEO_VERIFICATION_GOOGLE'])));
@@ -603,39 +567,6 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             // Return a success message
             xagio_json('success', "Operation completed!");
         }
-
-
-        public static function saveEditors()
-        {
-            check_ajax_referer('xagio_nonce', '_xagio_nonce');
-
-            $allowed_tags = [
-                'script' => [
-                    'type' => true,
-                    'src'  => true
-                ]
-            ];
-
-            // Process each POST field individually and safely
-            if (isset($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_HEAD'])) {
-                $XAGIO_SEO_GLOBAL_SCRIPTS_HEAD = base64_decode(wp_kses(wp_unslash($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_HEAD']), $allowed_tags));
-                update_option('XAGIO_SEO_GLOBAL_SCRIPTS_HEAD', $XAGIO_SEO_GLOBAL_SCRIPTS_HEAD);
-            }
-
-            if (isset($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_BODY'])) {
-                $XAGIO_SEO_GLOBAL_SCRIPTS_BODY = base64_decode(wp_kses(wp_unslash($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_BODY']), $allowed_tags));
-                update_option('XAGIO_SEO_GLOBAL_SCRIPTS_BODY', $XAGIO_SEO_GLOBAL_SCRIPTS_BODY);
-            }
-
-            if (isset($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER'])) {
-                $XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER = base64_decode(wp_kses(wp_unslash($_POST['XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER']), $allowed_tags));
-                update_option('XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER', $XAGIO_SEO_GLOBAL_SCRIPTS_FOOTER);
-            }
-
-            // Return a success message
-            xagio_json('success', "Operation completed!");
-        }
-
 
         public static function saveSettings()
         {
