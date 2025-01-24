@@ -1005,6 +1005,18 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             update_option("XAGIO_BACKUP_LIMIT", $copies);
             update_option("XAGIO_BACKUP_DATE", $frequency);
 
+
+            if ($frequency == 'never') {
+                $next_timestamp = wp_next_scheduled('xagio_doBackup');
+                if ($next_timestamp !== false) {
+                    wp_unschedule_event($next_timestamp, 'xagio_doBackup');
+                }
+            } else {
+                if (!wp_next_scheduled('xagio_doBackup')) {
+                    wp_schedule_event(time(), $frequency, 'xagio_doBackup');
+                }
+            }
+
             XAGIO_SYNC::updateBackupSettings();
 
             xagio_json('success', 'Backup settings have been saved.');
@@ -2251,143 +2263,135 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         // Function that handles the overall backup process
         public static function doBackup($type = "full")
         {
-            // Update keys first
-            XAGIO_SYNC::getBackupSettings();
+            try {
+                // Update keys first
+                XAGIO_SYNC::getBackupSettings();
 
-            $createID       = isset($_POST['create_id']) ? intval($_POST["create_id"]) : 0;
-            $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
-            $tokens         = get_option("XAGIO_BACKUP_SETTINGS");
+                $createID       = isset($_POST['create_id']) ? intval($_POST["create_id"]) : 0;
+                $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
+                $tokens         = get_option("XAGIO_BACKUP_SETTINGS");
 
-            // Check if tokens and location are set
-            if (empty($tokens) || empty($backupLocation) || $backupLocation == "none") {
-                $message = "Please set your Storage Method and credentials for the preferred method.";
-                return self::handleError($createID, $message);
-            }
+                // Check if tokens and location are set
+                if (empty($tokens) || empty($backupLocation) || $backupLocation == "none") {
+                    $message = "Please set your Storage Method and credentials for the preferred method.";
+                    return self::handleOutput($createID, 'error', $message);
+                }
 
-            // Check and create backup folder if necessary
-            $backupFolder = XAGIO_PATH . "/backups";
-            if (!file_exists($backupFolder)) {
-                xagio_mkdir($backupFolder);
-            }
+                // Check and create backup folder if necessary
+                $backupFolder = XAGIO_PATH . "/backups";
+                if (!file_exists($backupFolder)) {
+                    xagio_mkdir($backupFolder);
+                }
 
-            // WordPress Directory and Backup Names
-            $wordPressHomeDir = ABSPATH;
-            $siteName         = self::getName(site_url());
-            $backupName       = $siteName . "_backup_{$type}_" . gmdate("m-d-Y_H-i");
-            $backupFile       = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
-            $backupSQL        = $wordPressHomeDir . "mysql.zip";
+                // WordPress Directory and Backup Names
+                $wordPressHomeDir = ABSPATH;
+                $siteName         = self::getName(site_url());
+                $backupName       = $siteName . "_backup_{$type}_" . gmdate("m-d-Y_H-i");
+                $backupFile       = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
+                $backupSQL        = $wordPressHomeDir . "mysql.zip";
 
-            if ($type == "full" || $type == "mysql") {
+                if ($type == "full" || $type == "mysql") {
 
-                if (file_exists($backupSQL)) {
+                    if (file_exists($backupSQL)) {
+                        wp_delete_file($backupSQL);
+                    }
+
+                    // Start the MySQL backup process
+                    $output = self::doBackupMySQL($backupSQL);
+                    if (!$output) {
+                        return self::handleOutput($createID, "error", "Failed to create database backup. Make sure you have enough space on the disk, or write permissions.");
+                    }
+
+                }
+
+                if ($type == "full" || $type == "files") {
+                    $listOfFilesAndFolders = self::excludeFromFiles(glob($wordPressHomeDir . "*"));
+
+                    if (!class_exists("xagio_ZipArchiveX")) {
+                        return self::handleOutput($createID, "error", "ZipArchive is not installed.");
+                    }
+
+                    $archive = new xagio_ZipArchiveX();
+                    if ($archive->open($backupFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                        return self::handleOutput($createID, "error", "Cannot create zip archive! Make sure that you have write permissions!");
+                    }
+
+                    $archive->pack($listOfFilesAndFolders, $wordPressHomeDir);
+                    $archive->close();
+
+                } else if ($type == "mysql") {
+
+                    xagio_rename($backupSQL, $backupFile);
+
+                }
+
+
+                if (!file_exists($backupFile)) {
+                    return self::handleOutput($createID, "error", "Failed to create a backup. Could not zip the files.");
+                }
+
+                if ($type == "full" || $type == "mysql") {
+                    // Remove the MySQL backup from Root Dir
                     wp_delete_file($backupSQL);
                 }
 
-                // Start the MySQL backup process
-                $output = self::doBackupMySQL($backupSQL);
-                if (!$output) {
-                    return [
-                        "status"  => "error",
-                        "message" => "Failed to create backup. Make sure you have enough space on the disk, or write permissions."
-                    ];
+                // Start uploading the backup to the remote server
+                $upload_status = self::uploadToRemoteServer($backupLocation, $tokens, $backupFile, $siteName, $createID);
+
+                // Remove the files backup
+                wp_delete_file($backupFile);
+
+                // Check if upload was successful
+                if ($upload_status !== true) {
+                    return self::handleOutput($createID, 'error', $upload_status);
                 }
 
-            }
+                // Trim backups
+                self::trimBackups();
 
-            if ($type == "full" || $type == "files") {
-                $listOfFilesAndFolders = self::excludeFromFiles(glob($wordPressHomeDir . "*"));
+                return self::handleOutput($createID, 'success', 'Backup successfully created.');
 
-                if (!class_exists("xagio_ZipArchiveX")) {
-                    return [
-                        "status"  => "error",
-                        "message" => "ZipArchive is not installed."
-                    ];
-                }
+            } catch (Exception $ex) {
 
-                $archive = new xagio_ZipArchiveX();
-                if ($archive->open($backupFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-                    return self::handleError($createID, "Cannot create zip archive! Make sure that you have write permissions!");
-                }
-
-                $archive->pack($listOfFilesAndFolders, $wordPressHomeDir);
-                $archive->close();
-
-            } else if ($type == "mysql") {
-
-                xagio_rename($backupSQL, $backupFile);
+                return self::handleOutput($createID, 'error', 'Backup failed. Error: ' . $ex->getMessage());
 
             }
-
-
-            if (!file_exists($backupFile)) {
-                return self::handleError($createID, "Failed to create a backup. Could not zip the files.");
-            }
-
-            if ($type == "full" || $type == "mysql") {
-                // Remove the MySQL backup from Root Dir
-                wp_delete_file($backupSQL);
-            }
-
-            // Start uploading the backup to the remote server
-            self::uploadToRemoteServer($backupLocation, $tokens, $backupFile, $siteName, $createID);
-
-            // Remove the files backup
-            wp_delete_file($backupFile);
-
-            // Trim backups
-            self::trimBackups();
-
-            if ($createID == "0") {
-                self::sendCronBackupLogs("success | Backup successfully created.", "Backup successfully created.");
-                return [
-                    "status"  => "success",
-                    "message" => "Backup successfully created."
-                ];
-            } else {
-                XAGIO_API::apiRequest("backups", "POST", [
-                    "message"   => "Backup successfully created.",
-                    "create_id" => $createID
-                ]);
-            }
-
-            return false;
         }
 
-        private static function handleError($createID, $message)
+        private static function handleOutput($createID, $status, $message)
         {
-            if ($createID === "0") {
-                self::sendCronBackupLogs("Error", $message);
-                return [
-                    "status"  => "error",
-                    "message" => $message
-                ];
-            } else {
-                XAGIO_API::apiRequest("backups", "POST", [
-                    "message"   => $message,
-                    "create_id" => $createID
-                ]);
+            $domain = wp_parse_url(site_url(), PHP_URL_HOST);
+            $data   = [
+                "status"  => $status,
+                "message" => $message,
+                "domain"  => $domain
+            ];
+
+            if ($createID != "0") {
+                $data["create_id"] = $createID;
             }
-            return $message;
+
+            XAGIO_API::apiRequest("backups", "POST", $data);
+
+            return [
+                "status"  => $status,
+                "message" => $message
+            ];
         }
 
         private static function uploadToRemoteServer($backupLocation, $tokens, $backupFile, $siteName, $createID)
         {
             switch ($backupLocation) {
                 case "dropbox":
-                    self::uploadToDropbox($tokens, $backupFile, $siteName, $createID);
-                    break;
+                    return self::uploadToDropbox($tokens, $backupFile, $siteName, $createID);
                 case "onedrive":
-                    self::uploadToOnedrive($tokens, $backupFile, $siteName, $createID);
-                    break;
+                    return self::uploadToOnedrive($tokens, $backupFile, $siteName, $createID);
                 case "googledrive":
-                    self::uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID);
-                    break;
+                    return self::uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID);
                 case "amazons3":
-                    self::uploadToAmazonS3($tokens, $backupFile, $siteName, $createID);
-                    break;
+                    return self::uploadToAmazonS3($tokens, $backupFile, $siteName, $createID);
                 default:
-                    self::handleError($createID, "Unsupported backup location.");
-                    break;
+                    return self::handleOutput($createID, "error", "Unsupported backup location.");
             }
         }
 
@@ -2413,10 +2417,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $amazonOutput = $S3->upload_file($backupFile, $folder . '/' . basename($backupFile));
 
                 if (is_wp_error($amazonOutput)) {
-                    self::handleError($createID, "Failed to upload backup to Amazon S3.");
+                    return $amazonOutput->get_error_message( 's3_upload_error' );
                 }
+
+                return true;
+
             } else {
-                self::handleError($createID, "Please synchronize backup settings on this website before trying again.");
+                return "Amazon S3 credentials are invalid. Make sure your website is synchronized, or try to reauthorize Amazon S3 on Xagio Cloud.";
             }
         }
 
@@ -2436,10 +2443,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $dropboxOutput = $XAGIO_DropboxClient->Upload($backupFile, "/" . $siteName);
 
                 if (isset($dropboxOutput["error_summary"])) {
-                    self::handleError($createID, "Failed to upload backup to Dropbox. Info: " . $dropboxOutput["error_summary"]);
+                    return "Failed to upload backup to Dropbox. Info: " . $dropboxOutput["error_summary"];
                 }
+
+                return true;
+
             } else {
-                self::handleError($createID, "Please synchronize backup settings on this website before trying again.");
+                return "Dropbox credentials are invalid. Make sure your website is synchronized, or try to reauthorize Dropbox on Xagio Cloud.";
             }
         }
 
@@ -2461,10 +2471,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $onedriveOutput = $XAGIO_OnedriveClient->upload($backupFile);
 
                 if (isset($onedriveOutput["error"])) {
-                    self::handleError($createID, "Failed to upload backup to OneDrive. Info: " . $onedriveOutput["error"]["message"]);
+                    return "Failed to upload backup to OneDrive. Info: " . $onedriveOutput["error"]["message"];
                 }
+
+                return true;
+
             } else {
-                self::handleError($createID, "Please synchronize backup settings on this website before trying again.");
+                return "OneDrive credentials are invalid. Make sure your website is synchronized, or try to reauthorize OneDrive on Xagio Cloud.";
             }
         }
 
@@ -2485,23 +2498,14 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $XAGIO_GoogleDriveOutput = $XAGIO_GoogleDriveClient->Upload($backupFile, $siteName);
 
                 if (isset($XAGIO_GoogleDriveOutput["error"])) {
-                    self::handleError($createID, "Failed to upload backup to Google Drive. Info: " . $XAGIO_GoogleDriveOutput["errors"][0]["message"]);
+                    return "Failed to upload backup to Google Drive. Info: " . $XAGIO_GoogleDriveOutput["errors"][0]["message"];
                 }
+
+                return true;
+
             } else {
-                self::handleError($createID, "Please synchronize backup settings on this website before trying again.");
+                return "GoogleDrive credentials are invalid. Make sure your website is synchronized, or try to reauthorize GoogleDrive on Xagio Cloud.";
             }
-        }
-
-        // Function that will send Cron backup logs to panel
-        public static function sendCronBackupLogs($status, $message)
-        {
-            $domainName = self::getName(site_url(), "only_host");
-
-            XAGIO_API::apiRequest($endpoint = "backups", $method = "POST", [
-                "status"  => $status,
-                "message" => $message,
-                "domain"  => $domainName,
-            ]);
         }
 
         // Function that handle MySQL backup

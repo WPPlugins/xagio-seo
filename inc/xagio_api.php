@@ -143,11 +143,12 @@ if (!class_exists('XAGIO_API')) {
         {
             // General API request route
             register_rest_route(
-                'xagio-seo/v1',
-                '/api',
-                [
-                    'methods'  => 'POST',
-                    'callback' => ['XAGIO_API', 'handleRequest'],
+                'xagio-seo/v1', '/api', [
+                    'methods'             => 'POST',
+                    'callback'            => [
+                        'XAGIO_API',
+                        'handleRequest'
+                    ],
 
                     // Permission callback to verify either:
                     //  - The user is already logged in (and is super admin), OR
@@ -163,9 +164,7 @@ if (!class_exists('XAGIO_API')) {
                         $authHeader = $request->get_header('x-xagio-auth');
                         if (empty($authHeader)) {
                             return new WP_Error(
-                                'missing_auth_header',
-                                'X-Xagio-Auth header is missing.',
-                                ['status' => 401]
+                                'missing_auth_header', 'X-Xagio-Auth header is missing.', ['status' => 401]
                             );
                         }
 
@@ -173,9 +172,7 @@ if (!class_exists('XAGIO_API')) {
                         $decoded = base64_decode($authHeader, true);
                         if ($decoded === false) {
                             return new WP_Error(
-                                'invalid_base64',
-                                'Invalid X-Xagio-Auth header (not valid Base64).',
-                                ['status' => 401]
+                                'invalid_base64', 'Invalid X-Xagio-Auth header (not valid Base64).', ['status' => 401]
                             );
                         }
 
@@ -183,9 +180,7 @@ if (!class_exists('XAGIO_API')) {
                         $parts = explode(':', $decoded, 2);
                         if (count($parts) !== 2) {
                             return new WP_Error(
-                                'invalid_credentials_format',
-                                'Could not parse username:password from X-Xagio-Auth header.',
-                                ['status' => 401]
+                                'invalid_credentials_format', 'Could not parse username:password from X-Xagio-Auth header.', ['status' => 401]
                             );
                         }
 
@@ -197,16 +192,11 @@ if (!class_exists('XAGIO_API')) {
                         // If normal credential check fails, try application passwords (if available)
                         if (is_wp_error($user)) {
                             // Check if WordPress Application Passwords are enabled (introduced in WP 5.6+)
-                            if (
-                                function_exists('wp_is_application_passwords_available') &&
-                                wp_is_application_passwords_available()
-                            ) {
+                            if (function_exists('wp_is_application_passwords_available') && wp_is_application_passwords_available()) {
                                 $app_user = wp_authenticate_application_password(null, $username, $password);
                                 if (is_wp_error($app_user)) {
                                     return new WP_Error(
-                                        'authentication_failed',
-                                        'Invalid username or password (normal or app password).',
-                                        ['status' => 401]
+                                        'authentication_failed', 'Invalid username or password (normal or app password).', ['status' => 401]
                                     );
                                 }
                                 // If we get here, the user is authenticated using an app password
@@ -214,9 +204,7 @@ if (!class_exists('XAGIO_API')) {
                             } else {
                                 // App passwords not available or also invalid
                                 return new WP_Error(
-                                    'authentication_failed',
-                                    'Invalid username or password (normal credentials).',
-                                    ['status' => 401]
+                                    'authentication_failed', 'Invalid username or password (normal credentials).', ['status' => 401]
                                 );
                             }
                         }
@@ -227,9 +215,7 @@ if (!class_exists('XAGIO_API')) {
                         // 5. Check if the newly authenticated user is a super admin
                         if (!is_super_admin($user->ID)) {
                             return new WP_Error(
-                                'permission_denied',
-                                'You do not have the required privileges.',
-                                ['status' => 403]
+                                'permission_denied', 'You do not have the required privileges.', ['status' => 403]
                             );
                         }
 
@@ -1249,8 +1235,6 @@ if (!class_exists('XAGIO_API')) {
          */
         public static function setBackupDate($request = null)
         {
-
-
             // Sanitize the backup date
             $backup_date = !empty($request->get_param('backup_date')) ? sanitize_text_field(wp_unslash($request->get_param('backup_date'))) : '';
 
@@ -1264,6 +1248,7 @@ if (!class_exists('XAGIO_API')) {
                     if (!wp_next_scheduled('xagio_doBackup')) {
                         XAGIO_SYNC::getBackupSettings();
                         wp_schedule_event(time(), $backup_date, 'xagio_doBackup');
+                        XAGIO_SYNC::updateBackupSettings();
                     }
                 }
 
@@ -1272,7 +1257,6 @@ if (!class_exists('XAGIO_API')) {
                 xagio_json('error', 'Invalid Backup Date value!');
             }
         }
-
 
         /**
          * Deactivate Plugin - From Panel
@@ -1897,7 +1881,7 @@ if (!class_exists('XAGIO_API')) {
             ]);
 
             // Merge comments to delete
-//            $comments_to_delete = array_merge($pending_comments, $spam_comments);
+            //            $comments_to_delete = array_merge($pending_comments, $spam_comments);
 
             // If there are comments to delete, proceed with deletion
             if (!empty($comments_to_delete)) {
@@ -2356,6 +2340,8 @@ if (!class_exists('XAGIO_API')) {
                     'old_features'     => get_option('XAGIO_FEATURES'),
                     'admin_post'       => XAGIO_MODEL_SETTINGS::getApiUrl(),
                     'ip_address'       => XAGIO_IP_ADDRESS,
+                    'timezone'         => wp_timezone_string(),
+                    'next_backup'      => wp_next_scheduled('xagio_doBackup')
                 ]);
 
             } catch (Exception $e) {
@@ -2368,8 +2354,6 @@ if (!class_exists('XAGIO_API')) {
          */
         public static function dailySyncPRT($request = null)
         {
-
-
             try {
                 // Check if prtData is set and is an array
                 if (empty($request->get_param('prtData')) || !is_array($request->get_param('prtData'))) {
@@ -3235,7 +3219,7 @@ if (!class_exists('XAGIO_API')) {
                 if ($renderedSchemas !== false) {
                     if ($TYPE === 'post') {
                         if ($ID !== 0) {
-                            if(XAGIO_MODEL_SEO::is_homepage($ID)) {
+                            if (XAGIO_MODEL_SEO::is_homepage($ID)) {
                                 update_option('XAGIO_SEO_SCHEMA_META', $renderedSchemas['meta']);
                                 update_option('XAGIO_SEO_SCHEMA_DATA', $renderedSchemas['data']);
                             }
@@ -3360,13 +3344,14 @@ if (!class_exists('XAGIO_API')) {
             }
         }
 
-        public static function getRenderedSchemaData($request = null) {
+        public static function getRenderedSchemaData($request = null)
+        {
             $page_id = !empty($request->get_param('page_id')) ? intval($request->get_param('page_id')) : 0;
 
             if ($page_id == 0) {
                 $schema = get_option('XAGIO_SEO_SCHEMA_DATA');
             } else {
-                $schema  = get_post_meta($page_id, 'XAGIO_SEO_SCHEMA_DATA', TRUE);
+                $schema = get_post_meta($page_id, 'XAGIO_SEO_SCHEMA_DATA', TRUE);
             }
 
             xagio_json('success', 'Retrieved schema json.', $schema);

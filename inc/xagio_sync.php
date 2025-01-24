@@ -52,8 +52,8 @@ if (!class_exists('XAGIO_SYNC')) {
             $http_code = 0;
             $result    = XAGIO_API::apiRequest(
                 $endpoint = 'info', $method = 'GET', [
-                    'type' => 'account',
-                ], $http_code
+                'type' => 'account',
+            ], $http_code
             );
 
             if ($http_code == 200) {
@@ -67,8 +67,8 @@ if (!class_exists('XAGIO_SYNC')) {
             $http_code = 0;
             $result    = XAGIO_API::apiRequest(
                 $endpoint = 'info', $method = 'GET', [
-                    'type' => 'shared_scripts',
-                ], $http_code
+                'type' => 'shared_scripts',
+            ], $http_code
             );
 
             if ($http_code == 200) {
@@ -81,8 +81,8 @@ if (!class_exists('XAGIO_SYNC')) {
             $http_code = 0;
             $result    = XAGIO_API::apiRequest(
                 $endpoint = 'info', $method = 'GET', [
-                    'type' => 'backup_settings',
-                ], $http_code
+                'type' => 'backup_settings'
+            ], $http_code
             );
 
             if ($http_code == 200) {
@@ -97,15 +97,17 @@ if (!class_exists('XAGIO_SYNC')) {
             $http_code = 0;
             $result    = XAGIO_API::apiRequest(
                 $endpoint = 'info', $method = 'POST', [
-                    'type'            => 'backup_settings',
-                    'settings'        => get_option('XAGIO_BACKUP_SETTINGS'),
-                    'domain_settings' => [
-                        'location' => get_option("XAGIO_BACKUP_LOCATION"),
-                        'limit'    => get_option("XAGIO_BACKUP_LIMIT"),
-                        'date'     => get_option("XAGIO_BACKUP_DATE")
-                    ]
 
-                ], $http_code
+                'type'            => 'backup_settings',
+                'settings'        => get_option('XAGIO_BACKUP_SETTINGS'),
+                'domain_settings' => [
+                    'location' => get_option("XAGIO_BACKUP_LOCATION"),
+                    'limit'    => get_option("XAGIO_BACKUP_LIMIT"),
+                    'date'     => get_option("XAGIO_BACKUP_DATE"),
+                    'next'     => wp_next_scheduled('xagio_doBackup')
+                ]
+
+            ], $http_code
             );
 
             return $result;
@@ -116,8 +118,8 @@ if (!class_exists('XAGIO_SYNC')) {
             $http_code = 0;
             $result    = XAGIO_API::apiRequest(
                 $endpoint = 'info', $method = 'GET', [
-                    'type' => 'api_settings',
-                ], $http_code
+                'type' => 'api_settings',
+            ], $http_code
             );
 
             if ($http_code == 200) {
