@@ -107,23 +107,30 @@ if ( ! class_exists( 'XAGIO_OnedriveClient' ) ) {
 
             while ($file_offset < $file_size) {
                 $chunk = substr($file_pointer, $file_offset, self::UPLOAD_CHUNK_SIZE);
-
                 $fragment_size = $file_offset + strlen($chunk) - 1;
-                $headers       = array(
+                $headers = [
                     "Content-Length" => strlen($chunk),
-                    "Content-Range"  => "bytes " . $file_offset . '-' . $fragment_size . '/' . $file_size
-                );
+                    "Content-Range"  => "bytes {$file_offset}-{$fragment_size}/{$file_size}"
+                ];
 
-                $uploadCall = $this->uploadCall($file_session['uploadUrl'], $headers, $chunk);
-
+                $uploadResponse = $this->uploadCall($file_session['uploadUrl'], $headers, $chunk);
                 $file_offset += strlen($chunk);
 
+                // If OneDrive returns an upload completion response, it may provide the final item
+                // metadata, e.g. "id", "name", etc. Typically you'd detect that the upload is done
+                // if file_offset >= file_size, but also you might see a dedicated response from MS Graph.
                 if ($file_offset >= $file_size) {
-                    break;
+                    // The upload is presumably done; we can return or do something with the response
+                    return $uploadResponse;
                 }
             }
 
-            return $this->cancelUploadSession($file_session['uploadUrl']);
+            // If you exit the loop early for some reason (failure or user cancellation), then you can
+            // optionally call:
+            $this->cancelUploadSession($file_session['uploadUrl']);
+
+            // Then return or handle the error
+            return false;
         }
 
         /** Helper Functions **/
