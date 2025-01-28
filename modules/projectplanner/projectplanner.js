@@ -2900,7 +2900,12 @@ let cf_template = cf_templates[cf_default_template].data;
                     ids.push(group.find('[name="group_id"]').val());
                 });
 
-                if (ids.length > 0) input.data('group-id', ids.join(','));
+                if (ids.length > 0)  {
+                    input.data('group-id', ids.join(','));
+                } else {
+                    xagioNotify('error', 'Please select at least one group.');
+                    return;
+                }
 
                 moveToProject = $('#moveToProjectGroup');
 
@@ -2924,6 +2929,11 @@ let cf_template = cf_templates[cf_default_template].data;
                     moveToProject[0].showModal();
                 });
 
+            });
+
+            $('#moveToProjectGroup').on('close', function () {
+                $('#moveToProjectForm #keep_copy').val('0');
+                $('#moveToProjectForm .xagio-slider-button').removeClass('on');
             });
         },
         moveToProject                : function () {

@@ -1306,10 +1306,21 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                 </select>
             </div>
 
-            <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
-                <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
-                <button class="xagio-button xagio-button-primary" type="submit"><i class="xagio-icon xagio-icon-check"></i> Move</button>
+            <div class="xagio-flex-center xagio-flex-gap-medium xagio-margin-top-medium">
+                <div class="xagio-slider-container xagio-margin-none">
+                    <input type="hidden" class="defaults-input" name="keep_copy" id="keep_copy" value="0">
+                    <div class="xagio-slider-frame">
+                        <span class="xagio-slider-button" data-element="keep_copy"></span>
+                    </div>
+                    <p class="xagio-slider-label">Keep a copy in the current project</p>
+                </div>
+
+                <div class="xagio-flex-right xagio-flex-gap-medium">
+                    <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+                    <button class="xagio-button xagio-button-primary" type="submit"><i class="xagio-icon xagio-icon-check"></i> Move</button>
+                </div>
             </div>
+
         </form>
 
     </div>

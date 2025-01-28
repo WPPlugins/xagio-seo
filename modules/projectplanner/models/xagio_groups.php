@@ -188,7 +188,6 @@ if (!class_exists('XAGIO_MODEL_GROUPS')) {
             echo wp_kses_data($output);
             exit;
 
-
         }
 
         public static function moveToProject()
@@ -203,6 +202,7 @@ if (!class_exists('XAGIO_MODEL_GROUPS')) {
 
             $project_id = sanitize_text_field($_POST['project_id']);
             $group_id   = sanitize_text_field($_POST['group_id']);
+            $keep_copy   = sanitize_text_field($_POST['keep_copy']);
 
             $group_ids = explode(",", $group_id);
 
@@ -221,6 +221,47 @@ if (!class_exists('XAGIO_MODEL_GROUPS')) {
                 }
 
                 foreach ($group_ids as $g_id) {
+
+                    if ($keep_copy) {
+                        $group_row = $wpdb->get_row($wpdb->prepare("SELECT * FROM xag_groups WHERE id = %d", $g_id), ARRAY_A);
+
+                        $wpdb->insert('xag_groups', [
+                            'project_id'      => $group_row['project_id'],
+                            'id_page_post'    => $group_row['id_page_post'],
+                            'group_name'      => $group_row['group_name'],
+                            'title'           => $group_row['title'],
+                            'url'             => $group_row['url'],
+                            'description'     => $group_row['description'],
+                            'h1'              => $group_row['h1'],
+                            'date_created'    => $group_row['date_created'],
+                            'position'        => $group_row['position'],
+                            'notes'           => $group_row['notes'],
+                            'id_taxonomy'     => $group_row['id_taxonomy'],
+                            'external_domain' => $group_row['external_domain'],
+                        ]);
+
+                        $inserted_group_id = $wpdb->insert_id;
+
+                        $keyword_rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM xag_keywords WHERE group_id = %d", $g_id), ARRAY_A);
+
+                        if (sizeof($keyword_rows) > 0) {
+                            foreach ($keyword_rows as $k_row) {
+                                $wpdb->insert('xag_keywords', [
+                                    'group_id'      => $inserted_group_id,
+                                    'keyword'       => $k_row['keyword'],
+                                    'volume'        => $k_row['volume'],
+                                    'cpc'           => $k_row['cpc'],
+                                    'inurl'         => $k_row['inurl'],
+                                    'intitle'       => $k_row['intitle'],
+                                    'date_created'  => $k_row['date_created'],
+                                    'position'      => $k_row['position'],
+                                    'queued'        => $k_row['queued'],
+                                    'rank'          => $k_row['rank']
+                                ]);
+                            }
+                        }
+                    }
+
                     $wpdb->update('xag_groups', [
                         'project_id' => $project_id,
                     ], [

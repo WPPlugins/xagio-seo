@@ -581,7 +581,7 @@ if (!class_exists('XAGIO_API')) {
             // Total data set length
             $iTotal = $wpdb->get_var(
                 $wpdb->prepare(
-                    "SELECT COUNT(%s) FROM {$sTable}", esc_sql($sIndexColumn),
+                    "SELECT COUNT(%s) FROM {$sTable}", esc_sql($sIndexColumn)
                 )
             );
 
