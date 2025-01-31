@@ -9,6 +9,12 @@ if (!class_exists('XAGIO_MODEL_DEFAULT')) {
         public static function initialize()
         {
             add_action('admin_init', ['XAGIO_MODEL_DEFAULT', 'loadDefaults']);
+
+            add_action('admin_init', function () {
+                if (isset($_GET['page']) && strpos($_GET['page'], 'xagio') !== false) {
+                    remove_all_actions('admin_notices');
+                }
+            });
         }
 
         public static function loadDefaults()

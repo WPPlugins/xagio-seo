@@ -502,9 +502,12 @@ if (!class_exists('XAGIO_MODEL_SEO')) {
 
             // This needs to work only when meta is present otherwise continue with default function
             if (isset($_POST['meta'])) {
+
                 $term_meta = map_deep(wp_unslash($_POST['meta']), 'sanitize_text_field');
                 foreach ($term_meta as $key => $value) {
-                    update_term_meta($term_id, $key, $value);
+                    if (str_contains($key, 'XAGIO')) {
+                        update_term_meta($term_id, $key, $value);
+                    }
                 }
 
                 $cat_meta = xagio_get_term_meta($term_id);

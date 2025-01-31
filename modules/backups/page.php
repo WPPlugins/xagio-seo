@@ -532,7 +532,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                             <div class="xagio-flex-right">
                                                 <a type="button"
                                                         class="xagio-button xagio-button-primary deauth-dropbox"
-                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/settings/oneDriveDeAuthorize">
+                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/backup_settings/oneDriveDeAuthorize">
                                                     Deauthorize
                                                 </a>
                                             </div>
@@ -541,7 +541,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                             ?>
                                             <div class="xagio-flex-right">
                                                 <a type="button" class="xagio-button xagio-button-primary auth-dropbox"
-                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/settings/oneDriveAuthorize">
+                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/backup_settings/oneDriveAuthorize">
                                                     <i class="xagio-icon xagio-icon-hourglass"></i> Authorize Now
                                                 </a>
                                             </div>
@@ -764,7 +764,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                             <div class="xagio-flex-right">
                                                 <a type="button"
                                                         class="xagio-button xagio-button-primary deauth-googledrive"
-                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/settings/GoogleDriveDeauthorize">
+                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/backup_settings/GoogleDriveDeauthorize">
                                                     Deauthorize
                                                 </a>
                                             </div>
@@ -774,7 +774,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                             <div class="xagio-flex-right">
                                                 <a type="button"
                                                         class="xagio-button xagio-button-primary auth-googledrive"
-                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/settings/GoogleDriveAuthorize">
+                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/backup_settings/GoogleDriveAuthorize">
                                                     <i class="xagio-icon xagio-icon-hourglass"></i> Authorize Now
                                                 </a>
                                             </div>
@@ -830,7 +830,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                             <div class="xagio-flex-right">
                                                 <a type="button"
                                                         class="xagio-button xagio-button-primary deauth-dropbox"
-                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/settings/dropBoxDeauthorize">
+                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/backup_settings/dropBoxDeauthorize">
                                                     Deauthorize
                                                 </a>
                                             </div>
@@ -839,7 +839,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                             ?>
                                             <div class="xagio-flex-right">
                                                 <a type="button" class="xagio-button xagio-button-primary auth-dropbox"
-                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/settings/dropBoxAuthorize">
+                                                        href="<?php echo esc_url(XAGIO_PANEL_URL); ?>/backup_settings/dropBoxAuthorize">
                                                     <i class="xagio-icon xagio-icon-hourglass"></i> Authorize Now
                                                 </a>
                                             </div>

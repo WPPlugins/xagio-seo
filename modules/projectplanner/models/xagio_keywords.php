@@ -73,10 +73,12 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 'XAGIO_MODEL_KEYWORDS',
                 'resetKeywordNotification'
             ]);
-            add_action('admin_notices', [
-                'XAGIO_MODEL_KEYWORDS',
-                'KeywordNotification'
-            ]);
+            add_action('in_admin_header', function () {
+                add_action('admin_notices', [
+                    'XAGIO_MODEL_KEYWORDS',
+                    'KeywordNotification'
+                ]);
+            });
 
             add_action('admin_post_xagio_consolidateKeywords', [
                 'XAGIO_MODEL_KEYWORDS',
@@ -270,7 +272,7 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 $class   = 'logo-nag-xagio logo-nag-block-xagio notice notice-error is-dismissible keyword_notification';
                 $message = $XAGIO_KEYWORD_ERROR;
 
-                printf('<div data-id="' . esc_html($message['project_id']) . '" class="%1$s"><p>%2$s</p></div>', esc_attr($class), '<b>Xagio</b> - Auto Generate Groups for the keyword " <b>' . esc_html($message['keyword']) . '</b> " failed.<br> Sorry, but Adwords will not report data to us for this keyword. Please try with another seed keyword.');
+                printf('<div data-id="' . esc_html($message['project_id']) . '" class="' . esc_attr($class) . '"><p><b>Xagio</b> - Auto Generate Groups for the keyword " <b>' . esc_html($message['keyword']) . '</b> " failed.<br> Sorry, but Adwords will not report data to us for this keyword. Please try with another seed keyword.</p></div>');
             }
         }
 

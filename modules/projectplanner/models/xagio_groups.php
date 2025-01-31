@@ -927,6 +927,7 @@ if (!class_exists('XAGIO_MODEL_GROUPS')) {
             ];
 
             if (!empty($taxonomy_id)) {
+
                 $term = get_term($taxonomy_id);
                 if ($term->taxonomy == 'location') {
                     unset($update_data['h1']);
@@ -1037,33 +1038,53 @@ if (!class_exists('XAGIO_MODEL_GROUPS')) {
             }
 
             if (!empty($taxonomy_id)) {
-                // Update the Taxonomy Data
 
-                // Set the new URL
-                if (isset($_POST['url'])) {
-
-                    wp_update_term($taxonomy_id, $term->taxonomy, [
-                        'slug' => XAGIO_MODEL_SEO::extract_url_name(sanitize_url(wp_unslash($_POST['url']))),
-                    ]);
-
-                }
-
-                // Set the new H1
-                if (!empty($_POST['h1'])) {
-
-                    wp_update_term($taxonomy_id, $term->taxonomy, [
-                        'name' => sanitize_text_field(wp_unslash($_POST['h1'])),
-                    ]);
-
-                }
-
+                // Ensure required parameters are set before proceeding
                 if (!isset($_POST['title']) || !isset($_POST['description'])) {
                     wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
                 }
 
+                // Retrieve existing term meta to ensure it is not lost
+                $existing_meta = get_term_meta($taxonomy_id);
+
+                // Prepare term update arguments
+                $update_args = [];
+
+                // Set the new URL slug if provided
+                if (!empty($_POST['url'])) {
+                    $update_args['slug'] = XAGIO_MODEL_SEO::extract_url_name(sanitize_url(wp_unslash($_POST['url'])));
+                }
+
+                // Set the new H1 name if provided
+                if (!empty($_POST['h1'])) {
+                    $update_args['name'] = sanitize_text_field(wp_unslash($_POST['h1']));
+                }
+
+                // Update term if there are changes
+                if (!empty($update_args)) {
+                    $update_result = wp_update_term($taxonomy_id, $term->taxonomy, $update_args);
+
+                    // Handle possible errors
+                    if (is_wp_error($update_result)) {
+                        wp_die('Failed to update term: ' . $update_result->get_error_message(), 'Update Error', ['response' => 500]);
+                    }
+                }
+
+                // Reapply existing term meta (preserving old values)
+                if (!empty($existing_meta)) {
+                    foreach ($existing_meta as $key => $values) {
+                        foreach ($values as $value) {
+                            update_term_meta($taxonomy_id, $key, $value);
+                        }
+                    }
+                }
+
+                // Update term metadata with new values
                 update_term_meta($taxonomy_id, 'XAGIO_SEO_TITLE', sanitize_text_field(wp_unslash($_POST['title'])));
                 update_term_meta($taxonomy_id, 'XAGIO_SEO_DESCRIPTION', sanitize_textarea_field(wp_unslash($_POST['description'])));
+
             }
+
 
         }
 

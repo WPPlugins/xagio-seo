@@ -142,9 +142,9 @@ h3.xagio-accordion-title.xagio-accordion-panel-title {
 }
 
 .hunter-history-holder {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(5, calc(20% - 16px));
     gap: 20px;
-    flex-wrap: wrap;
 }
 
 .hunter-single-history-item {

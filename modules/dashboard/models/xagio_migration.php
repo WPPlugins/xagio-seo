@@ -15,18 +15,18 @@ if (!class_exists('XAGIO_MODEL_MIGRATION')) {
             add_action('admin_post_xagio_migrate_aio', ['XAGIO_MODEL_MIGRATION', 'migration_AIO']);
 
             if (get_transient('XAGIO_MIGRATE_SEO_NOTICE')) {
-                add_action('admin_notices', ['XAGIO_MODEL_MIGRATION', 'migration_notice']);
+                add_action('in_admin_header', function () {
+                    add_action('admin_notices', ['XAGIO_MODEL_MIGRATION', 'migration_notice']);
+                });
             }
 
             add_action('XAGIO_AUTO_MIGRATION', ['XAGIO_MODEL_MIGRATION', 'autoMigration']);
         }
 
         public static function migration_notice() {
-            ?>
-            <div class="notice notice-success is-dismissible">
-                <p><?php echo 'Xagio has automatically migrated data from other SEO plugins and created a FREE Audit of your website, you can see it in Xagio > Projects, or simply click <a href="/wp-admin/admin.php?page=xagio-projectplanner">here</a>.'; ?></p>
-            </div>
-            <?php
+            echo '<div class="notice notice-success is-dismissible">
+                    <p>Xagio has automatically migrated data from other SEO plugins and created a FREE Audit of your website, you can see it in Xagio > Projects, or simply click <a href="/wp-admin/admin.php?page=xagio-projectplanner">here</a></p></div>';
+
             update_option('XAGIO_MIGRATE_SEO_NOTICE', true);
         }
 

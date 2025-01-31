@@ -1795,12 +1795,13 @@ div.logo-nag-xagio:before {
     content: '';
     display: block;
     position: absolute;
-    top: -5px;
-    left: -5px;
+    top: 50%;
+    transform: translate(0, -50%);
+    left: 0;
     box-sizing: border-box;
     border-radius: 10px;
-    width: 65px;
-    height: 65px;
+    width: 58px;
+    height: 58px;
     background: #2f2bea url(/wp-content/plugins/xagio-seo/assets/img/xagio-nag-white-logo.webp) no-repeat center;
     background-size: 55px;
 }
@@ -1811,7 +1812,7 @@ div.logo-nag-xagio {
 
 div.logo-nag-block-xagio {
     border: none !important;
-    border-radius: 5px;
+    border-radius: 10px;
     max-width: 700px !important;
     box-shadow: 0 2px 2px #dddddd;
     display: inline-flex;
