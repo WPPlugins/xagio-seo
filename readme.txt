@@ -4,7 +4,7 @@ Tags: SEO, search engine optimization, AI, keyword research, clustering, meta op
 Requires at least: 5.4
 Tested up to: 6.7
 Requires PHP: 7.0
-Stable tag: 7.0.0.26
+Stable tag: 7.0.0.27
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -270,5 +270,124 @@ Xagio’s AI **eliminates complexity**, giving you the **fastest, easiest way to
 = 7.0.0.26 =
 * Additional bug fixing
 
+= 7.0.0.27 =
+* Additional bug fixing
+
 == Upgrade Notice ==
 * Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact. For major version updates, please review the release notes and changelog to understand new features and any required configuration changes.
+
+== Third-Party Services ==
+
+This plugin relies on third-party services to provide certain functionalities. Below is a list of the services used and the purposes for which they are used.
+
+### Xagio Panel API
+- *Purpose:* This service is used for license verification, updates, and website management, ensuring the plugin operates smoothly and stays up-to-date with the latest features and security patches.
+- *Service URL:* [Xagio Panel](https://app.xagio.net)
+- *Terms of Use:* [Xagio Panel Terms of Use](https://xagio.net/terms)
+- *Privacy Policy:* [Xagio Panel Privacy Policy](https://xagio.net/privacy)
+
+### Pixabay API
+- *Purpose:* This service is used for sourcing royalty-free images to enhance content within the plugin.
+- *Service URL:* [Pixabay](https://pixabay.com/api/)
+- *Terms of Use:* [Pixabay Terms of Service](https://pixabay.com/service/terms/)
+- *Privacy Policy:* [Pixabay Privacy Policy](https://pixabay.com/service/privacy/)
+
+### YouTube Embeds
+- *Purpose:* This service is used to embed YouTube videos within the plugin's UI, allowing users to easily add video content to their websites, which can enhance SEO through multimedia content.
+- *Service URL:* [YouTube](https://www.youtube.com)
+- *Terms of Use:* [YouTube Terms of Use](https://www.youtube.com/t/terms)
+- *Privacy Policy:* [YouTube Privacy Policy](https://policies.google.com/privacy)
+
+### Tawk.to
+- *Purpose:* This service is used for live chat support, enabling real-time communication between users and support teams.
+- *Service URL:* [Tawk.to](https://tawk.to)
+- *Terms of Use:* [Tawk.to Terms of Use](https://www.tawk.to/terms-of-service/)
+- *Privacy Policy:* [Tawk.to Privacy Policy](https://www.tawk.to/privacy-policy/)
+
+### Dropbox API
+- *Purpose:* This service is used for cloud storage and retrieval of content files, including images and backups.
+- *Service URLs:*
+  - [Content API](https://content.dropboxapi.com)
+  - [API](https://api.dropboxapi.com)
+- *Terms of Use:* [Dropbox Terms of Service](https://www.dropbox.com/terms)
+- *Privacy Policy:* [Dropbox Privacy Policy](https://www.dropbox.com/privacy)
+
+### Google APIs
+- *Purpose:* This service is used for various Google functionalities, including Google Search Console integration, Google Drive access, and Google Analytics tracking.
+- *Service URLs:*
+  - [Google APIs](https://www.googleapis.com)
+  - [Google](https://www.google.com)
+- *Terms of Use:* [Google Terms of Service](https://policies.google.com/terms)
+- *Privacy Policy:* [Google Privacy Policy](https://policies.google.com/privacy)
+
+### Microsoft Graph API
+- *Purpose:* This service is used for integrating Microsoft services, including OneDrive and Microsoft Office 365.
+- *Service URLs:*
+  - [Graph API](https://graph.microsoft.com)
+- *Terms of Use:* [Microsoft Terms of Use](https://www.microsoft.com/en-us/servicesagreement)
+- *Privacy Policy:* [Microsoft Privacy Policy](https://privacy.microsoft.com/en-us/privacystatement)
+
+### Microsoft Online Login
+- *Purpose:* This service is used for authenticating users via Microsoft services, including Office 365 and OneDrive integrations within the plugin.
+- *Service URL:* [Microsoft Online Login](https://login.microsoftonline.com)
+- *Terms of Use:* [Microsoft Online Terms of Service](https://www.microsoft.com/en-us/servicesagreement)
+- *Privacy Policy:* [Microsoft Privacy Policy](https://privacy.microsoft.com/en-us/privacystatement)
+
+### Chrome Web Store
+- *Purpose:* This service is used for distributing browser extensions associated with the plugin's functionalities.
+- *Service URL:* [Chrome Web Store](https://chromewebstore.google.com)
+- *Terms of Use:* [Chrome Web Store Terms of Service](https://www.google.com/chrome/privacy/eula_text.html)
+- *Privacy Policy:* [Google Privacy Policy](https://policies.google.com/privacy)
+
+### Facebook APIs
+- *Purpose:* This service is used for social media integration, including posting to Facebook and accessing Facebook Insights.
+- *Service URLs:*
+  - [Facebook](https://www.facebook.com)
+  - [Developers](https://developers.facebook.com)
+- *Terms of Use:* [Facebook Terms of Service](https://www.facebook.com/terms.php)
+- *Privacy Policy:* [Facebook Data Policy](https://www.facebook.com/policy.php)
+
+### W3C Validator
+- *Purpose:* This service is used for validating the plugin's generated HTML to ensure compliance with web standards.
+- *Service URL:* [W3C Validator](http://www.w3.org)
+- *Terms of Use:* [W3C Terms of Service](https://www.w3.org/Consortium/Legal/2015/terms-of-use)
+- *Privacy Policy:* [W3C Privacy Policy](https://www.w3.org/Consortium/Legal/2015/privacy-statement)
+
+### WordPress.org
+- *Purpose:* This service is used for plugin updates, downloads, and API requests to the WordPress repository.
+- *Service URLs:*
+  - [WordPress](https://wordpress.org)
+  - [Downloads](https://downloads.wordpress.org)
+  - [API](http://api.wordpress.org)
+- *Terms of Use:* [WordPress Terms of Service](https://wordpress.org/about/privacy/)
+- *Privacy Policy:* [WordPress Privacy Policy](https://wordpress.org/about/privacy/)
+
+### Bannerbear
+- *Purpose:* This service is used for generating dynamic images and banners for SEO purposes.
+- *Service URL:* [Bannerbear](https://www.bannerbear.com)
+- *Terms of Use:* [Bannerbear Terms of Service](https://www.bannerbear.com/terms/)
+- *Privacy Policy:* [Bannerbear Privacy Policy](https://www.bannerbear.com/privacy/)
+
+### Schema.org
+- *Purpose:* This service is used for structured data validation and schema generation to improve SEO.
+- *Service URLs:*
+  - [Schema.org Validator](https://validator.schema.org)
+  - [Schema.org](http://schema.org)
+- *Terms of Use:* [Schema.org Terms of Use](https://schema.org/docs/terms.html)
+- *Privacy Policy:* [Schema.org Privacy Policy](https://schema.org/docs/privacy.html)
+
+### Google Tag Manager
+- *Purpose:* This service is used for managing and deploying marketing tags (snippets of code) on your website.
+- *Service URL:* [Google Tag Manager](https://www.googletagmanager.com)
+- *Terms of Use:* [Google Tag Manager Terms of Service](https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/)
+- *Privacy Policy:* [Google Privacy Policy](https://policies.google.com/privacy)
+
+### Gravatar
+- *Purpose:* This service is used for displaying user avatars in the plugin’s UI based on their email addresses.
+- *Service URL:* [Gravatar](https://gravatar.com/)
+- *Terms of Use:* [Gravatar Terms of Service](https://wordpress.com/tos/)
+- *Privacy Policy:* [Gravatar Privacy Policy](https://automattic.com/privacy/)
+
+== Support ==
+
+For any issues or support inquiries, please visit the [Xagio Support Center](https://support.xagio.net) or contact us directly through the plugin’s support forum.

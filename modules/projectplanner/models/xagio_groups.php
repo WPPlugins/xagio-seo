@@ -1066,7 +1066,7 @@ if (!class_exists('XAGIO_MODEL_GROUPS')) {
 
                     // Handle possible errors
                     if (is_wp_error($update_result)) {
-                        wp_die('Failed to update term: ' . $update_result->get_error_message(), 'Update Error', ['response' => 500]);
+                        wp_die('Failed to update term: ' . wp_kses_post($update_result->get_error_message()), 'Update Error', ['response' => 500]);
                     }
                 }
 
