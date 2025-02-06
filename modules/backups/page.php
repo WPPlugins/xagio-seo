@@ -22,7 +22,6 @@ $copies    = get_option("XAGIO_BACKUP_LIMIT");
 $frequency = get_option("XAGIO_BACKUP_DATE");
 
 $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
-
 ?>
 
 <div class="xagio-main-header xagio-main-header-big-gaps">
@@ -939,10 +938,14 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             Monitor your backup quality based on the storage integration and overall size of your website to ensure maximum safety and integrity.
                         </p>
 
-
                         <div class="info-item">
                             <?php $bs = get_option('XAGIO_BACKUP_SPEED'); ?>
-                            <span class="info-title">Backup Grade <a href="#" class="xagio-circle-btn xagio-circle-btn-primary xagio-circle-btn-small xagio-margin-left-small check-backup-speed" data-xagio-tooltip="" data-xagio-tooltip-position="bottom" data-xagio-title="Refresh Grade"><i class="xagio-icon xagio-icon-sync"></i></a></span>
+                            <span class="info-title">
+            Backup Grade
+            <a href="#" class="xagio-circle-btn xagio-circle-btn-primary xagio-circle-btn-small xagio-margin-left-small check-backup-speed" data-xagio-tooltip="" data-xagio-tooltip-position="bottom" data-xagio-title="Refresh Grade">
+                <i class="xagio-icon xagio-icon-sync"></i>
+            </a>
+        </span>
                             <span class="backup-grade">
             <?php
             $grade = $bs['grade'];
@@ -955,19 +958,130 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
             }
             ?>
         </span>
-                            <span class="info-subtitle">The grade above indicates the quality of the backup process used by Xagio. If the grade is too low, there is a possibility of backups failing and not being processed correctly.</span>
+                            <span class="info-subtitle">
+            The grade above indicates the quality of the backup process used by Xagio. If the grade is too low, there is a possibility of backups failing and not being processed correctly.
+        </span>
                         </div>
 
                         <div class="info-item xagio-margin-top-medium">
                             <?php $bs = get_option('XAGIO_BACKUP_SIZE'); ?>
-                            <span class="info-title">Backup Estimated Size <a href="#" class="xagio-circle-btn xagio-circle-btn-primary xagio-circle-btn-small xagio-margin-left-small check-backup-size" data-xagio-tooltip="" data-xagio-tooltip-position="bottom" data-xagio-title="Refresh Estimated Size"><i class="xagio-icon xagio-icon-sync"></i></a></span>
+                            <span class="info-title">
+            Backup Estimated Size
+            <a href="#" class="xagio-circle-btn xagio-circle-btn-primary xagio-circle-btn-small xagio-margin-left-small check-backup-size" data-xagio-tooltip="" data-xagio-tooltip-position="bottom" data-xagio-title="Refresh Estimated Size">
+                <i class="xagio-icon xagio-icon-sync"></i>
+            </a>
+        </span>
                             <span class="backup-size"><?php echo esc_html($bs); ?> Mb</span>
-
-                            <span class="info-subtitle">Websites with greater size than 1000 Mb have a chance of failing due to server or browser timeouts.</span>
+                            <span class="info-subtitle">
+            Websites with greater size than 1000 Mb have a chance of failing due to server or browser timeouts.
+        </span>
                         </div>
 
 
+
+
+
+
+
+
+
+
+                        <!-- New section for Cloud Upload Hooks information -->
+                        <div class="info-item xagio-margin-top-medium">
+                            <span class="info-title">Cloud Upload Hooks Status</span>
+                            <br>
+                            <span class="info-subtitle">
+        These hooks are responsible for processing chunked file uploads via WP Cron. When a backup is in progress, tasks are scheduled to run every 10 seconds.
+    </span>
+                            <br><br>
+                            <?php
+                            // Retrieve all scheduled WP Cron jobs
+                            $cron_jobs = _get_cron_array();
+
+                            // Arrays to hold scheduled events for each provider
+                            $onedrive_events   = [];
+                            $googledrive_events = [];
+                            $dropbox_events    = [];
+                            $s3_events         = [];
+
+                            if ( ! empty( $cron_jobs ) ) {
+                                foreach ( $cron_jobs as $timestamp => $cron ) {
+                                    foreach ( $cron as $hook_name => $cron_details ) {
+                                        foreach ( $cron_details as $event ) {
+                                            $args = ! empty( $event['args'] ) ? json_encode( $event['args'] ) : 'No arguments';
+                                            switch ( $hook_name ) {
+                                                case 'XAGIO_OnedriveClient_Process_Upload':
+                                                    $onedrive_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    break;
+                                                case 'XAGIO_GoogleDrive_Process_Upload':
+                                                    $googledrive_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    break;
+                                                case 'XAGIO_Dropbox_Process_Upload':
+                                                    $dropbox_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    break;
+                                                case 'XAGIO_S3_Process_Upload':
+                                                    $s3_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            /**
+                             * Renders the status block for a given provider.
+                             *
+                             * @param string $provider The provider name.
+                             * @param array  $events   The list of scheduled events.
+                             */
+                            function render_events( $provider, $events ) {
+                                if ( empty( $events )) {
+                                    return;
+                                }
+
+                                echo '<div class="cloud-provider">';
+                                echo '<h4 style="margin-top:0;">' . esc_html( $provider ) . '</h4>';
+                                echo '<p>Status: <span class="status running">Running</span></p>';
+
+                                if ( ! empty( $events ) ) {
+                                    echo '<ul style="list-style:disc; padding-left:20px;">';
+                                    foreach ( $events as $event ) {
+                                        echo '<li>Next run: ' . wp_kses_post(date_i18n( 'Y-m-d H:i:s', $event['timestamp'] )) . '<br>';
+                                        echo '<small>Arguments: ' . esc_html( $event['args'] ) . '</small></li>';
+                                    }
+                                    echo '</ul>';
+                                } else {
+                                    echo '<p>No scheduled backup tasks.</p>';
+                                }
+                                echo '</div>';
+                            }
+
+                            // Render status cards for each cloud provider
+                            render_events( 'OneDrive', $onedrive_events );
+                            render_events( 'Google Drive', $googledrive_events );
+                            render_events( 'Dropbox', $dropbox_events );
+                            render_events( 'Amazon S3', $s3_events );
+
+                            ?>
+
+                        </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                     </div>
+
 
                 </div>
 

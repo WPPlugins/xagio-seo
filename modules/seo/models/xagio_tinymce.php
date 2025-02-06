@@ -143,7 +143,7 @@ if (!class_exists('XAGIO_MODEL_TINYMCE')) {
             return $image;
         }
 
-        public static function fopen_fetch_image($url)
+        public static function xagio_fopen_fetch_image($url)
         {
             $image = xagio_file_get_contents($url, FALSE);
             return $image;

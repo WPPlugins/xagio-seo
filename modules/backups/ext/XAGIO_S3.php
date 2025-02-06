@@ -1,6 +1,6 @@
 <?php
 if (!defined('ABSPATH')) {
-    exit; // Exit if accessed directly
+    exit; // Exit if accessed directly.
 }
 
 if (!class_exists('XAGIO_S3')) {
@@ -9,29 +9,35 @@ if (!class_exists('XAGIO_S3')) {
     {
 
         /**
-         * @var string AWS Access Key ID
+         * @var string AWS Access Key ID.
          */
         protected $access_key;
 
         /**
-         * @var string AWS Secret Access Key
+         * @var string AWS Secret Access Key.
          */
         protected $secret_key;
 
         /**
-         * @var string AWS Region (e.g. "us-east-2")
+         * @var string AWS Region (e.g. "us-east-2").
          */
         protected $region;
 
         /**
-         * @var string S3 Bucket Name
+         * @var string S3 Bucket Name.
          */
         protected $bucket;
 
         /**
-         * @var string S3 Service Name
+         * @var string S3 Service Name.
          */
         protected $service = 's3';
+
+        /**
+         * Define a chunk size for asynchronous multipart uploads.
+         * (S3 parts must be at least 5 MB except for the last part; here we use 50 MB.)
+         */
+        const UPLOAD_CHUNK_SIZE = 52428800; // 50 MB
 
         /**
          * Constructor.
@@ -41,12 +47,7 @@ if (!class_exists('XAGIO_S3')) {
          * @param string $region AWS Region (e.g. "us-east-2").
          * @param string $bucket S3 Bucket Name.
          */
-        public function __construct(
-            string $access_key = '',
-            string $secret_key = '',
-            string $region = 'us-east-2',
-            string $bucket = ''
-        )
+        public function __construct(string $access_key = '', string $secret_key = '', string $region = 'us-east-2', string $bucket = '')
         {
             $this->access_key = $access_key;
             $this->secret_key = $secret_key;
@@ -62,30 +63,25 @@ if (!class_exists('XAGIO_S3')) {
          */
         public function list_files($path = '')
         {
-            $method = 'GET';
+            $method     = 'GET';
             $base_query = 'list-type=2';
 
-            // If path is not empty, rawurlencode it, including the trailing slash
-            if ( $path ) {
-                $path = trim( $path, '/' ); // remove leading/trailing slashes
-                // Now encode the entire thing + slash
-                // e.g. dev-branko_sparkcan_com becomes dev-branko_sparkcan_com%2F
-                $prefix_encoded = rawurlencode( $path ) ;
-                // Build final query
-                $base_query .= '&prefix=' . $prefix_encoded;
+            // If path is not empty, rawurlencode it (without leading/trailing slashes).
+            if ($path) {
+                $path           = trim($path, '/');
+                $prefix_encoded = rawurlencode($path);
+                $base_query     .= '&prefix=' . $prefix_encoded;
             }
 
-            // e.g. "/?list-type=2&prefix=dev-branko_sparkcan_com%2F"
             $uri  = '/?' . $base_query;
             $host = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
 
-            $response = $this->do_request( $method, $host, $uri );
+            $response = $this->do_request($method, $host, $uri);
 
             if (is_wp_error($response)) {
                 return $response;
             }
 
-            // Parse XML response
             $body   = wp_remote_retrieve_body($response);
             $status = wp_remote_retrieve_response_code($response);
 
@@ -93,7 +89,6 @@ if (!class_exists('XAGIO_S3')) {
                 return new WP_Error('s3_list_error', 'Failed to list S3 objects. HTTP Status: ' . $status);
             }
 
-            // Convert XML to an array of objects
             $xml     = simplexml_load_string($body);
             $results = [];
 
@@ -107,7 +102,6 @@ if (!class_exists('XAGIO_S3')) {
                 }
             }
 
-            // If a path was requested and NO objects found, create an empty "folder" object
             if (!empty($path) && empty($results)) {
                 $this->create_folder($path);
             }
@@ -121,36 +115,33 @@ if (!class_exists('XAGIO_S3')) {
          * @param string $folder The folder name (without trailing slash).
          * @return bool|WP_Error True on success, WP_Error on failure.
          */
-        public function create_folder( $folder ) {
-            // Ensure it ends with "/" so S3 recognizes a "folder"
-            $folder = trim( $folder, '/' ) . '/';
+        public function create_folder($folder)
+        {
+            $folder = trim($folder, '/') . '/';
 
             $method = 'PUT';
-            $uri    = '/' . $folder;  // e.g. "/myfolder/"
+            $uri    = '/' . $folder;
             $host   = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
 
-            // Zero-byte body
             $body = '';
 
-            // Add the required headers
             $extra_headers = [
                 'Content-Type'   => 'application/x-directory',
-                'Content-Length' => '0', // <-- FIX: explicit zero length
+                'Content-Length' => '0',
             ];
 
-            $response = $this->do_request( $method, $host, $uri, $extra_headers, $body );
-            if ( is_wp_error( $response ) ) {
+            $response = $this->do_request($method, $host, $uri, $extra_headers, $body);
+            if (is_wp_error($response)) {
                 return $response;
             }
 
-            $status = wp_remote_retrieve_response_code( $response );
-            if ( 200 !== $status && 201 !== $status ) {
-                return new WP_Error( 's3_folder_create_error', 'Failed to create folder. HTTP Status: ' . $status );
+            $status = wp_remote_retrieve_response_code($response);
+            if (200 !== $status && 201 !== $status) {
+                return new WP_Error('s3_folder_create_error', 'Failed to create folder. HTTP Status: ' . $status);
             }
 
             return true;
         }
-
 
         /**
          * Download a file from the S3 bucket.
@@ -183,48 +174,40 @@ if (!class_exists('XAGIO_S3')) {
             return true;
         }
 
-        /****
+        /**
          * Generate a presigned URL to download an S3 object.
          *
-         * @param string $key     The S3 object key (e.g. "myfolder/image.jpg").
-         * @param int    $expires Time in seconds until the presigned URL expires (default 3600 = 1 hour).
-         *
+         * @param string $key The S3 object key (e.g. "myfolder/image.jpg").
+         * @param int $expires Time in seconds until the presigned URL expires (default 3600 = 1 hour).
          * @return string|WP_Error A usable URL if successful, WP_Error on failure.
          */
         public function get_download_link($key, $expires = 3600)
         {
-            $method  = 'GET';
-            $host    = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
-            $uri     = '/' . ltrim($key, '/');
+            $method = 'GET';
+            $host   = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
+            $uri    = '/' . ltrim($key, '/');
 
             $amz_date = gmdate('Ymd\THis\Z');
             $date     = gmdate('Ymd');
 
             $algorithm        = 'AWS4-HMAC-SHA256';
             $credential_scope = "{$date}/{$this->region}/{$this->service}/aws4_request";
+            $credential       = "{$this->access_key}/{$credential_scope}";
+            $signed_headers   = 'host';
 
-            // DON'T rawurlencode() here! Let http_build_query do it once.
-            $credential = "{$this->access_key}/{$credential_scope}";
-            $signed_headers = 'host';
-
-            // We'll do "UNSIGNED-PAYLOAD" for GET requests
             $query_params = [
                 'X-Amz-Algorithm'      => $algorithm,
                 'X-Amz-Content-Sha256' => 'UNSIGNED-PAYLOAD',
-                'X-Amz-Credential'     => $credential,   // no manual encoding
+                'X-Amz-Credential'     => $credential,
                 'X-Amz-Date'           => $amz_date,
                 'X-Amz-Expires'        => $expires,
                 'X-Amz-SignedHeaders'  => $signed_headers,
             ];
 
-            // Sort the params
             ksort($query_params);
 
-            // Build canonical query string
-            // Using RFC3986 so it encodes e.g. '/' as '%2F'
             $canonical_query_str = http_build_query($query_params, '', '&', PHP_QUERY_RFC3986);
 
-            // Next lines for canonical request
             $canonical_headers_str = "host:{$host}\n";
             $payload_hash          = 'UNSIGNED-PAYLOAD';
 
@@ -237,7 +220,6 @@ if (!class_exists('XAGIO_S3')) {
                 $payload_hash,
             ]);
 
-            // String to sign
             $string_to_sign = implode("\n", [
                 $algorithm,
                 $amz_date,
@@ -245,14 +227,11 @@ if (!class_exists('XAGIO_S3')) {
                 hash('sha256', $canonical_request),
             ]);
 
-            // Sign
             $signing_key = $this->get_signing_key($this->secret_key, $date, $this->region, $this->service);
             $signature   = hash_hmac('sha256', $string_to_sign, $signing_key);
 
-            // Final param
             $signed_query = $canonical_query_str . '&X-Amz-Signature=' . $signature;
 
-            // Build final URL
             $url = "https://{$host}{$uri}?{$signed_query}";
             return $url;
         }
@@ -275,7 +254,6 @@ if (!class_exists('XAGIO_S3')) {
             }
 
             $status = wp_remote_retrieve_response_code($response);
-            // S3 returns 204 (No Content) or 200 (OK) on successful DELETE
             if (204 !== $status && 200 !== $status) {
                 return new WP_Error('s3_delete_error', 'Failed to delete file. HTTP Status: ' . $status);
             }
@@ -283,40 +261,143 @@ if (!class_exists('XAGIO_S3')) {
             return true;
         }
 
-        /**
-         * Upload a file to the S3 bucket (simple single-part upload).
-         *
-         * @param string $local_path The local file path to upload.
-         * @param string $key The desired S3 object key (e.g., "myfolder/image.jpg").
-         * @return bool|WP_Error True on success, WP_Error on failure.
+        /* ================================
+         * Multipart Upload Methods
+         * ================================
          */
-        public function upload_file($local_path, $key)
-        {
-            if (!file_exists($local_path)) {
-                return new WP_Error('file_not_found', 'Local file does not exist: ' . $local_path);
-            }
 
-            $method = 'PUT';
-            $uri    = '/' . ltrim($key, '/');
+        /**
+         * Initiate a multipart upload.
+         *
+         * @param string $key The desired S3 object key.
+         * @param string $mime MIME type for the object (default: application/octet-stream).
+         * @param array $extra_headers Optional additional headers.
+         * @return string|WP_Error The UploadId on success, WP_Error on failure.
+         */
+        public function create_multipart_upload($key, $mime = 'application/octet-stream', $extra_headers = [])
+        {
+            $method = 'POST';
+            $uri    = '/' . ltrim($key, '/') . '?uploads=';
             $host   = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
 
-            // Read file contents
-            $body = xagio_file_get_contents($local_path);
-            $type = wp_check_filetype($local_path);
-            $mime = !empty($type['type']) ? $type['type'] : 'application/octet-stream';
+            $headers  = array_merge(['Content-Type' => $mime], $extra_headers);
+            $response = $this->do_request($method, $host, $uri, $headers, '');
+            if (is_wp_error($response)) {
+                return $response;
+            }
 
-            $extra_headers = [
+            $body   = wp_remote_retrieve_body($response);
+            $status = wp_remote_retrieve_response_code($response);
+            if (200 !== $status && 201 !== $status) {
+                return new WP_Error('s3_create_multipart_upload_error', 'Failed to create multipart upload. HTTP Status: ' . $status);
+            }
+
+            $xml = simplexml_load_string($body);
+            if (!$xml || !isset($xml->UploadId)) {
+                return new WP_Error('s3_create_multipart_upload_error', 'Failed to parse multipart upload creation response.');
+            }
+
+            return (string)$xml->UploadId;
+        }
+
+        /**
+         * Upload a part using provided data.
+         *
+         * @param string $data The binary data for the part.
+         * @param string $key The S3 object key.
+         * @param string $uploadId The upload ID.
+         * @param int $partNumber The part number.
+         * @param string $mime MIME type for the part.
+         * @return string|WP_Error The ETag for the uploaded part, or WP_Error on failure.
+         */
+        protected function upload_part_data($data, $key, $uploadId, $partNumber, $mime = 'application/octet-stream')
+        {
+            $method = 'PUT';
+            $uri    = '/' . ltrim($key, '/') . '?partNumber=' . $partNumber . '&uploadId=' . urlencode($uploadId);
+            $host   = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
+
+            $headers = [
                 'Content-Type' => $mime,
             ];
 
-            $response = $this->do_request($method, $host, $uri, $extra_headers, $body);
+            $response = $this->do_request($method, $host, $uri, $headers, $data);
             if (is_wp_error($response)) {
                 return $response;
             }
 
             $status = wp_remote_retrieve_response_code($response);
             if (200 !== $status) {
-                return new WP_Error('s3_upload_error', 'Failed to upload file. HTTP Status: ' . $status);
+                return new WP_Error('s3_upload_part_error', 'Failed to upload part. HTTP Status: ' . $status);
+            }
+
+            $etag = wp_remote_retrieve_header($response, 'etag');
+            if (!$etag) {
+                return new WP_Error('s3_upload_part_error', 'Failed to retrieve ETag for part upload.');
+            }
+
+            return $etag;
+        }
+
+        /**
+         * Complete a multipart upload.
+         *
+         * @param string $key The S3 object key.
+         * @param string $uploadId The upload ID.
+         * @param array $parts An array of parts, each with 'PartNumber' and 'ETag'.
+         * @return bool|WP_Error True on success, WP_Error on failure.
+         */
+        public function complete_multipart_upload($key, $uploadId, $parts)
+        {
+            $xml = new SimpleXMLElement('<CompleteMultipartUpload></CompleteMultipartUpload>');
+            foreach ($parts as $part) {
+                $part_xml = $xml->addChild('Part');
+                $part_xml->addChild('PartNumber', $part['PartNumber']);
+                $part_xml->addChild('ETag', $part['ETag']);
+            }
+            $body = $xml->asXML();
+
+            $method = 'POST';
+            $uri    = '/' . ltrim($key, '/') . '?uploadId=' . urlencode($uploadId);
+            $host   = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
+
+            $headers = [
+                'Content-Type' => 'application/xml',
+            ];
+
+            $response = $this->do_request($method, $host, $uri, $headers, $body);
+            if (is_wp_error($response)) {
+                return $response;
+            }
+
+            $status = wp_remote_retrieve_response_code($response);
+            if (200 !== $status) {
+                return new WP_Error('s3_complete_multipart_upload_error', 'Failed to complete multipart upload. HTTP Status: ' . $status);
+            }
+
+            return true;
+        }
+
+        /**
+         * Abort a multipart upload.
+         *
+         * @param string $key The S3 object key.
+         * @param string $uploadId The upload ID.
+         * @return bool|WP_Error True on success, WP_Error on failure.
+         */
+        public function abort_multipart_upload($key, $uploadId)
+        {
+            $method = 'DELETE';
+            $uri    = '/' . ltrim($key, '/') . '?uploadId=' . urlencode($uploadId);
+            $host   = $this->bucket . '.s3.' . $this->region . '.amazonaws.com';
+
+            $response = $this->do_request($method, $host, $uri);
+            if (is_wp_error($response)) {
+                return $response;
+            }
+
+            $status = wp_remote_retrieve_response_code($response);
+            if (204 !== $status && 200 !== $status) {
+                return new WP_Error('s3_abort_multipart_upload_error', 'Failed to abort multipart upload. HTTP Status: ' . $status);
             }
 
             return true;
@@ -334,50 +415,38 @@ if (!class_exists('XAGIO_S3')) {
          */
         protected function do_request($method, $host, $uri, $extra_headers = [], $body = '')
         {
-            // (1) Timestamps
-            $amz_date = gmdate('Ymd\THis\Z'); // e.g. 20241227T141305Z
-            $date     = gmdate('Ymd');        // e.g. 20241227
+            $amz_date = gmdate('Ymd\THis\Z');
+            $date     = gmdate('Ymd');
 
-            // (2) Parse path & query from $uri
             $parsed          = wp_parse_url($uri);
             $canonical_uri   = isset($parsed['path']) ? $parsed['path'] : '/';
             $canonical_uri   = $canonical_uri ?: '/';
             $canonical_query = isset($parsed['query']) ? $parsed['query'] : '';
 
-            // (3) Build a list (array) of lowercase canonical headers
-            // We'll add our base headers first, in lowercase
             $payload_hash = hash('sha256', $body);
 
-            // Combine base headers and extra headers in an array
-            // with *lowercase* keys for canonical representation
             $all_canonical_headers = [
-                'host'                  => $host,
-                'x-amz-content-sha256'  => $payload_hash,
-                'x-amz-date'            => $amz_date,
+                'host'                 => $host,
+                'x-amz-content-sha256' => $payload_hash,
+                'x-amz-date'           => $amz_date,
             ];
 
-            // (4) Merge any extra headers (lowercase the keys, trim the values)
             foreach ($extra_headers as $header_key => $header_val) {
-                $lower_key = strtolower($header_key);
+                $lower_key                         = strtolower($header_key);
                 $all_canonical_headers[$lower_key] = trim($header_val);
             }
 
-            // (5) Sort headers by key (alphabetically)
             ksort($all_canonical_headers);
 
-            // (6) Build the canonical headers string + signed headers list
-            //    in alphabetical order
             $canonical_headers_str = '';
             $signed_headers_arr    = [];
 
             foreach ($all_canonical_headers as $k => $v) {
                 $canonical_headers_str .= $k . ':' . $v . "\n";
-                $signed_headers_arr[] = $k; // We'll join these with ';' below
+                $signed_headers_arr[]  = $k;
             }
 
-            $signed_headers = implode(';', $signed_headers_arr);
-
-            // (7) Build the canonical request
+            $signed_headers    = implode(';', $signed_headers_arr);
             $canonical_request = implode("\n", [
                 $method,
                 $canonical_uri,
@@ -387,7 +456,6 @@ if (!class_exists('XAGIO_S3')) {
                 $payload_hash,
             ]);
 
-            // (8) String to sign
             $algorithm        = 'AWS4-HMAC-SHA256';
             $credential_scope = $date . '/' . $this->region . '/' . $this->service . '/aws4_request';
             $string_to_sign   = implode("\n", [
@@ -397,22 +465,13 @@ if (!class_exists('XAGIO_S3')) {
                 hash('sha256', $canonical_request),
             ]);
 
-            // (9) Calculate signature
             $signing_key = $this->get_signing_key($this->secret_key, $date, $this->region, $this->service);
             $signature   = hash_hmac('sha256', $string_to_sign, $signing_key);
 
-            // (10) Authorization header
             $auth_header = sprintf(
-                '%s Credential=%s/%s, SignedHeaders=%s, Signature=%s',
-                $algorithm,
-                $this->access_key,
-                $credential_scope,
-                $signed_headers,
-                $signature
+                '%s Credential=%s/%s, SignedHeaders=%s, Signature=%s', $algorithm, $this->access_key, $credential_scope, $signed_headers, $signature
             );
 
-            // (11) Build final HTTP headers
-            // For the actual request, we can keep the original case if we want
             $headers = [
                 'Host'                 => $host,
                 'x-amz-date'           => $amz_date,
@@ -420,18 +479,15 @@ if (!class_exists('XAGIO_S3')) {
                 'Authorization'        => $auth_header,
             ];
 
-            // Merge in extra headers exactly as user provided
             foreach ($extra_headers as $k => $v) {
                 $headers[$k] = $v;
             }
 
-            // (12) Build final endpoint
             $endpoint = 'https://' . $host . $canonical_uri;
             if ($canonical_query) {
                 $endpoint .= '?' . $canonical_query;
             }
 
-            // (13) Dispatch request
             $args = [
                 'method'  => $method,
                 'headers' => $headers,
@@ -447,7 +503,6 @@ if (!class_exists('XAGIO_S3')) {
             return $response;
         }
 
-
         /**
          * Generate AWS Signature Version 4 signing key.
          *
@@ -455,7 +510,7 @@ if (!class_exists('XAGIO_S3')) {
          * @param string $date_stamp (e.g. '20241227')
          * @param string $region
          * @param string $service
-         * @return string Binary signing key
+         * @return string Binary signing key.
          */
         protected function get_signing_key($secret_key, $date_stamp, $region, $service)
         {
@@ -465,5 +520,188 @@ if (!class_exists('XAGIO_S3')) {
             $k_signing = hash_hmac('sha256', 'aws4_request', $k_service, true);
             return $k_signing;
         }
+
+        // -------------------------------------------------------------
+        // NEW ASYNCHRONOUS MULTIPART UPLOAD METHODS VIA WP CRON
+        // -------------------------------------------------------------
+
+        /**
+         * Initiate an asynchronous multipart upload.
+         *
+         * This method:
+         * - Checks that the local file exists.
+         * - Initiates a multipart upload (via create_multipart_upload).
+         * - Schedules a WP Cron event (hook: 'XAGIO_S3_Process_Upload') to process the file upload in chunks.
+         *
+         * @param string $local_path Full path to the local file.
+         * @param string $key The desired S3 object key (e.g., "myfolder/largefile.zip").
+         * @param int $createID (Optional) A job or backup ID for logging purposes.
+         * @return true|WP_Error True on success, WP_Error on failure.
+         */
+        public function upload($local_path, $key, $createID = 0)
+        {
+            if (!file_exists($local_path)) {
+                return new WP_Error('file_not_found', 'Local file does not exist: ' . $local_path);
+            }
+
+            $filesize = filesize($local_path);
+
+            // Determine the MIME type.
+            $type = wp_check_filetype($local_path);
+            $mime = !empty($type['type']) ? $type['type'] : 'application/octet-stream';
+
+            // Initiate the multipart upload.
+            $uploadId = $this->create_multipart_upload($key, $mime);
+            if (is_wp_error($uploadId)) {
+                return $uploadId;
+            }
+
+            // Prepare data for WP Cron.
+            // The array contains: local file path, key, uploadId, current offset (0),
+            // file size, createID, and an empty parts array to store ETags.
+            $upload_data = array(
+                $local_path,
+                $key,
+                $uploadId,
+                0,
+                $filesize,
+                $createID,
+                array()
+            );
+
+            // Schedule the first WP Cron event if one isn’t already scheduled.
+            if (!wp_next_scheduled('XAGIO_S3_Process_Upload', $upload_data)) {
+                wp_schedule_single_event(time() + 10, 'XAGIO_S3_Process_Upload', $upload_data);
+            }
+
+            return true;
+        }
+
+        /**
+         * Static method to process one chunk of an asynchronous multipart upload.
+         *
+         * Expected to be hooked to a WP Cron event (hook: 'XAGIO_S3_Process_Upload').
+         *
+         * @param string $local_path The local file path.
+         * @param string $key The S3 object key.
+         * @param string $uploadId The multipart upload ID.
+         * @param int $offset The current file offset (in bytes).
+         * @param int $file_size The total file size (in bytes).
+         * @param int $createID A job or backup ID for logging purposes.
+         * @param array $parts Array of parts uploaded so far (each item contains PartNumber and ETag).
+         */
+        public static function processUploadQueue($local_path, $key, $uploadId, $offset, $file_size, $createID, $parts)
+        {
+            $chunk_size = self::UPLOAD_CHUNK_SIZE;
+
+            // Ensure the file exists.
+            if (!file_exists($local_path)) {
+                if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Local file does not exist, cannot upload.');
+                }
+                return;
+            }
+
+            // Open the file and seek to the current offset.
+            $handle = xagio_fopen($local_path, 'rb');
+            if (!$handle || xagio_fseek($handle, $offset) !== 0) {
+                if ($handle) {
+                    xagio_fclose($handle);
+                }
+                if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Cannot open local file for multipart upload.');
+                }
+                return;
+            }
+
+            // Read the next chunk.
+            $data = xagio_fread($handle, $chunk_size);
+            xagio_fclose($handle);
+
+            $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+
+            $backup_AmazonAccessKey = $tokens["amazon"]["access_key"] ?? "";
+            $backup_AmazonSecretKey = $tokens["amazon"]["secret_key"] ?? "";
+            $backup_AmazonBucket    = $tokens["amazon"]["bucket"] ?? "";
+            $backup_AmazonRegion    = $tokens["amazon"]["region"] ?? "";
+
+            if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
+                if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Amazon S3 credentials are not set.');
+                }
+                return;
+            }
+
+            if ($data === false || strlen($data) === 0) {
+                // If unable to read, abort the upload.
+                $s3 = new self(
+                    $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+                );
+                $s3->abort_multipart_upload($key, $uploadId);
+                if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Failed to read a chunk from the file.');
+                }
+                return;
+            }
+
+            $chunk_length = strlen($data);
+            $partNumber   = floor($offset / $chunk_size) + 1;
+
+            // Instantiate the S3 client (assumes S3 credentials are available as constants).
+            $s3 = new self(
+                $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+            );
+
+            // Determine MIME type.
+            $type = wp_check_filetype($local_path);
+            $mime = !empty($type['type']) ? $type['type'] : 'application/octet-stream';
+
+            // Upload this part using the existing helper method.
+            $etag = $s3->upload_part_data($data, $key, $uploadId, $partNumber, $mime);
+            if (is_wp_error($etag)) {
+                $s3->abort_multipart_upload($key, $uploadId);
+                if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error uploading part ' . $partNumber . ': ' . $etag->get_error_message());
+                }
+                return;
+            }
+
+            // Add the successful part info.
+            $parts[] = [
+                'PartNumber' => $partNumber,
+                'ETag'       => $etag,
+            ];
+
+            $offset += $chunk_length;
+
+            if ($offset < $file_size) {
+                // More data remains. Schedule the next WP Cron event.
+                $upload_data = array(
+                    $local_path,
+                    $key,
+                    $uploadId,
+                    $offset,
+                    $file_size,
+                    $createID,
+                    $parts
+                );
+                wp_schedule_single_event(time() + 10, 'XAGIO_S3_Process_Upload', $upload_data);
+            } else {
+                // All parts have been uploaded. Complete the multipart upload.
+                $result = $s3->complete_multipart_upload($key, $uploadId, $parts);
+                if (is_wp_error($result)) {
+                    if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                        XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Failed to complete multipart upload: ' . $result->get_error_message());
+                    }
+                } else {
+                    if (class_exists('XAGIO_MODEL_BACKUPS')) {
+                        XAGIO_MODEL_BACKUPS::handleOutput($createID, 'success', 'File successfully uploaded to S3.');
+                    }
+                }
+                // Optionally, delete the local file once the upload is complete.
+                wp_delete_file($local_path);
+            }
+        }
     }
 }
+

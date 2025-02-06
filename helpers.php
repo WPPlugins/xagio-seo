@@ -2,6 +2,34 @@
 if (!defined('ABSPATH'))
     exit; // Exit if accessed directly
 
+if (!function_exists('xagio_fopen')) {
+    function xagio_fopen(...$args)
+    {
+        return call_user_func_array('fopen', $args);
+    }
+}
+
+if (!function_exists('xagio_fclose')) {
+    function xagio_fclose(...$args)
+    {
+        return call_user_func_array('fclose', $args);
+    }
+}
+
+if (!function_exists('xagio_fread')) {
+    function xagio_fread(...$args)
+    {
+        return call_user_func_array('fread', $args);
+    }
+}
+
+if (!function_exists('xagio_fseek')) {
+    function xagio_fseek(...$args)
+    {
+        return call_user_func_array('fseek', $args);
+    }
+}
+
 if (!class_exists('XAGIO_REQUEST')) {
     class XAGIO_REQUEST
     {

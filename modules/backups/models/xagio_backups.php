@@ -28,6 +28,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         public static function initialize()
         {
+            self::loadClasses();
+
             add_action('admin_enqueue_scripts', function () {
                 if (isset($_GET['page'])) {
                     $current_screen = sanitize_text_field(wp_unslash($_GET['page']));
@@ -62,6 +64,27 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 "XAGIO_MODEL_BACKUPS",
                 "doBackup"
             ]);
+
+            add_action('XAGIO_OnedriveClient_Process_Upload', [
+                'XAGIO_OnedriveClient',
+                'processUploadQueue'
+            ], 10, 5);
+
+            add_action('XAGIO_GoogleDrive_Process_Upload', array(
+                'XAGIO_GoogleDrive',
+                'processUploadQueue'
+            ), 10, 5);
+
+            add_action('XAGIO_Dropbox_Process_Upload', array(
+                'XAGIO_DropboxClient',
+                'processUploadQueue'
+            ), 10, 6);
+
+            add_action('XAGIO_S3_Process_Upload', array(
+                'XAGIO_S3',
+                'processUploadQueue'
+            ), 10, 7);
+
 
             // check if action is scheduled
             if (!wp_next_scheduled('xagio_calculate_backup_size')) {
@@ -323,7 +346,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
          */
         private static function downloadBackup_Dropbox($domain, $backup)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_DropboxClient');
+            $tokens = self::loadTokens('XAGIO_DropboxClient');
 
             // check the token
             $backup_DropboxAccessToken = isset($tokens["dropbox"]) ? $tokens["dropbox"] : "";
@@ -362,7 +385,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function downloadBackup_Onedrive($domain, $backup)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_OnedriveClient');
+            $tokens = self::loadTokens('XAGIO_OnedriveClient');
 
             // check the token
             $backup_OnedriveAccessToken = isset($tokens["onedrive"]) ? $tokens["onedrive"] : "";
@@ -404,7 +427,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function downloadBackup_GoogleDrive($backup)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_GoogleDrive');
+            $tokens = self::loadTokens('XAGIO_GoogleDrive');
 
             // check the token
             $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
@@ -441,7 +464,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function downloadBackup_AmazonS3($id)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_S3');
+            $tokens = self::loadTokens('XAGIO_S3');
 
             $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
             $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
@@ -475,7 +498,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
          */
         private static function deleteBackup_Dropbox($domain, $backup)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_DropboxClient');
+            $tokens = self::loadTokens('XAGIO_DropboxClient');
 
             // check the token
             $backup_DropboxAccessToken = isset($tokens["dropbox"]) ? $tokens["dropbox"] : "";
@@ -512,7 +535,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function deleteBackup_Onedrive($domain, $backup)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_OnedriveClient');
+            $tokens = self::loadTokens('XAGIO_OnedriveClient');
 
             // check the token
             $backup_OnedriveAccessToken = isset($tokens["onedrive"]) ? $tokens["onedrive"] : "";
@@ -552,7 +575,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function deleteBackup_GoogleDrive($id)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_GoogleDrive');
+            $tokens = self::loadTokens('XAGIO_GoogleDrive');
 
             // check the token
             $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
@@ -587,7 +610,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function deleteBackup_AmazonS3($id)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_S3');
+            $tokens = self::loadTokens('XAGIO_S3');
 
             $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
             $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
@@ -626,7 +649,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
          */
         private static function getBackups_Dropbox($domain)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_DropboxClient');
+            $tokens = self::loadTokens('XAGIO_DropboxClient');
 
             // check the token
             $backup_DropboxAccessToken = isset($tokens["dropbox"]) ? $tokens["dropbox"] : "";
@@ -681,7 +704,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function getBackups_Onedrive($domain)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_OnedriveClient');
+            $tokens = self::loadTokens('XAGIO_OnedriveClient');
 
             // check the token
             $backup_OnedriveAccessToken = isset($tokens["onedrive"]) ? $tokens["onedrive"] : "";
@@ -755,7 +778,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function getBackups_GoogleDrive($domain)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_GoogleDrive');
+            $tokens = self::loadTokens('XAGIO_GoogleDrive');
 
             // check the token
             $backup_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
@@ -810,7 +833,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function getBackups_AmazonS3($domain)
         {
-            $tokens = self::loadClassAndTokens('XAGIO_S3');
+            $tokens = self::loadTokens('XAGIO_S3');
 
             $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
             $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
@@ -882,20 +905,19 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             return str_replace(".", "_", $domain);
         }
 
-        public static function loadClassAndTokens($class, $classFile = false)
+        public static function loadTokens($class)
+        {
+            return get_option("XAGIO_BACKUP_SETTINGS");
+        }
+
+        public static function loadClasses()
         {
             $class_dir = dirname(__FILE__) . "/../ext/";
 
-            if (!$classFile) {
-                $classFile = $class;
-            }
-
-            $location = $class_dir . $classFile . ".php";
-            if (!class_exists($class)) {
-                require_once $location;
-            }
-
-            return get_option("XAGIO_BACKUP_SETTINGS");
+            require_once $class_dir . 'XAGIO_DropboxClient.php';
+            require_once $class_dir . 'XAGIO_GoogleDrive.php';
+            require_once $class_dir . 'XAGIO_OnedriveClient.php';
+            require_once $class_dir . 'XAGIO_S3.php';
         }
 
         private static function checkIfBackupLocationIsSet($location)
@@ -940,14 +962,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
                 xagio_json('error', 'Please fill in all the fields.');
-            }
-
-            $class_dir = dirname(__FILE__) . "/../ext/";
-
-            // Include the Amazon S3 Class
-            $amazonClass = $class_dir . "XAGIO_S3.php";
-            if (!class_exists("XAGIO_S3")) {
-                require_once $amazonClass;
             }
 
             $S3 = new XAGIO_S3(
@@ -1063,15 +1077,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             // get the real site name
             $realSiteName = self::getName(site_url(), true);
 
-            $class_dir = dirname(__FILE__) . "/../ext/";
-
             /* DROPBOX */
             if ($storage === "dropbox") {
-                // Include the DropBox Class
-                $dropBoxClass = $class_dir . "XAGIO_DropboxClient.php";
-                if (!class_exists("XAGIO_DropboxClient")) {
-                    require_once $dropBoxClass;
-                }
 
                 // check the token
                 $backup_DropboxAccessToken = isset(
@@ -1106,11 +1113,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             /* ONEDRIVE */
             if ($storage === "onedrive") {
-                // Include the OneDrive Class
-                $oneDriveClass = $class_dir . "XAGIO_OnedriveClient.php";
-                if (!class_exists("XAGIO_OnedriveClient")) {
-                    require_once $oneDriveClass;
-                }
 
                 // check the token
                 $backup_OnedriveAccessToken = isset(
@@ -1146,11 +1148,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             /* XAGIO_GoogleDrive */
             if ($storage === "googledrive") {
-                // Include the DropBox Class
-                $XAGIO_GoogleDriveClass = $class_dir . "XAGIO_GoogleDrive.php";
-                if (!class_exists("XAGIO_GoogleDrive")) {
-                    require_once $XAGIO_GoogleDriveClass;
-                }
 
                 // check the token
                 $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
@@ -1804,15 +1801,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             // Domain folder name
             $folder = self::getName(site_url());
 
-            $class_dir = dirname(__FILE__) . "/../ext/";
-
             /* DROPBOX */
             if ($backupLocation === "dropbox") {
-                // Include the DropBox Class
-                $dropBoxClass = $class_dir . "XAGIO_DropboxClient.php";
-                if (!class_exists("XAGIO_DropboxClient")) {
-                    require_once $dropBoxClass;
-                }
 
                 // check the token
                 $backup_DropboxAccessToken = isset(
@@ -1870,11 +1860,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             /* ONEDRIVE */
             if ($backupLocation === "onedrive") {
-                // Include the DropBox Class
-                $oneDriveClass = $class_dir . "XAGIO_OnedriveClient.php";
-                if (!class_exists("XAGIO_OnedriveClient")) {
-                    require_once $oneDriveClass;
-                }
 
                 // check the token
                 $backup_OnedriveAccessToken = isset(
@@ -1883,7 +1868,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 if (!empty($backup_OnedriveAccessToken)) {
                     if (!XAGIO_ONEDRIVE_KEY || !XAGIO_ONEDRIVE_SECRET) {
-                        return;
+                        return false;
                     }
 
                     // Initialize the class
@@ -1952,18 +1937,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             /* XAGIO_GoogleDrive */
             if ($backupLocation === "googledrive") {
-                // Include the DropBox Class
-                $XAGIO_GoogleDriveClass = $class_dir . "XAGIO_GoogleDrive.php";
-                if (!class_exists("XAGIO_GoogleDrive")) {
-                    require_once $XAGIO_GoogleDriveClass;
-                }
 
                 // check the token
                 $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
 
                 if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
                     if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
-                        return;
+                        return false;
                     }
 
                     // Initialize the class
@@ -2009,11 +1989,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             /* AMAZON S3 */
             if ($backupLocation === "amazons3") {
-                // Include the Amazon S3 Class
-                $amazonClass = $class_dir . "XAGIO_S3.php";
-                if (!class_exists("XAGIO_S3")) {
-                    require_once $amazonClass;
-                }
 
                 $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
                 $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
@@ -2026,6 +2001,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                         $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
                     );
 
+                    $domain   = wp_parse_url(get_site_url(), PHP_URL_HOST);
                     $folder   = self::getFolderName($domain);
                     $contents = $S3->list_files($folder);
 
@@ -2338,18 +2314,15 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 // Start uploading the backup to the remote server
                 $upload_status = self::uploadToRemoteServer($backupLocation, $tokens, $backupFile, $siteName, $createID);
 
-                // Remove the files backup
-                wp_delete_file($backupFile);
-
                 // Check if upload was successful
-                if ($upload_status !== true) {
+                if (is_string($upload_status)) {
                     return self::handleOutput($createID, 'error', $upload_status);
                 }
 
                 // Trim backups
                 self::trimBackups();
 
-                return self::handleOutput($createID, 'success', 'Backup successfully created.');
+                return $upload_status;
 
             } catch (Exception $ex) {
 
@@ -2358,7 +2331,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
         }
 
-        private static function handleOutput($createID, $status, $message)
+        public static function handleOutput($createID, $status, $message)
         {
             $domain = wp_parse_url(site_url(), PHP_URL_HOST);
             $data   = [
@@ -2397,11 +2370,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function uploadToAmazonS3($tokens, $backupFile, $siteName, $createID)
         {
-            $amazonClass = dirname(__FILE__) . "/../ext/XAGIO_S3.php";
-            if (!class_exists("XAGIO_S3")) {
-                require_once $amazonClass;
-            }
-
             $backup_AmazonAccessKey = $tokens["amazon"]["access_key"] ?? "";
             $backup_AmazonSecretKey = $tokens["amazon"]["secret_key"] ?? "";
             $backup_AmazonBucket    = $tokens["amazon"]["bucket"] ?? "";
@@ -2414,13 +2382,16 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 );
 
                 $folder       = self::getFolderName($siteName);
-                $amazonOutput = $S3->upload_file($backupFile, $folder . '/' . basename($backupFile));
+                $amazonOutput = $S3->upload($backupFile, $folder . '/' . basename($backupFile), $createID);
 
                 if (is_wp_error($amazonOutput)) {
-                    return $amazonOutput->get_error_message( 's3_upload_error' );
+                    return $amazonOutput->get_error_message();
                 }
 
-                return true;
+                return [
+                    'status'  => 'success',
+                    'message' => 'Local Backup is created and enqueued to be uploaded to Amazon S3, please check back later.'
+                ];
 
             } else {
                 return "Amazon S3 credentials are invalid. Make sure your website is synchronized, or try to reauthorize Amazon S3 on Xagio Cloud.";
@@ -2429,24 +2400,22 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function uploadToDropbox($tokens, $backupFile, $siteName, $createID)
         {
-            $dropBoxClass = dirname(__FILE__) . "/../ext/XAGIO_DropboxClient.php";
-            if (!class_exists("XAGIO_DropboxClient")) {
-                require_once $dropBoxClass;
-            }
-
             $backup_DropboxAccessToken = $tokens["dropbox"] ?? "";
 
             if (!empty($backup_DropboxAccessToken) && XAGIO_DROPBOX_KEY && XAGIO_DROPBOX_SECRET) {
                 $XAGIO_DropboxClient = new XAGIO_DropboxClient($backup_DropboxAccessToken);
 
                 $XAGIO_DropboxClient->CreateFolder($siteName);
-                $dropboxOutput = $XAGIO_DropboxClient->Upload($backupFile, "/" . $siteName);
+                $dropboxOutput = $XAGIO_DropboxClient->upload($backupFile, "/" . $siteName, $createID);
 
-                if (isset($dropboxOutput["error_summary"])) {
-                    return "Failed to upload backup to Dropbox. Info: " . $dropboxOutput["error_summary"];
+                if (isset($dropboxOutput["error"])) {
+                    return "Failed to upload backup to Dropbox. Info: " . $dropboxOutput["error"];
                 }
 
-                return true;
+                return [
+                    'status'  => 'success',
+                    'message' => 'Local Backup is created and enqueued to be uploaded to DropBox, please check back later.'
+                ];
 
             } else {
                 return "Dropbox credentials are invalid. Make sure your website is synchronized, or try to reauthorize Dropbox on Xagio Cloud.";
@@ -2455,11 +2424,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function uploadToOnedrive($tokens, $backupFile, $siteName, $createID)
         {
-            $oneDriveClass = dirname(__FILE__) . "/../ext/XAGIO_OnedriveClient.php";
-            if (!class_exists("XAGIO_OnedriveClient")) {
-                require_once $oneDriveClass;
-            }
-
             $backup_OnedriveAccessToken = $tokens["onedrive"] ?? "";
 
             if (!empty($backup_OnedriveAccessToken) && XAGIO_ONEDRIVE_KEY && XAGIO_ONEDRIVE_SECRET) {
@@ -2467,14 +2431,18 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 $XAGIO_OnedriveClient->SetAccessToken($backup_OnedriveAccessToken);
                 $XAGIO_OnedriveClient->renewAccessToken();
+
                 $XAGIO_OnedriveClient->CreateFolder();
-                $onedriveOutput = $XAGIO_OnedriveClient->upload($backupFile);
+                $onedriveOutput = $XAGIO_OnedriveClient->upload($backupFile, $createID);
 
                 if (isset($onedriveOutput["error"])) {
-                    return "Failed to upload backup to OneDrive. Info: " . $onedriveOutput["error"]["message"];
+                    return "Failed to upload backup to OneDrive. Info: " . $onedriveOutput["error"];
                 }
 
-                return true;
+                return [
+                    'status'  => 'success',
+                    'message' => 'Local Backup is created and enqueued to be uploaded to OneDrive, please check back later.'
+                ];
 
             } else {
                 return "OneDrive credentials are invalid. Make sure your website is synchronized, or try to reauthorize OneDrive on Xagio Cloud.";
@@ -2483,11 +2451,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID)
         {
-            $XAGIO_GoogleDriveClass = dirname(__FILE__) . "/../ext/XAGIO_GoogleDrive.php";
-            if (!class_exists("XAGIO_GoogleDrive")) {
-                require_once $XAGIO_GoogleDriveClass;
-            }
-
             $backup_XAGIO_GoogleDriveAccessToken = $tokens["googledrive"] ?? "";
 
             if (!empty($backup_XAGIO_GoogleDriveAccessToken) && XAGIO_GOOGLEDRIVE_KEY && XAGIO_GOOGLEDRIVE_SECRET) {
@@ -2495,13 +2458,16 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 $XAGIO_GoogleDriveClient->CreateFolder("Xagio");
                 $XAGIO_GoogleDriveClient->CreateFolder($siteName, "Xagio");
-                $XAGIO_GoogleDriveOutput = $XAGIO_GoogleDriveClient->Upload($backupFile, $siteName);
+                $XAGIO_GoogleDriveOutput = $XAGIO_GoogleDriveClient->upload($backupFile, $siteName, $createID);
 
                 if (isset($XAGIO_GoogleDriveOutput["error"])) {
-                    return "Failed to upload backup to Google Drive. Info: " . $XAGIO_GoogleDriveOutput["errors"][0]["message"];
+                    return "Failed to upload backup to Google Drive. Info: " . $XAGIO_GoogleDriveOutput["error"];
                 }
 
-                return true;
+                return [
+                    'status'  => 'success',
+                    'message' => 'Local Backup is created and enqueued to be uploaded to GoogleDrive, please check back later.'
+                ];
 
             } else {
                 return "GoogleDrive credentials are invalid. Make sure your website is synchronized, or try to reauthorize GoogleDrive on Xagio Cloud.";
