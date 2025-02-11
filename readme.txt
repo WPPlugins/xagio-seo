@@ -1,10 +1,10 @@
 === Xagio SEO - AI Powered Optimization ===
 Contributors: xagio
-Tags: SEO, search engine optimization, AI, keyword research, clustering, meta optimization, content optimization, schema markup, xml sitemaps
+Tags: SEO, AI, Content Optimization, Schema Markup, XML Sitemaps
 Requires at least: 5.4
 Tested up to: 6.7
 Requires PHP: 7.0
-Stable tag: 7.0.0.28
+Stable tag: 7.0.0.29
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -275,6 +275,9 @@ Xagio’s AI **eliminates complexity**, giving you the **fastest, easiest way to
 
 = 7.0.0.28 =
 * Additional bug fixing
+
+= 7.0.0.29 =
+* ReadMe Updating
 
 == Upgrade Notice ==
 * Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact. For major version updates, please review the release notes and changelog to understand new features and any required configuration changes.
