@@ -2910,3 +2910,21 @@ pre.xagio-preview-meta-robots {
 .xagio-hidden {
     display: none !important;
 }
+
+.aiPrice_step1 label {
+    font-size: 16px;
+}
+
+.aiPrice_step1 ul.xagio-tab > li:not(.xagio-tab-active) {
+    background: rgb(239, 239, 239);
+}
+
+.xagio-2-column-20-80-grid {
+    display: grid;
+    grid-template-columns: 20fr 80fr;
+    gap: var(--xagio-gap-medium);
+}
+
+.xagio-align-center {
+    align-items: center;
+}

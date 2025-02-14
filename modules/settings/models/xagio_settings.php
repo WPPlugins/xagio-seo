@@ -78,6 +78,14 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'XAGIO_MODEL_SETTINGS',
                 'saveSettings'
             ]);
+            add_action('admin_post_xagio_save_profiles', [
+                'XAGIO_MODEL_SETTINGS',
+                'saveProfiles'
+            ]);
+            add_action('admin_post_xagio_load_profiles', [
+                'XAGIO_MODEL_SETTINGS',
+                'loadProfiles'
+            ]);
             add_action('admin_post_xagio_save_defaults', [
                 'XAGIO_MODEL_SETTINGS',
                 'saveDefaults'
@@ -334,6 +342,7 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             if (XAGIO_RECAPTCHA && !empty(XAGIO_RECAPTCHA_SITE_KEY) && !empty(XAGIO_RECAPTCHA_SECRET_KEY)) {
 
                 echo '<input type="hidden" name="recaptcha_response" id="recaptchaResponse">';
+                wp_nonce_field('xagio_nonce', '_xagio_nonce');
 
             }
         }
@@ -382,6 +391,7 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
         {
             if (XAGIO_RECAPTCHA && !empty(XAGIO_RECAPTCHA_SITE_KEY) && !empty(XAGIO_RECAPTCHA_SECRET_KEY)) {
                 echo '<input type="hidden" name="recaptcha_response" id="recaptchaResponse">';
+                wp_nonce_field('xagio_nonce', '_xagio_nonce');
             }
         }
 
@@ -436,6 +446,30 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             $separator = sanitize_text_field(wp_unslash($_POST['XAGIO_SEO_TITLE_SEPARATOR']));
             update_option('XAGIO_SEO_TITLE_SEPARATOR', $separator);
             xagio_json('success', $separator);
+        }
+
+        public static function saveProfiles()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            if (isset($_POST["XAGIO_SEO_PROFILES"])) {
+                $data = map_deep(wp_unslash($_POST["XAGIO_SEO_PROFILES"]), 'sanitize_text_field');
+
+                update_option("XAGIO_SEO_PROFILES", $data);
+
+                xagio_json('success', "Profiles saved.");
+            }
+        }
+
+        public static function loadProfiles()
+        {
+            $profiles = get_option("XAGIO_SEO_PROFILES");
+
+            if (isset($profiles)) {
+                xagio_json('success', 'Profiles successfully retrieved', $profiles);
+            } else {
+                xagio_json('error', 'Profiles data not found.');
+            }
         }
 
         public static function saveDefaults()

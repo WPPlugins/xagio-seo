@@ -387,18 +387,48 @@ if (!class_exists('XAGIO_MODEL_AI')) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            if (!isset($_POST['post_id']) || !isset($_POST['title']) || !isset($_POST['description']) || !isset($_POST['h1']) || !isset($_POST['schema'])) {
+            if (!isset($_POST['post_id']) || !isset($_POST['seo_title']) || !isset($_POST['seo_desc']) || !isset($_POST['post_title']) || !isset($_POST['schema'])) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
             $post_id = intval($_POST['post_id']);
 
-            $title       = sanitize_text_field(wp_unslash($_POST['title']));
-            $description = sanitize_text_field(wp_unslash($_POST['description']));
-            $h1          = sanitize_text_field(wp_unslash($_POST['h1']));
+            $h1          = sanitize_text_field(wp_unslash($_POST['post_title']));
+            $title       = sanitize_text_field(wp_unslash($_POST['seo_title']));
+            $description = sanitize_text_field(wp_unslash($_POST['seo_desc']));
+            $post_url    = sanitize_url(wp_unslash($_POST['post_url']));
+            $logo        = sanitize_url(wp_unslash($_POST['logo']));
+            $image       = sanitize_url(wp_unslash($_POST['image']));
+            $phone       = sanitize_text_field(wp_unslash($_POST['phone']));
+            $address     = sanitize_text_field(wp_unslash($_POST['address']));
+            $city        = sanitize_text_field(wp_unslash($_POST['city']));
+            $state       = sanitize_text_field(wp_unslash($_POST['state']));
+            $country     = sanitize_text_field(wp_unslash($_POST['country']));
+            $facebook    = sanitize_text_field(wp_unslash($_POST['facebook']));
+            $youtube     = sanitize_text_field(wp_unslash($_POST['youtube']));
+            $tiktok      = sanitize_text_field(wp_unslash($_POST['tiktok']));
+            $linkedin    = sanitize_text_field(wp_unslash($_POST['linkedin']));
+            $instagram   = sanitize_text_field(wp_unslash($_POST['instagram']));
+            $x           = sanitize_text_field(wp_unslash($_POST['x']));
+            $pinterest   = sanitize_text_field(wp_unslash($_POST['pinterest']));
+
             $schema_type = sanitize_text_field(wp_unslash($_POST['schema']));
             $prompt_id   = intval($_POST['prompt_id']);
             $input       = "SCHEMA";
+
+            $profiles = get_option("XAGIO_SEO_PROFILES");
+            $other_profiles_data = "";
+
+            foreach ($profiles as $p => $profile) {
+                if ($p == "social_media") continue;
+
+                foreach ($profile as $key => $value) {
+                    if (empty($value)) continue;
+
+                    $profile_name =  str_replace("_", " ", $key);
+                    $other_profiles_data .= "$profile_name: $value | ";
+                }
+            }
 
             // Check if AI request is already made
             if (self::getPageStatusAi($post_id, $input) === 'running') {
@@ -408,14 +438,41 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 ]);
             }
 
-            $http_code = 0;
-            $result    = self::_sendAiRequest(
-                $input, $prompt_id, $post_id, [
+            $args = [
                 $title,
                 $description,
                 $h1,
                 $schema_type
-            ], ['post_id' => $post_id], $http_code
+            ];
+
+            if ($prompt_id == 10) {
+                $args = [
+                    $schema_type,
+                    $h1,
+                    $title,
+                    $description,
+                    $post_url,
+                    $logo,
+                    $image,
+                    $phone,
+                    $address,
+                    $city,
+                    $state,
+                    $country,
+                    $facebook,
+                    $youtube,
+                    $tiktok,
+                    $linkedin,
+                    $instagram,
+                    $x,
+                    $pinterest,
+                    $other_profiles_data
+                ];
+            }
+
+            $http_code = 0;
+            $result    = self::_sendAiRequest(
+                $input, $prompt_id, $post_id, $args, ['post_id' => $post_id], $http_code
             );
 
             if ($http_code == 406) {

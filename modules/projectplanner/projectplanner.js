@@ -1172,8 +1172,9 @@ let cf_template = cf_templates[cf_default_template].data;
 
                     for (let i = 0; i < keywords.length; i++) {
                         let row = keywords[i];
+                        let keyword = encodeURIComponent(row[0]);
 
-                        table += `${row[0]}, ${row[1]}, ${row[2]}, ${row[3]} \n`;
+                        table += `${keyword}, ${row[1]}, ${row[2]}, ${row[3]} \n `;
                     }
 
                     return table;

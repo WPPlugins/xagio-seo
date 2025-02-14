@@ -153,6 +153,59 @@
         }
     };
 
+    let profiles = {
+        init          : function () {
+            profiles.saveProfiles();
+            profiles.loadProfiles();
+        },
+        saveProfiles: function () {
+            function debounce(func, wait) {
+                let timeout;
+                return function(...args) {
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => func.apply(this, args), wait);
+                };
+            }
+
+            function save() {
+                let data = [{
+                    name: 'action',
+                    value: 'xagio_save_profiles'
+                }];
+
+                $('.profiles_input').each(function() {
+                    data.push({
+                        name: $(this).attr('name'),
+                        value: $(this).val()
+                    });
+                });
+
+                $.post(xagio_data.wp_post, data, function(d) {
+                    setTimeout(function() {
+                        xagioNotify(d.status, d.message);
+                    }, 200);
+                });
+            }
+
+            let debouncedSave = debounce(save, 350);
+
+            $(document).on('input', '.profiles_input', function(e) {
+                debouncedSave($(this));
+            });
+        },
+        loadProfiles: function () {
+            $.get(xagio_data.wp_post, `action=xagio_load_profiles`, function (d) {
+                if (d.data) {
+                    $.each(d.data, function(category, item) {
+                        $.each(item, function(key, value) {
+                            $(`input[name="XAGIO_SEO_PROFILES[${category}][${key}]"]`).val(value);
+                        });
+                    });
+                }
+            });
+        }
+    };
+
     let scripts = {
         editorHeader  : null,
         editorBody    : null,
@@ -286,6 +339,7 @@
 
         defaults.init();
         scripts.init();
+        profiles.init();
 
     });
 

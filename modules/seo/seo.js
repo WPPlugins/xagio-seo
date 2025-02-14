@@ -104,6 +104,7 @@ let aiSchemaStatusTimeout = null;
             ai_content.changeContent();
             ai_content.insertContent();
             ai_content.makeRequest();
+            ai_content.nextStep();
             ai_content.changeAiPrompt();
         },
         makeRequest        : function () {
@@ -114,6 +115,16 @@ let aiSchemaStatusTimeout = null;
                 $('body').append(`<button class="${target}" type="button">...</b`);
                 $('.' + target).trigger('click').remove();
                 $('#aiPrice')[0].close();
+            });
+        },
+        nextStep : function () {
+            $(document).on("click", ".aiPrice-next-step", function () {
+
+                let btn = $(this);
+
+                ai_content.openAveragePrices(btn, "AI Generated JSON Schema", "SCHEMA","generateAiSchema", function () {
+                    $("#aiProfiles")[0].close();
+                });
             });
         },
         loadSchemaStatus   : function () {
@@ -284,10 +295,8 @@ let aiSchemaStatusTimeout = null;
         generateSchema     : function () {
             $(document).on('click', '.confirmGenerateAiSchema', function (e) {
                 e.preventDefault();
-                let btn = $(this);
 
-                ai_content.openAveragePrices(btn, "AI Generated JSON Schema", "SCHEMA", "generateAiSchema");
-
+                $('#aiProfiles')[0].showModal();
             });
             $(document).on('click', '.generateAiSchema', function (e) {
                 let btn = $('.confirmGenerateAiSchema');
@@ -298,18 +307,6 @@ let aiSchemaStatusTimeout = null;
                 let schema = 'creative';
 
                 let data = [
-                    {
-                        'name' : 'h1',
-                        'value': h1
-                    },
-                    {
-                        'name' : 'title',
-                        'value': title
-                    },
-                    {
-                        'name' : 'description',
-                        'value': description
-                    },
                     {
                         'name' : 'schema',
                         'value': schema
@@ -327,6 +324,13 @@ let aiSchemaStatusTimeout = null;
                         'value': $('#prompt_id').val()
                     }
                 ];
+
+                $('.ai-schema-input').each(function() {
+                    data.push({
+                        name: $(this).attr('name'),
+                        value: $(this).val()
+                    });
+                });
 
                 // if title/desc/h1 is empty, don't generate content, show error
                 if (title == '' || description == '') {
@@ -391,7 +395,7 @@ let aiSchemaStatusTimeout = null;
                 $('#aiPrice').find('.average-price').html(parseFloat(selected_prompt.price.toFixed(3)));
             });
         },
-        openAveragePrices  : function (btn, title, input, target) {
+        openAveragePrices  : function (btn, title, input, target, callback) {
             btn.disable();
 
             $.post(xagio_data.wp_post, `action=xagio_ai_get_average_prices`, function (d) {
@@ -428,6 +432,10 @@ let aiSchemaStatusTimeout = null;
                 $('#aiPrice')[0].showModal();
 
                 actions.refreshXags();
+
+                if (callback) {
+                    callback();
+                }
             });
         },
         generateContent    : function () {
@@ -2118,7 +2126,7 @@ let aiSchemaStatusTimeout = null;
 
             $('fieldset.xagio-robots-optional input[name="XAGIO_SEO_META_ROBOTS_ADVANCED[]"]').each(function () {
                 let no_robots_val = $(this).val();
-                console.log(no_robots_val);
+
                 if (no_robots_val.length > 0) {
                     robots.push(no_robots_val);
                 }
@@ -2295,8 +2303,6 @@ let aiSchemaStatusTimeout = null;
 
             $(document).on('change', `#XAGIO_SEO_${bwhat}_IMAGE`, function (e) {
                 // if $(this).val() is an image url continue
-                console.log("CHANGE");
-                console.log($(this).val());
                 if ($(this).val().match(/\.(jpeg|jpg|gif|png)$/) != null) {
                     $(`.${swhat}-image-preview`).attr('src', $(this).val());
                 }

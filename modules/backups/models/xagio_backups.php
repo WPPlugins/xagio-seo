@@ -26,6 +26,50 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             ]);
         }
 
+        public static function processUploadQueues() {
+            // List of upload action hooks to check.
+            $upload_hooks = array(
+                'XAGIO_OnedriveClient_Process_Upload',
+                'XAGIO_GoogleDrive_Process_Upload',
+                'XAGIO_Dropbox_Process_Upload',
+                'XAGIO_S3_Process_Upload',
+            );
+
+            // Retrieve the current cron array.
+            $cron_array = _get_cron_array();
+            if ( empty( $cron_array ) ) {
+                return;
+            }
+
+            // Use the current time (in GMT) to compare with scheduled timestamps.
+            $current_time = time();
+
+            // Loop through each scheduled timestamp.
+            foreach ( $cron_array as $timestamp => $cron_hooks ) {
+                // Only process events whose scheduled time is in the past.
+                if ( $timestamp > $current_time ) {
+                    continue;
+                }
+
+                // Loop through each of our defined hooks.
+                foreach ( $upload_hooks as $hook ) {
+                    if ( ! empty( $cron_hooks[ $hook ] ) ) {
+                        foreach ( $cron_hooks[ $hook ] as $unique_id => $event ) {
+                            // Retrieve the event's arguments, if any.
+                            $args = isset( $event['args'] ) ? $event['args'] : array();
+
+                            // Unschedule the event so it doesn't run again.
+                            wp_unschedule_event( $timestamp, $hook, $args );
+
+                            // Run the action immediately with its arguments.
+                            do_action( $hook, ...$args );
+                        }
+                    }
+                }
+            }
+        }
+
+
         public static function initialize()
         {
             self::loadClasses();
@@ -96,6 +140,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             // Measure backup speeds
             self::measureBackupSpeed();
+
+            self::processUploadQueues();
 
             if (!XAGIO_HAS_ADMIN_PERMISSIONS)
                 return;
@@ -1789,7 +1835,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         {
             $limit = get_option("XAGIO_BACKUP_LIMIT");
             if (!$limit || empty($limit)) {
-                return false;
+                $limit = 5;
+                update_option("XAGIO_BACKUP_LIMIT", $limit);
             }
 
             // Get the preferred backup location
@@ -1952,6 +1999,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     );
 
                     $files = $XAGIO_GoogleDriveClient->ListFiles($folder);
+
                     if ($files !== false) {
                         $output = [];
 
@@ -1969,6 +2017,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                             }
                             return $a["date"] > $b["date"] ? -1 : 1;
                         });
+
 
                         if (sizeof($output) > $limit) {
                             $trimBy            = sizeof($output) - $limit;

@@ -5,12 +5,15 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 $post_types = get_option('XAGIO_SEO_DEFAULT_POST_TYPES');
 $post_type  = $post->post_type;
 
+$profiles = get_option("XAGIO_SEO_PROFILES");
+
 $robots_obj = XAGIO_MODEL_SEO::getRobots($post, true);
 $robots = $robots_obj['robots'];
 $global_robots_settings = $robots_obj['global'];
 $robots_post_type = $robots_obj['post_type'];
 
 $meta       = XAGIO_MODEL_SEO::formatMetaVariables(get_post_meta($post->ID));
+
 $home_url   = preg_replace('#^https?://#', '', get_home_url());
 $template   = $post_types[$post_type] ?? NULL;
 
@@ -1250,6 +1253,119 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE']           = !isset($meta['XAGIO_SEO_SCRIPTS_EN
         </div>
     </div>
 </div>
+
+<dialog id="aiProfiles" class="xagio-modal">
+
+    <div class="xagio-modal-header">
+        <h3 class="xagio-modal-title"><i class="xagio-icon xagio-icon-info"></i> Profiles Settings</h3>
+        <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
+    </div>
+
+    <div class="xagio-modal-body">
+        <p class="ai-heading xagio-margin-bottom-medium">
+            <i class="xagio-icon xagio-icon-info"></i> Please fill in any missing information or update the provided details to help us serve you better, or leave it empty.
+        </p>
+
+        <ul class="xagio-tab xagio-tab-mini">
+            <li class="xagio-tab-active"><a href="">SEO Data</a></li>
+            <li><a href="">Address Data</a></li>
+            <li><a href="">Social Data</a></li>
+        </ul>
+
+        <div class="xagio-tab-content-holder">
+            <div class="xagio-tab-content">
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="post_title">Post Title/H1</label>
+                    <input id="post_title" type="text" class="xagio-input-text-mini ai-schema-input" name="post_title" value="<?php echo get_the_title(); ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="seo_title">SEO Title</label>
+                    <input id="seo_title" type="text" class="xagio-input-text-mini ai-schema-input" name="seo_title" value="<?php echo esc_attr(@$meta['XAGIO_SEO_TITLE']); ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="seo_desc">SEO Description</label>
+                    <input id="seo_desc" type="text" class="xagio-input-text-mini ai-schema-input" name="seo_desc" value="<?php echo esc_attr(@$meta['XAGIO_SEO_DESCRIPTION']); ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="post_url">Post URL</label>
+                    <input id="post_url" type="text" class="xagio-input-text-mini ai-schema-input" name="post_url" value="<?php echo get_post_permalink(); ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="logo">Logo</label>
+                    <input id="logo" type="text" class="xagio-input-text-mini ai-schema-input" name="logo" value="<?php echo get_site_icon_url(); ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center">
+                    <label for="image">Image</label>
+                    <input id="image" type="text" class="xagio-input-text-mini ai-schema-input" name="image" value="<?php echo get_the_post_thumbnail_url(); ?>">
+                </div>
+            </div>
+
+            <div class="xagio-tab-content">
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="phone">Phone</label>
+                    <input id="phone" type="text" class="xagio-input-text-mini ai-schema-input" name="phone" value="">
+                </div>
+
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="address">Address</label>
+                    <input id="address" type="text" class="xagio-input-text-mini ai-schema-input" name="address" value="">
+                </div>
+
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="city">City</label>
+                    <input id="city" type="text" class="xagio-input-text-mini ai-schema-input" name="city" value="">
+                </div>
+
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="state">State/Province</label>
+                    <input id="state" type="text" class="xagio-input-text-mini ai-schema-input" name="state" value="">
+                </div>
+
+                <div class="xagio-2-column-20-80-grid xagio-align-center">
+                    <label for="country">Country</label>
+                    <input id="country" type="text" class="xagio-input-text-mini ai-schema-input" name="country" value="">
+                </div>
+            </div>
+
+            <div class="xagio-tab-content">
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="facebook">Facebook</label>
+                    <input id="facebook" type="text" class="xagio-input-text-mini ai-schema-input" name="facebook" value="<?php echo $profiles["social_media"]["facebook"] ?? ""; ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="youtube">YouTube</label>
+                    <input id="youtube" type="text" class="xagio-input-text-mini ai-schema-input" name="youtube" value="<?php echo $profiles["social_media"]["youtube"] ?? ""; ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="tiktok">TikTok</label>
+                    <input id="tiktok" type="text" class="xagio-input-text-mini ai-schema-input" name="tiktok" value="<?php echo $profiles["social_media"]["tiktok"] ?? ""; ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="linkedin">LinkedIn</label>
+                    <input id="linkedin" type="text" class="xagio-input-text-mini ai-schema-input" name="linkedin" value="<?php echo $profiles["social_media"]["linkedin"] ?? ""; ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="instagram">Instagram</label>
+                    <input id="instagram" type="text" class="xagio-input-text-mini ai-schema-input" name="instagram" value="<?php echo $profiles["social_media"]["instagram"] ?? ""; ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center xagio-margin-bottom-small">
+                    <label for="x">X</label>
+                    <input id="x" type="text" class="xagio-input-text-mini ai-schema-input" name="x" value="<?php echo $profiles["social_media"]["x"] ?? ""; ?>">
+                </div>
+                <div class="xagio-2-column-20-80-grid xagio-align-center">
+                    <label for="pinterest">Pinterest</label>
+                    <input id="pinterest" type="text" class="xagio-input-text-mini ai-schema-input" name="pinterest" value="<?php echo $profiles["social_media"]["pinterest"] ?? ""; ?>">
+                </div>
+            </div>
+        </div>
+
+        <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-large">
+            <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+            <button type="button" class="xagio-button xagio-button-primary aiPrice-next-step"><i class="xagio-icon xagio-icon-check"></i> Next</button>
+        </div>
+    </div>
+
+</dialog>
 
 <!-- Modal for AI prices -->
 <dialog id="aiPrice" class="xagio-modal">

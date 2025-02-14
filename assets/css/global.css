@@ -564,6 +564,13 @@ p.xagio-slider-label {
     grid-template-columns: 30fr 70fr;
     gap: var(--xagio-gap-medium);
 }
+
+.xagio-2-column-35-65-grid {
+    display: grid;
+    grid-template-columns: 35fr 65fr;
+    gap: var(--xagio-gap-medium);
+}
+
 .xagio-2-column-40-60-grid {
     display: grid;
     grid-template-columns: 40fr 60fr;
@@ -625,6 +632,10 @@ p.xagio-slider-label {
     .xagio-3-columns {
         grid-template-columns: 1fr;
     }
+}
+
+.xagio-align-center {
+    align-items: center;
 }
 
 .xagio-flex {
