@@ -333,16 +333,16 @@ let cf_template = cf_templates[cf_default_template].data;
         actions.getXagioLinks();
 
         $.tablesorter.addParser({
-                                    id    : "fancyNumber",
-                                    is    : function (s) {
-                                        // return false so this parser is not auto detected
-                                        return false;
-                                    },
-                                    format: function (s) {
-                                        return $.tablesorter.formatFloat(s.replace(/,/g, ''));
-                                    },
-                                    type  : "numeric"
-                                });
+            id: "fancyNumber",
+            is: function (s) {
+                // return false so this parser is not auto detected
+                return false;
+            },
+            format: function (s) {
+                return $.tablesorter.formatFloat(s.replace(/,/g, ''));
+            },
+            type: "numeric"
+        });
 
         /*Get default settings*/
         $.post(xagio_data.wp_post, 'action=xagio_get_default_search_engine', function (d) {

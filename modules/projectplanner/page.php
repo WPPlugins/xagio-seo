@@ -5417,7 +5417,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                     <div class="xagio-alert keyword-search">
                                         <div class="keyword-example"></div>
-                                        <button type="button" class="xagio-button xagio-button-mini xagio-button-outline" id="swap-words" >
+                                        <button type="button" class="xagio-button xagio-button-outline" id="swap-words" >
                                             <i class="xagio-icon xagio-icon-sync"></i> Swap words
                                         </button>
                                     </div>
@@ -5440,7 +5440,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                 <div class="step-body">
 
                                     <div class="xagio-alert xagio-alert-primary top-ten-results-info">
-                                        <i class="xagio-icon xagio-icon-info"></i> Now select which website most resembles what you want to create, and we are Audit and pull their ranking keywords
+                                        <i class="xagio-icon xagio-icon-info"></i> Now, select the website that most closely resembles what you want to create. We will audit it and pull its ranking keywords.
                                     </div>
 
                                     <div class="top-ten-options xagio-margin-top-medium" style="display: none">

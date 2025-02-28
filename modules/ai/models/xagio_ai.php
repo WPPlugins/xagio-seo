@@ -387,47 +387,51 @@ if (!class_exists('XAGIO_MODEL_AI')) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            if (!isset($_POST['post_id']) || !isset($_POST['seo_title']) || !isset($_POST['seo_desc']) || !isset($_POST['post_title']) || !isset($_POST['schema'])) {
+            if (!isset($_POST['post_id']) || !isset($_POST['seo_title_profiles']) || !isset($_POST['seo_desc_profiles']) || !isset($_POST['post_title_profiles']) || !isset($_POST['schema'])) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
             $post_id = intval($_POST['post_id']);
 
-            $h1          = sanitize_text_field(wp_unslash($_POST['post_title']));
-            $title       = sanitize_text_field(wp_unslash($_POST['seo_title']));
-            $description = sanitize_text_field(wp_unslash($_POST['seo_desc']));
-            $post_url    = sanitize_url(wp_unslash($_POST['post_url']));
-            $logo        = sanitize_url(wp_unslash($_POST['logo']));
-            $image       = sanitize_url(wp_unslash($_POST['image']));
-            $phone       = sanitize_text_field(wp_unslash($_POST['phone']));
-            $address     = sanitize_text_field(wp_unslash($_POST['address']));
-            $city        = sanitize_text_field(wp_unslash($_POST['city']));
-            $state       = sanitize_text_field(wp_unslash($_POST['state']));
-            $country     = sanitize_text_field(wp_unslash($_POST['country']));
+            $h1          = sanitize_text_field(wp_unslash($_POST['post_title_profiles']));
+            $title       = sanitize_text_field(wp_unslash($_POST['seo_title_profiles']));
+            $description = sanitize_text_field(wp_unslash($_POST['seo_desc_profiles']));
+            $post_url    = sanitize_url(wp_unslash($_POST['post_url_profiles']));
+            $logo        = sanitize_url(wp_unslash($_POST['logo_profiles']));
+            $image       = sanitize_url(wp_unslash($_POST['image_profiles']));
+            $phone       = sanitize_text_field(wp_unslash($_POST['business_phone']));
+            $address     = sanitize_text_field(wp_unslash($_POST['business_address']));
+            $city        = sanitize_text_field(wp_unslash($_POST['business_city']));
+            $state       = sanitize_text_field(wp_unslash($_POST['business_state']));
+            $country     = sanitize_text_field(wp_unslash($_POST['business_country']));
             $facebook    = sanitize_text_field(wp_unslash($_POST['facebook']));
             $youtube     = sanitize_text_field(wp_unslash($_POST['youtube']));
-            $tiktok      = sanitize_text_field(wp_unslash($_POST['tiktok']));
-            $linkedin    = sanitize_text_field(wp_unslash($_POST['linkedin']));
             $instagram   = sanitize_text_field(wp_unslash($_POST['instagram']));
+            $linkedin    = sanitize_text_field(wp_unslash($_POST['linkedin']));
             $x           = sanitize_text_field(wp_unslash($_POST['x']));
+            $tiktok      = sanitize_text_field(wp_unslash($_POST['tiktok']));
             $pinterest   = sanitize_text_field(wp_unslash($_POST['pinterest']));
 
             $schema_type = sanitize_text_field(wp_unslash($_POST['schema']));
             $prompt_id   = intval($_POST['prompt_id']);
             $input       = "SCHEMA";
 
-            $profiles = get_option("XAGIO_SEO_PROFILES");
+            $unset_keys = [
+                'post_title_profiles', 'seo_title_profiles', 'seo_desc_profiles', 'post_url_profiles', 'logo_profiles', 'image_profiles',
+                'business_phone', 'business_address', 'business_city', 'business_state', 'business_country', 'facebook', 'youtube', 'instagram', 'linkedin', 'x', 'tiktok', 'pinterest', 'schema', 'action', 'post_id', 'prompt_id', '_xagio_nonce'
+            ];
+
+            foreach ($unset_keys as $key) {
+                unset($_POST[$key]);
+            }
+
+            $profiles = $_POST;
             $other_profiles_data = "";
 
-            foreach ($profiles as $p => $profile) {
-                if ($p == "social_media") continue;
-
-                foreach ($profile as $key => $value) {
-                    if (empty($value)) continue;
-
-                    $profile_name =  str_replace("_", " ", $key);
-                    $other_profiles_data .= "$profile_name: $value | ";
-                }
+            foreach ($profiles as $key => $value) {
+                if (empty($value)) continue;
+                $profile_name =  str_replace("_", " ", $key);
+                $other_profiles_data .= "$profile_name: $value | ";
             }
 
             // Check if AI request is already made

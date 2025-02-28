@@ -43,11 +43,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             // Use the current time (in GMT) to compare with scheduled timestamps.
             $current_time = time();
+            $delay_threshold = 600; // 10 minutes in seconds
 
             // Loop through each scheduled timestamp.
             foreach ( $cron_array as $timestamp => $cron_hooks ) {
-                // Only process events whose scheduled time is in the past.
-                if ( $timestamp > $current_time ) {
+                // Only process events that are at least 10 minutes overdue.
+                if ( $timestamp > $current_time - $delay_threshold ) {
                     continue;
                 }
 
@@ -68,6 +69,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 }
             }
         }
+
 
 
         public static function initialize()
@@ -772,7 +774,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $XAGIO_OnedriveClient->renewAccessToken();
 
             $folder = self::getName(site_url());
-            $files  = $XAGIO_OnedriveClient->GetFileFolder('/drive/root:/xagio:/children');
+            $files  = $XAGIO_OnedriveClient->GetFileFolder("/drive/root:/xagio:/children?\$filter=startswith(name, '$folder')");
 
             if (isset($files['error']) || sizeof(@$files["value"]) == 0) {
                 return array(

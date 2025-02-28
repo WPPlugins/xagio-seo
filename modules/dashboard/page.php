@@ -275,7 +275,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
     <div class="xagio-welcome-footer xagio-margin-top-medium">
         <div class="xagio-border-panel xagio-panel-special">
-            <img class="xagio-care-logo-img" src="/wp-content/plugins/xagio-seo/assets/img/logos/xagio_care_logo.webp">
+            <img class="xagio-care-logo-img" src="/wp-content/plugins/xagio-seo/assets/img/logos/xagio-care-logo.webp" alt="Xagio Care Logo">
             <p>We Will Fix Your WordPress & Hosting Issues</p>
             <a href="https://xagiocare.com/#pricing" target="_blank" type="button" class="xagio-care-button-orange">View Plans & Pricing</a>
         </div>
