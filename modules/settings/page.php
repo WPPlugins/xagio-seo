@@ -1673,249 +1673,252 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         </select>
                         </div>
                         <h3 class="pop">Country</h3>
-                        <select id="search_location" data-default="<?php echo esc_html(get_option('XAGIO_LOCATION_DEFAULT_COUNTRY')); ?>" class="xagio-input-select xagio-input-select-gray" name="search_location">
-                            <option value="2004">Afghanistan</option>
-                            <option value="2008">Albania</option>
-                            <option value="2010">Antarctica</option>
-                            <option value="2012">Algeria</option>
-                            <option value="2016">American Samoa</option>
-                            <option value="2020">Andorra</option>
-                            <option value="2024">Angola</option>
-                            <option value="2028">Antigua and Barbuda</option>
-                            <option value="2031">Azerbaijan</option>
-                            <option value="2032">Argentina</option>
-                            <option value="2036">Australia</option>
-                            <option value="2040">Austria</option>
-                            <option value="2044">The Bahamas</option>
-                            <option value="2048">Bahrain</option>
-                            <option value="2050">Bangladesh</option>
-                            <option value="2051">Armenia</option>
-                            <option value="2052">Barbados</option>
-                            <option value="2056">Belgium</option>
-                            <option value="2060">Bermuda</option>
-                            <option value="2064">Bhutan</option>
-                            <option value="2068">Bolivia</option>
-                            <option value="2070">Bosnia and Herzegovina</option>
-                            <option value="2072">Botswana</option>
-                            <option value="2074">Bouvet Island</option>
-                            <option value="2076">Brazil</option>
-                            <option value="2084">Belize</option>
-                            <option value="2086">British Indian Ocean Territory</option>
-                            <option value="2090">Solomon Islands</option>
-                            <option value="2092">British Virgin Islands</option>
-                            <option value="2096">Brunei</option>
-                            <option value="2100">Bulgaria</option>
-                            <option value="2104">Myanmar (Burma)</option>
-                            <option value="2108">Burundi</option>
-                            <option value="2112">Belarus</option>
-                            <option value="2116">Cambodia</option>
-                            <option value="2120">Cameroon</option>
-                            <option value="2124">Canada</option>
-                            <option value="2132">Cape Verde</option>
-                            <option value="2136">Cayman Islands</option>
-                            <option value="2140">Central African Republic</option>
-                            <option value="2144">Sri Lanka</option>
-                            <option value="2148">Chad</option>
-                            <option value="2152">Chile</option>
-                            <option value="2156">China</option>
-                            <option value="2158">Taiwan</option>
-                            <option value="2162">Christmas Island</option>
-                            <option value="2166">Cocos (Keeling) Islands</option>
-                            <option value="2170">Colombia</option>
-                            <option value="2174">Comoros</option>
-                            <option value="2175">Mayotte</option>
-                            <option value="2178">Republic of the Congo</option>
-                            <option value="2180">Democratic Republic of the Congo</option>
-                            <option value="2184">Cook Islands</option>
-                            <option value="2188">Costa Rica</option>
-                            <option value="2191">Croatia</option>
-                            <option value="2196">Cyprus</option>
-                            <option value="2203">Czechia</option>
-                            <option value="2204">Benin</option>
-                            <option value="2208">Denmark</option>
-                            <option value="2212">Dominica</option>
-                            <option value="2214">Dominican Republic</option>
-                            <option value="2218">Ecuador</option>
-                            <option value="2222">El Salvador</option>
-                            <option value="2226">Equatorial Guinea</option>
-                            <option value="2231">Ethiopia</option>
-                            <option value="2232">Eritrea</option>
-                            <option value="2233">Estonia</option>
-                            <option value="2234">Faroe Islands</option>
-                            <option value="2238">Falkland Islands (Islas Malvinas)</option>
-                            <option value="2239">South Georgia and the South Sandwich Islands</option>
-                            <option value="2242">Fiji</option>
-                            <option value="2246">Finland</option>
-                            <option value="2250">France</option>
-                            <option value="2254">French Guiana</option>
-                            <option value="2258">French Polynesia</option>
-                            <option value="2260">French Southern and Antarctic Lands</option>
-                            <option value="2262">Djibouti</option>
-                            <option value="2266">Gabon</option>
-                            <option value="2268">Georgia</option>
-                            <option value="2270">The Gambia</option>
-                            <option value="2275">Palestine</option>
-                            <option value="2276">Germany</option>
-                            <option value="2288">Ghana</option>
-                            <option value="2292">Gibraltar</option>
-                            <option value="2296">Kiribati</option>
-                            <option value="2300">Greece</option>
-                            <option value="2304">Greenland</option>
-                            <option value="2308">Grenada</option>
-                            <option value="2312">Guadeloupe</option>
-                            <option value="2316">Guam</option>
-                            <option value="2320">Guatemala</option>
-                            <option value="2324">Guinea</option>
-                            <option value="2328">Guyana</option>
-                            <option value="2332">Haiti</option>
-                            <option value="2334">Heard Island and McDonald Islands</option>
-                            <option value="2336">Vatican City</option>
-                            <option value="2340">Honduras</option>
-                            <option value="2344">Hong Kong</option>
-                            <option value="2348">Hungary</option>
-                            <option value="2352">Iceland</option>
-                            <option value="2356">India</option>
-                            <option value="2360">Indonesia</option>
-                            <option value="2368">Iraq</option>
-                            <option value="2372">Ireland</option>
-                            <option value="2376">Israel</option>
-                            <option value="2380">Italy</option>
-                            <option value="2384">Cote d'Ivoire</option>
-                            <option value="2388">Jamaica</option>
-                            <option value="2392">Japan</option>
-                            <option value="2398">Kazakhstan</option>
-                            <option value="2400">Jordan</option>
-                            <option value="2404">Kenya</option>
-                            <option value="2410">South Korea</option>
-                            <option value="2414">Kuwait</option>
-                            <option value="2417">Kyrgyzstan</option>
-                            <option value="2418">Laos</option>
-                            <option value="2422">Lebanon</option>
-                            <option value="2426">Lesotho</option>
-                            <option value="2428">Latvia</option>
-                            <option value="2430">Liberia</option>
-                            <option value="2434">Libya</option>
-                            <option value="2438">Liechtenstein</option>
-                            <option value="2440">Lithuania</option>
-                            <option value="2442">Luxembourg</option>
-                            <option value="2446">Macau</option>
-                            <option value="2450">Madagascar</option>
-                            <option value="2454">Malawi</option>
-                            <option value="2458">Malaysia</option>
-                            <option value="2462">Maldives</option>
-                            <option value="2466">Mali</option>
-                            <option value="2470">Malta</option>
-                            <option value="2474">Martinique</option>
-                            <option value="2478">Mauritania</option>
-                            <option value="2480">Mauritius</option>
-                            <option value="2484">Mexico</option>
-                            <option value="2492">Monaco</option>
-                            <option value="2496">Mongolia</option>
-                            <option value="2498">Moldova</option>
-                            <option value="2499">Montenegro</option>
-                            <option value="2500">Montserrat</option>
-                            <option value="2504">Morocco</option>
-                            <option value="2508">Mozambique</option>
-                            <option value="2512">Oman</option>
-                            <option value="2516">Namibia</option>
-                            <option value="2520">Nauru</option>
-                            <option value="2524">Nepal</option>
-                            <option value="2528">Netherlands</option>
-                            <option value="2530">Netherlands Antilles</option>
-                            <option value="2531">Curacao</option>
-                            <option value="2533">Aruba</option>
-                            <option value="2534">Sint Maarten</option>
-                            <option value="2535">Caribbean Netherlands</option>
-                            <option value="2540">New Caledonia</option>
-                            <option value="2548">Vanuatu</option>
-                            <option value="2554">New Zealand</option>
-                            <option value="2558">Nicaragua</option>
-                            <option value="2562">Niger</option>
-                            <option value="2566">Nigeria</option>
-                            <option value="2570">Niue</option>
-                            <option value="2574">Norfolk Island</option>
-                            <option value="2578">Norway</option>
-                            <option value="2580">Northern Mariana Islands</option>
-                            <option value="2581">United States Minor Outlying Islands</option>
-                            <option value="2583">Federated States of Micronesia</option>
-                            <option value="2584">Marshall Islands</option>
-                            <option value="2585">Palau</option>
-                            <option value="2586">Pakistan</option>
-                            <option value="2591">Panama</option>
-                            <option value="2598">Papua New Guinea</option>
-                            <option value="2600">Paraguay</option>
-                            <option value="2604">Peru</option>
-                            <option value="2608">Philippines</option>
-                            <option value="2612">Pitcairn Islands</option>
-                            <option value="2616">Poland</option>
-                            <option value="2620">Portugal</option>
-                            <option value="2624">Guinea-Bissau</option>
-                            <option value="2626">Timor-Leste</option>
-                            <option value="2630">Puerto Rico</option>
-                            <option value="2634">Qatar</option>
-                            <option value="2638">Reunion</option>
-                            <option value="2642">Romania</option>
-                            <option value="2643">Russia</option>
-                            <option value="2646">Rwanda</option>
-                            <option value="2654">Saint Helena, Ascension and Tristan da Cunha</option>
-                            <option value="2659">Saint Kitts and Nevis</option>
-                            <option value="2660">Anguilla</option>
-                            <option value="2662">Saint Lucia</option>
-                            <option value="2666">Saint Pierre and Miquelon</option>
-                            <option value="2670">Saint Vincent and the Grenadines</option>
-                            <option value="2674">San Marino</option>
-                            <option value="2678">Sao Tome and Principe</option>
-                            <option value="2682">Saudi Arabia</option>
-                            <option value="2686">Senegal</option>
-                            <option value="2688">Serbia</option>
-                            <option value="2690">Seychelles</option>
-                            <option value="2694">Sierra Leone</option>
-                            <option value="2702">Singapore</option>
-                            <option value="2703">Slovakia</option>
-                            <option value="2704">Vietnam</option>
-                            <option value="2705">Slovenia</option>
-                            <option value="2706">Somalia</option>
-                            <option value="2710">South Africa</option>
-                            <option value="2716">Zimbabwe</option>
-                            <option value="2724">Spain</option>
-                            <option value="2732">Western Sahara</option>
-                            <option value="2740">Suriname</option>
-                            <option value="2744">Svalbard and Jan Mayen</option>
-                            <option value="2748">Eswatini</option>
-                            <option value="2752">Sweden</option>
-                            <option value="2756">Switzerland</option>
-                            <option value="2762">Tajikistan</option>
-                            <option value="2764">Thailand</option>
-                            <option value="2768">Togo</option>
-                            <option value="2772">Tokelau</option>
-                            <option value="2776">Tonga</option>
-                            <option value="2780">Trinidad and Tobago</option>
-                            <option value="2784">United Arab Emirates</option>
-                            <option value="2788">Tunisia</option>
-                            <option value="2792">Turkey</option>
-                            <option value="2795">Turkmenistan</option>
-                            <option value="2796">Turks and Caicos Islands</option>
-                            <option value="2798">Tuvalu</option>
-                            <option value="2800">Uganda</option>
-                            <option value="2804">Ukraine</option>
-                            <option value="2807">North Macedonia</option>
-                            <option value="2818">Egypt</option>
-                            <option value="2826">United Kingdom</option>
-                            <option value="2831">Guernsey</option>
-                            <option value="2832">Jersey</option>
-                            <option value="2834">Tanzania</option>
-                            <option value="2840" selected>United States</option>
-                            <option value="2850">U.S. Virgin Islands</option>
-                            <option value="2854">Burkina Faso</option>
-                            <option value="2858">Uruguay</option>
-                            <option value="2860">Uzbekistan</option>
-                            <option value="2862">Venezuela</option>
-                            <option value="2876">Wallis and Futuna</option>
-                            <option value="2882">Samoa</option>
-                            <option value="2887">Yemen</option>
-                            <option value="2894">Zambia</option>
+                        <select id="search_country" data-default="<?php echo esc_html(get_option('XAGIO_LOCATION_DEFAULT_COUNTRY')); ?>" class="xagio-input-select xagio-input-select-gray" name="search_country">
+                            <option value="2004" data-countrycode="AF">Afghanistan</option>
+                            <option value="2008" data-countrycode="AL">Albania</option>
+                            <option value="2010" data-countrycode="AQ">Antarctica</option>
+                            <option value="2012" data-countrycode="DZ">Algeria</option>
+                            <option value="2016" data-countrycode="AS">American Samoa</option>
+                            <option value="2020" data-countrycode="AD">Andorra</option>
+                            <option value="2024" data-countrycode="AO">Angola</option>
+                            <option value="2028" data-countrycode="AG">Antigua and Barbuda</option>
+                            <option value="2031" data-countrycode="AZ">Azerbaijan</option>
+                            <option value="2032" data-countrycode="AR">Argentina</option>
+                            <option value="2036" data-countrycode="AU">Australia</option>
+                            <option value="2040" data-countrycode="AT">Austria</option>
+                            <option value="2044" data-countrycode="BS">The Bahamas</option>
+                            <option value="2048" data-countrycode="BH">Bahrain</option>
+                            <option value="2050" data-countrycode="BD">Bangladesh</option>
+                            <option value="2051" data-countrycode="AM">Armenia</option>
+                            <option value="2052" data-countrycode="BB">Barbados</option>
+                            <option value="2056" data-countrycode="BE">Belgium</option>
+                            <option value="2060" data-countrycode="BM">Bermuda</option>
+                            <option value="2064" data-countrycode="BT">Bhutan</option>
+                            <option value="2068" data-countrycode="BO">Bolivia</option>
+                            <option value="2070" data-countrycode="BA">Bosnia and Herzegovina</option>
+                            <option value="2072" data-countrycode="BW">Botswana</option>
+                            <option value="2074" data-countrycode="BV">Bouvet Island</option>
+                            <option value="2076" data-countrycode="BR">Brazil</option>
+                            <option value="2084" data-countrycode="BZ">Belize</option>
+                            <option value="2086" data-countrycode="IO">British Indian Ocean Territory</option>
+                            <option value="2090" data-countrycode="SB">Solomon Islands</option>
+                            <option value="2092" data-countrycode="VG">British Virgin Islands</option>
+                            <option value="2096" data-countrycode="BN">Brunei</option>
+                            <option value="2100" data-countrycode="BG">Bulgaria</option>
+                            <option value="2104" data-countrycode="MM">Myanmar (Burma)</option>
+                            <option value="2108" data-countrycode="BN">Burundi</option>
+                            <option value="2112" data-countrycode="">Belarus</option>
+                            <option value="2116" data-countrycode="KH">Cambodia</option>
+                            <option value="2120" data-countrycode="CM">Cameroon</option>
+                            <option value="2124" data-countrycode="CA">Canada</option>
+                            <option value="2132" data-countrycode="CV">Cabo Verde</option>
+                            <option value="2136" data-countrycode="KY">Cayman Islands</option>
+                            <option value="2140" data-countrycode="CF">Central African Republic</option>
+                            <option value="2144" data-countrycode="LK">Sri Lanka</option>
+                            <option value="2148" data-countrycode="TD">Chad</option>
+                            <option value="2152" data-countrycode="CL">Chile</option>
+                            <option value="2156" data-countrycode="CN">China</option>
+                            <option value="2158" data-countrycode="TW">Taiwan</option>
+                            <option value="2162" data-countrycode="CX">Christmas Island</option>
+                            <option value="2166" data-countrycode="CC">Cocos (Keeling) Islands</option>
+                            <option value="2170" data-countrycode="CO">Colombia</option>
+                            <option value="2174" data-countrycode="KM">Comoros</option>
+                            <option value="2175" data-countrycode="YT">Mayotte</option>
+                            <option value="2178" data-countrycode="CG">Republic of the Congo</option>
+                            <option value="2180" data-countrycode="CD">Democratic Republic of the Congo</option>
+                            <option value="2184" data-countrycode="CK">Cook Islands</option>
+                            <option value="2188" data-countrycode="CR">Costa Rica</option>
+                            <option value="2191" data-countrycode="HR">Croatia</option>
+                            <option value="2196" data-countrycode="CY">Cyprus</option>
+                            <option value="2203" data-countrycode="CZ">Czechia</option>
+                            <option value="2204" data-countrycode="BJ">Benin</option>
+                            <option value="2208" data-countrycode="DK">Denmark</option>
+                            <option value="2212" data-countrycode="DM">Dominica</option>
+                            <option value="2214" data-countrycode="DO">Dominican Republic</option>
+                            <option value="2218" data-countrycode="DC">Ecuador</option>
+                            <option value="2222" data-countrycode="SV">El Salvador</option>
+                            <option value="2226" data-countrycode="GQ">Equatorial Guinea</option>
+                            <option value="2231" data-countrycode="ET">Ethiopia</option>
+                            <option value="2232" data-countrycode="ER">Eritrea</option>
+                            <option value="2233" data-countrycode="EE">Estonia</option>
+                            <option value="2234" data-countrycode="FO">Faroe Islands</option>
+                            <option value="2238" data-countrycode="FK">Falkland Islands (Islas Malvinas)</option>
+                            <option value="2239" data-countrycode="GS">South Georgia and the South Sandwich Islands</option>
+                            <option value="2242" data-countrycode="FJ">Fiji</option>
+                            <option value="2246" data-countrycode="FI">Finland</option>
+                            <option value="2250" data-countrycode="FR">France</option>
+                            <option value="2254" data-countrycode="GF">French Guiana</option>
+                            <option value="2258" data-countrycode="PF">French Polynesia</option>
+                            <option value="2260" data-countrycode="TF">French Southern and Antarctic Lands</option>
+                            <option value="2262" data-countrycode="DJ">Djibouti</option>
+                            <option value="2266" data-countrycode="GA">Gabon</option>
+                            <option value="2268" data-countrycode="GE">Georgia</option>
+                            <option value="2270" data-countrycode="GM">The Gambia</option>
+                            <option value="2275" data-countrycode="PS">Palestine</option>
+                            <option value="2276" data-countrycode="DE">Germany</option>
+                            <option value="2288" data-countrycode="GH">Ghana</option>
+                            <option value="2292" data-countrycode="GI">Gibraltar</option>
+                            <option value="2296" data-countrycode="KI">Kiribati</option>
+                            <option value="2300" data-countrycode="GR">Greece</option>
+                            <option value="2304" data-countrycode="GL">Greenland</option>
+                            <option value="2308" data-countrycode="GD">Grenada</option>
+                            <option value="2312" data-countrycode="GP">Guadeloupe</option>
+                            <option value="2316" data-countrycode="GU">Guam</option>
+                            <option value="2320" data-countrycode="GT">Guatemala</option>
+                            <option value="2324" data-countrycode="GN">Guinea</option>
+                            <option value="2328" data-countrycode="GY">Guyana</option>
+                            <option value="2332" data-countrycode="HI">Haiti</option>
+                            <option value="2334" data-countrycode="HM">Heard Island and McDonald Islands</option>
+                            <option value="2336" data-countrycode="VA">Vatican City</option>
+                            <option value="2340" data-countrycode="HN">Honduras</option>
+                            <option value="2344" data-countrycode="HK">Hong Kong</option>
+                            <option value="2348" data-countrycode="HU">Hungary</option>
+                            <option value="2352" data-countrycode="IS">Iceland</option>
+                            <option value="2356" data-countrycode="IN">India</option>
+                            <option value="2360" data-countrycode="ID">Indonesia</option>
+                            <option value="2368" data-countrycode="IQ">Iraq</option>
+                            <option value="2372" data-countrycode="IE">Ireland</option>
+                            <option value="2376" data-countrycode="IL">Israel</option>
+                            <option value="2380" data-countrycode="IT">Italy</option>
+                            <option value="2384" data-countrycode="CI">Cote d'Ivoire</option>
+                            <option value="2388" data-countrycode="JM">Jamaica</option>
+                            <option value="2392" data-countrycode="JP">Japan</option>
+                            <option value="2398" data-countrycode="KZ">Kazakhstan</option>
+                            <option value="2400" data-countrycode="JO">Jordan</option>
+                            <option value="2404" data-countrycode="KE">Kenya</option>
+                            <option value="2410" data-countrycode="KR">South Korea</option>
+                            <option value="2414" data-countrycode="KW">Kuwait</option>
+                            <option value="2417" data-countrycode="KG">Kyrgyzstan</option>
+                            <option value="2418" data-countrycode="LA">Laos</option>
+                            <option value="2422" data-countrycode="LB">Lebanon</option>
+                            <option value="2426" data-countrycode="LS">Lesotho</option>
+                            <option value="2428" data-countrycode="LV">Latvia</option>
+                            <option value="2430" data-countrycode="LR">Liberia</option>
+                            <option value="2434" data-countrycode="LY">Libya</option>
+                            <option value="2438" data-countrycode="LI">Liechtenstein</option>
+                            <option value="2440" data-countrycode="LT">Lithuania</option>
+                            <option value="2442" data-countrycode="LU">Luxembourg</option>
+                            <option value="2446" data-countrycode="MO">Macao</option>
+                            <option value="2450" data-countrycode="MG">Madagascar</option>
+                            <option value="2454" data-countrycode="MW">Malawi</option>
+                            <option value="2458" data-countrycode="MY">Malaysia</option>
+                            <option value="2462" data-countrycode="MV">Maldives</option>
+                            <option value="2466" data-countrycode="ML">Mali</option>
+                            <option value="2470" data-countrycode="MT">Malta</option>
+                            <option value="2474" data-countrycode="MQ">Martinique</option>
+                            <option value="2478" data-countrycode="MR">Mauritania</option>
+                            <option value="2480" data-countrycode="MU">Mauritius</option>
+                            <option value="2484" data-countrycode="MX">Mexico</option>
+                            <option value="2492" data-countrycode="MC">Monaco</option>
+                            <option value="2496" data-countrycode="MN">Mongolia</option>
+                            <option value="2498" data-countrycode="MD">Moldova</option>
+                            <option value="2499" data-countrycode="ME">Montenegro</option>
+                            <option value="2500" data-countrycode="MS">Montserrat</option>
+                            <option value="2504" data-countrycode="MA">Morocco</option>
+                            <option value="2508" data-countrycode="MZ">Mozambique</option> 
+                            <option value="2512" data-countrycode="OM">Oman</option>
+                            <option value="2516" data-countrycode="NA">Namibia</option>
+                            <option value="2520" data-countrycode="NR">Nauru</option>
+                            <option value="2524" data-countrycode="NP">Nepal</option>
+                            <option value="2528" data-countrycode="NL">Netherlands</option>
+                            <option value="2531" data-countrycode="CW">Curacao</option>
+                            <option value="2533" data-countrycode="AW">Aruba</option>
+                            <option value="2534" data-countrycode="SX">Sint Maarten</option>
+                            <option value="2535" data-countrycode="BQ">Caribbean Netherlands</option>
+                            <option value="2540" data-countrycode="NC">New Caledonia</option>
+                            <option value="2548" data-countrycode="VU">Vanuatu</option>
+                            <option value="2554" data-countrycode="NZ">New Zealand</option>
+                            <option value="2558" data-countrycode="NI">Nicaragua</option>
+                            <option value="2562" data-countrycode="NE">Niger</option>
+                            <option value="2566" data-countrycode="NG">Nigeria</option>
+                            <option value="2570" data-countrycode="NU">Niue</option>
+                            <option value="2574" data-countrycode="NF">Norfolk Island</option>
+                            <option value="2578" data-countrycode="NO">Norway</option>
+                            <option value="2580" data-countrycode="MP">Northern Mariana Islands</option>
+                            <option value="2581" data-countrycode="UM">United States Minor Outlying Islands</option>
+                            <option value="2583" data-countrycode="FM">Federated States of Micronesia</option>
+                            <option value="2584" data-countrycode="MH">Marshall Islands</option>
+                            <option value="2585" data-countrycode="PW">Palau</option>
+                            <option value="2586" data-countrycode="PK">Pakistan</option>
+                            <option value="2591" data-countrycode="PA">Panama</option>
+                            <option value="2598" data-countrycode="PG">Papua New Guinea</option>
+                            <option value="2600" data-countrycode="PY">Paraguay</option>
+                            <option value="2604" data-countrycode="PE">Peru</option>
+                            <option value="2608" data-countrycode="PH">Philippines</option>
+                            <option value="2612" data-countrycode="PN">Pitcairn Islands</option>
+                            <option value="2616" data-countrycode="PL">Poland</option>
+                            <option value="2620" data-countrycode="PT">Portugal</option>
+                            <option value="2624" data-countrycode="GW">Guinea-Bissau</option>
+                            <option value="2626" data-countrycode="TL">Timor-Leste</option>
+                            <option value="2630" data-countrycode="PR">Puerto Rico</option>
+                            <option value="2634" data-countrycode="QA">Qatar</option>
+                            <option value="2638" data-countrycode="RE">Reunion</option>
+                            <option value="2642" data-countrycode="RO">Romania</option>
+                            <option value="2643" data-countrycode="">Russia</option>
+                            <option value="2646" data-countrycode="RW">Rwanda</option>
+                            <option value="2654" data-countrycode="SH">Saint Helena, Ascension and Tristan da Cunha</option>
+                            <option value="2659" data-countrycode="KN">Saint Kitts and Nevis</option>
+                            <option value="2660" data-countrycode="AI">Anguilla</option>
+                            <option value="2662" data-countrycode="LC">Saint Lucia</option>
+                            <option value="2663" data-countrycode="MF">Saint Martin</option>
+                            <option value="2666" data-countrycode="PM">Saint Pierre and Miquelon</option>
+                            <option value="2670" data-countrycode="VC">Saint Vincent and the Grenadines</option>
+                            <option value="2674" data-countrycode="SM">San Marino</option>
+                            <option value="2678" data-countrycode="ST">Sao Tome and Principe</option>
+                            <option value="2682" data-countrycode="SA">Saudi Arabia</option>
+                            <option value="2686" data-countrycode="SN">Senegal</option>
+                            <option value="2688" data-countrycode="RS">Serbia</option>
+                            <option value="2690" data-countrycode="SC">Seychelles</option>
+                            <option value="2694" data-countrycode="SL">Sierra Leone</option>
+                            <option value="2702" data-countrycode="SG">Singapore</option>
+                            <option value="2703" data-countrycode="SK">Slovakia</option>
+                            <option value="2704" data-countrycode="VN">Vietnam</option>
+                            <option value="2705" data-countrycode="SI">Slovenia</option>
+                            <option value="2706" data-countrycode="SO">Somalia</option>
+                            <option value="2710" data-countrycode="ZA">South Africa</option>
+                            <option value="2716" data-countrycode="ZW">Zimbabwe</option>
+                            <option value="2724" data-countrycode="ES">Spain</option>
+                            <option value="2732" data-countrycode="EH">Western Sahara</option>
+                            <option value="2740" data-countrycode="SR">Suriname</option>
+                            <option value="2744" data-countrycode="SJ">Svalbard and Jan Mayen</option>
+                            <option value="2748" data-countrycode="SZ">Eswatini</option>
+                            <option value="2752" data-countrycode="SE">Sweden</option>
+                            <option value="2756" data-countrycode="CH">Switzerland</option>
+                            <option value="2762" data-countrycode="TJ">Tajikistan</option>
+                            <option value="2764" data-countrycode="TH">Thailand</option>
+                            <option value="2768" data-countrycode="TG">Togo</option>
+                            <option value="2772" data-countrycode="TK">Tokelau</option>
+                            <option value="2776" data-countrycode="TG">Tonga</option>
+                            <option value="2780" data-countrycode="TT">Trinidad and Tobago</option>
+                            <option value="2784" data-countrycode="AE">United Arab Emirates</option>
+                            <option value="2788" data-countrycode="TN">Tunisia</option>
+                            <option value="2792" data-countrycode="TR">Turkiye</option>
+                            <option value="2795" data-countrycode="TM">Turkmenistan</option>
+                            <option value="2796" data-countrycode="TC">Turks and Caicos Islands</option>
+                            <option value="2798" data-countrycode="TV">Tuvalu</option>
+                            <option value="2800" data-countrycode="UG">Uganda</option>
+                            <option value="2804" data-countrycode="UA">Ukraine</option>
+                            <option value="2807" data-countrycode="MK">North Macedonia</option>
+                            <option value="2818" data-countrycode="EG">Egypt</option>
+                            <option value="2826" data-countrycode="GB">United Kingdom</option>
+                            <option value="2831" data-countrycode="GG">Guernsey</option>
+                            <option value="2832" data-countrycode="JE">Jersey</option>
+                            <option value="2834" data-countrycode="TZ">Tanzania</option>
+                            <option value="2840" data-countrycode="US" selected>United States</option>
+                            <option value="2850" data-countrycode="VI">U.S. Virgin Islands</option>
+                            <option value="2854" data-countrycode="BF">Burkina Faso</option>
+                            <option value="2858" data-countrycode="UY">Uruguay</option>
+                            <option value="2860" data-countrycode="UZ">Uzbekistan</option>
+                            <option value="2862" data-countrycode="VE">Venezuela</option>
+                            <option value="2876" data-countrycode="WF">Wallis and Futuna</option>
+                            <option value="2882" data-countrycode="WS">Samoa</option>
+                            <option value="2887" data-countrycode="YE">Yemen</option>
+                            <option value="2894" data-countrycode="ZM">Zambia</option>
                         </select>
-
+                        <h3 class="pop">Location <i class="xagio-icon xagio-icon-sync xagio-icon-spin" id="loading_cities" style="display:none;"></i></h3>
+                        <select id="search_location" class="xagio-input-select xagio-input-select-gray" name="search_location" data-default="<?php echo esc_html(get_option('XAGIO_LOCATION_DEFAULT_CITY')); ?>">
+                            <option value=""> Select a City</option>
+                        </select>
                     </div>
                 </div>
                 <div class="xagio-column-1">

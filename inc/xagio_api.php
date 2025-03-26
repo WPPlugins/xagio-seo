@@ -3510,7 +3510,7 @@ if (!class_exists('XAGIO_API')) {
                 }
             }
 
-            if (!!empty($_SERVER['SERVER_NAME'])) {
+            if (empty($_SERVER['SERVER_NAME'])) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 

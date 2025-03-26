@@ -32,7 +32,7 @@ var plugins, themes, ajax_timeout, timeout;
 
             let default_engine = $('#search_engine').attr('data-default');
             default_engine = default_engine.split(",");
-            let default_country = $('#search_location').attr('data-default');
+            let default_country = $('#search_country').attr('data-default');
 
 
             if (default_engine != '') {
@@ -40,12 +40,18 @@ var plugins, themes, ajax_timeout, timeout;
             }
 
             if (default_country != '') {
-                $('#search_location').val(default_country).trigger('change');
+                $('#search_country').val(default_country).trigger('change');
+                actions.getCities(default_country);
             }
+
+            $('#search_country').select2({
+                width: "100%",
+                placeholder: "Select a Country"
+            });
 
             $('#search_location').select2({
                 width: "100%",
-                placeholder: "Select a Country"
+                placeholder: "Select a City"
             });
 
             $('#search_engine').select2({
@@ -355,12 +361,35 @@ var plugins, themes, ajax_timeout, timeout;
         },
 
         saveRankTrackerCountryOnChange: function () {
-            $("#search_location").on('change', function() {
+            $("#search_country").on('change', function() {
                 let country = $(this).val();
-
                 if (country !== '') {
+
                     $.post(xagio_data.wp_post, `action=xagio_set_default_country&data=${country}`, function (d) {
-                        xagioNotify((d.status == 'success') ? d.status : 'danger', d.message);
+                        if(d.status == 'success')
+                        {
+                            xagioNotify('success', d.message);
+
+                            actions.getCities(d.data);
+                        } else {
+                            xagioNotify('danger', d.message);
+                        }
+                    });
+                }
+            });
+        },
+
+        saveRankTrackerLocatioinOnChange: function () {
+            $("#search_location").on('change', function() {
+                let location = $(this).val();
+                let default_city = $(this).attr('data-default');
+                
+                if (location != default_city) {
+                    $.post(xagio_data.wp_post,{
+                        action: 'xagio_set_default_location',
+                        data: location
+                    }, function (d) {
+                        xagioNotify(d.status == 'success' ? 'success' : 'danger', d.message);
                     });
                 }
             });
@@ -489,6 +518,42 @@ var plugins, themes, ajax_timeout, timeout;
                 width: '100%'
             });
         },
+
+        getCities: function (country) {
+            let country_code = '';
+
+            if ($('#search_country').find("option[value='" + country + "']").length) {
+                $("#search_country").find("option[value=" + country + "]").attr('selected', true);
+                country_code = $("#search_country").find("option[value=" + country + "]").data('countrycode');
+            } else {
+                country_code = 'US';
+            }
+
+            $('#loading_cities').show();
+            $('#search_location').prop("disabled", true);
+            $("#search_location").empty();
+            $("#search_location").append('<option value="">Select a City</option>');
+
+            //get cities
+            $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
+                if (d.status == 'success') {
+                    $.each(d.data, function(index, city) {
+                        if(city.loc_type !== 'Country' && city.loc_type !== 'Postal Code')
+                        {
+                            $("#search_location").append('<option value="'+ city.loc_id +'" data-locname="'+city.loc_name+'">'+ city.loc_name_canonical +'</option>');
+                        }
+                    });
+                }
+                $('#search_location').prop("disabled", false);
+                $("#loading_cities").hide();
+
+                let default_city = $('#search_location').attr('data-default');
+                if(default_city != '') {
+                    $('#search_location').val(default_city).trigger('change');
+                }
+                
+            });
+        }
     };
 
 
@@ -500,6 +565,7 @@ var plugins, themes, ajax_timeout, timeout;
         actions.saveKeywordSettingsCountryOnChange();
         actions.saveKeywordSettingsLanguageOnChange();
         actions.saveRankTrackerCountryOnChange();
+        actions.saveRankTrackerLocatioinOnChange();
         actions.saveSearchEngineOnChange();
         actions.auditSaveDefaultLocation();
         actions.setDefaultAuditLocation();

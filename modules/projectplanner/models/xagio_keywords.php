@@ -104,6 +104,10 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 'exportKeywords'
             ]);
 
+            add_action('admin_post_xagio_get_cities', [
+                'XAGIO_MODEL_KEYWORDS',
+                'getCities'
+            ]);
         }
 
         // Download to CSV
@@ -1638,13 +1642,22 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 ]);
             }
 
-            // Check if Search engine is set
-            if (!isset($_POST['search_location'])) {
+            // Check if Search Country is set
+            if (!isset($_POST['search_country'])) {
                 wp_send_json([
                     'status'  => 'error',
-                    'message' => "<i class='uk-icon-exclamation'></i> Please enter search location!"
+                    'message' => "<i class='uk-icon-exclamation'></i> Please enter search country!"
                 ]);
             }
+
+            // Check if Search engine is set
+            if (!isset($_POST['locname'])) {
+                wp_send_json([
+                    'status'  => 'error',
+                    'message' => "<i class='uk-icon-exclamation'></i> Please enter location name!"
+                ]);
+            }
+            $search_location = isset($_POST['search_location']) !=='' ? sanitize_text_field(wp_unslash($_POST['search_location'])) : sanitize_text_field(wp_unslash($_POST['search_country']));
 
             // Store keywords
             $keywords = explode(',', sanitize_text_field(wp_unslash($_POST['keywords'])));
@@ -1653,7 +1666,8 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 'url'             => site_url(),
                 'keywords'        => $keywords,
                 'search_engines'  => map_deep(wp_unslash($_POST['search_engine']), 'absint'),
-                'search_location' => absint(wp_unslash($_POST['search_location'])),
+                'search_location' => absint($search_location),
+                'location_name'   => sanitize_text_field(wp_unslash($_POST['locname']))
             ], $http_code);
 
             if ($http_code == 200) {
@@ -1774,7 +1788,38 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 )
             );
         }
+        // Get cities from the Country
+        public static function getCities()
+        {
 
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            // Unset data
+            unset($_POST['action']);
+
+            // Verify data before sending to panel
+            if (!isset($_POST['countryCode']) || $_POST['countryCode'] == '') {
+                wp_send_json([
+                    'status'  => 'error',
+                    'message' => "<i class='uk-icon-exclamation'></i> Please select the country!"
+                ]);
+            }
+
+            // Store keywords
+            $country = sanitize_text_field(wp_unslash($_POST['countryCode']));
+
+            $result = XAGIO_API::apiRequest($endpoint = 'get_cities', $method = 'POST', [
+                'url'             => site_url(),
+                'country'        => $country,
+            ], $http_code);
+
+            if ($http_code == 200) {
+                xagio_json('success', 'success', $result['cities']);
+            } else {
+                xagio_json('error', $result);
+            }
+
+        }
 
     }
 
