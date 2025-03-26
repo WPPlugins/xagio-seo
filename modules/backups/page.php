@@ -14,9 +14,9 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
-XAGIO_MODEL_BACKUPS::trimBackups();
-
 XAGIO_SYNC::getBackupSettings();
+
+XAGIO_MODEL_BACKUPS::trimBackups();
 
 $tokens    = get_option('XAGIO_BACKUP_SETTINGS');
 $location  = get_option("XAGIO_BACKUP_LOCATION");

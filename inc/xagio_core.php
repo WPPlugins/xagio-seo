@@ -203,18 +203,19 @@ if (!class_exists('XAGIO_CORE')) {
                          'xagio_global'
                      ] as $script) {
                 wp_localize_script($script, 'xagio_data', [
-                    'wp_get'      => admin_url('admin-ajax.php'),
-                    'wp_post'     => admin_url('admin-post.php'),
-                    'wp_admin'    => admin_url(),
-                    'plugins_url' => plugins_url('/', dirname(__FILE__)),
-                    'site_name'   => get_bloginfo('name'),
-                    'site_url'    => get_site_url(),
-                    'panel_url'   => XAGIO_PANEL_URL,
-                    'domain'      => XAGIO_DOMAIN,
-                    'uploads_dir' => wp_upload_dir(),
-                    'connected'   => XAGIO_CONNECTED,
-                    'api_key'     => XAGIO_API::getAPIKey(),
-                    'nonce'       => wp_create_nonce('xagio_nonce')
+                    'wp_get'          => admin_url('admin-ajax.php'),
+                    'wp_post'         => admin_url('admin-post.php'),
+                    'wp_admin'        => admin_url(),
+                    'plugins_url'     => plugins_url('/', dirname(__FILE__)),
+                    'site_name'       => get_bloginfo('name'),
+                    'site_url'        => get_site_url(),
+                    'panel_url'       => XAGIO_PANEL_URL,
+                    'domain'          => XAGIO_DOMAIN,
+                    'uploads_dir'     => wp_upload_dir(),
+                    'connected'       => XAGIO_CONNECTED,
+                    'api_key'         => XAGIO_API::getAPIKey(),
+                    'nonce'           => wp_create_nonce('xagio_nonce'),
+                    'elementor_nonce' => wp_create_nonce('elementor_ajax')
                 ]);
             }
 
@@ -308,9 +309,9 @@ if (!class_exists('XAGIO_CORE')) {
         public static function customActionLinks($links, $file)
         {
             if ($file == XAGIO_SLUG) {
-                $custom_links = [];
+                $custom_links   = [];
                 $custom_links[] = '<a target="popup" rel="noopener noreferrer" onclick="window.open(\'https://tawk.to/chat/5f9af4237f0a8e57c2d8421e/default\',\'popup\',\'width=600,height=600\'); return false;" href="https://tawk.to/chat/5f9af4237f0a8e57c2d8421e/default">Get Support</a>';
-                $links = array_merge($custom_links, $links);
+                $links          = array_merge($custom_links, $links);
             }
             return $links;
         }

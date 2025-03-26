@@ -3502,7 +3502,7 @@ if (!class_exists('XAGIO_API')) {
             }
         }
 
-        public static function apiRequest($apiEndpoint = NULL, $method = 'GET', $args = [], &$http_code = FALSE, $without_license = FALSE)
+        public static function apiRequest($apiEndpoint = NULL, $method = 'GET', $args = [], &$http_code = FALSE, $without_license = FALSE, $download = false)
         {
             if ($apiEndpoint == NULL || XAGIO_CONNECTED == FALSE) {
                 if (!$without_license) {
@@ -3518,7 +3518,6 @@ if (!class_exists('XAGIO_API')) {
             $domain = preg_replace('/^www\./', '', sanitize_text_field(wp_unslash($_SERVER['SERVER_NAME'])));
 
             if ($without_license === FALSE) {
-
                 $license_email = null;
                 $license_key   = null;
 
@@ -3532,7 +3531,6 @@ if (!class_exists('XAGIO_API')) {
                 ];
 
                 $http_query = array_merge($http_query, $args);
-
             } else {
                 $http_query = $args;
             }
@@ -3553,22 +3551,42 @@ if (!class_exists('XAGIO_API')) {
             }
 
             $response = wp_remote_request(XAGIO_PANEL_URL . "/api/" . $apiEndpoint, $data);
+
             if (is_wp_error($response)) {
                 return FALSE;
             } else {
                 $http_code = $response['response']['code'];
+
                 if (empty($response['body'])) {
                     return FALSE;
-                } else {
-                    $data = json_decode($response['body'], TRUE);
-                    if (!$data) {
-                        return FALSE;
-                    } else {
-                        return $data;
-                    }
                 }
+
+                // If $download is set, save the response as a file
+                if ($download !== false) {
+                    $file_path = $download;
+
+                    $dir = dirname($file_path);
+                    if (!file_exists($dir)) {
+                        xagio_mkdir($dir);
+                    }
+
+                    if (xagio_file_put_contents($file_path, $response['body']) === false) {
+                        return FALSE; // Return false if file writing fails
+                    }
+
+                    return $file_path; // Return the path to the saved file
+                }
+
+                // Otherwise, decode JSON as usual
+                $data = json_decode($response['body'], TRUE);
+                if (!$data) {
+                    return FALSE;
+                }
+
+                return $data;
             }
         }
+
 
         public static function syncServerAPI($request = null)
         {

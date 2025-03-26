@@ -26,7 +26,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             ]);
         }
 
-        public static function processUploadQueues() {
+        public static function processUploadQueues()
+        {
             // List of upload action hooks to check.
             $upload_hooks = array(
                 'XAGIO_OnedriveClient_Process_Upload',
@@ -37,39 +38,38 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             // Retrieve the current cron array.
             $cron_array = _get_cron_array();
-            if ( empty( $cron_array ) ) {
+            if (empty($cron_array)) {
                 return;
             }
 
             // Use the current time (in GMT) to compare with scheduled timestamps.
-            $current_time = time();
+            $current_time    = time();
             $delay_threshold = 600; // 10 minutes in seconds
 
             // Loop through each scheduled timestamp.
-            foreach ( $cron_array as $timestamp => $cron_hooks ) {
+            foreach ($cron_array as $timestamp => $cron_hooks) {
                 // Only process events that are at least 10 minutes overdue.
-                if ( $timestamp > $current_time - $delay_threshold ) {
+                if ($timestamp > $current_time - $delay_threshold) {
                     continue;
                 }
 
                 // Loop through each of our defined hooks.
-                foreach ( $upload_hooks as $hook ) {
-                    if ( ! empty( $cron_hooks[ $hook ] ) ) {
-                        foreach ( $cron_hooks[ $hook ] as $unique_id => $event ) {
+                foreach ($upload_hooks as $hook) {
+                    if (!empty($cron_hooks[$hook])) {
+                        foreach ($cron_hooks[$hook] as $unique_id => $event) {
                             // Retrieve the event's arguments, if any.
-                            $args = isset( $event['args'] ) ? $event['args'] : array();
+                            $args = isset($event['args']) ? $event['args'] : array();
 
                             // Unschedule the event so it doesn't run again.
-                            wp_unschedule_event( $timestamp, $hook, $args );
+                            wp_unschedule_event($timestamp, $hook, $args);
 
                             // Run the action immediately with its arguments.
-                            do_action( $hook, ...$args );
+                            do_action($hook, ...$args);
                         }
                     }
                 }
             }
         }
-
 
 
         public static function initialize()
@@ -1835,128 +1835,249 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         // Function that truncates backups based on a set limit
         public static function trimBackups()
         {
-            $limit = get_option("XAGIO_BACKUP_LIMIT");
-            if (!$limit || empty($limit)) {
-                $limit = 5;
-                update_option("XAGIO_BACKUP_LIMIT", $limit);
-            }
+            try {
+                $limit = get_option("XAGIO_BACKUP_LIMIT");
+                if (!$limit || empty($limit)) {
+                    $limit = 5;
+                    update_option("XAGIO_BACKUP_LIMIT", $limit);
+                }
 
-            // Get the preferred backup location
-            $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
+                // Get the preferred backup location
+                $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
 
-            // Get the needed AccessTokens
-            $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+                // Get the needed AccessTokens
+                $tokens = get_option("XAGIO_BACKUP_SETTINGS");
 
-            // Domain folder name
-            $folder = self::getName(site_url());
+                // Domain folder name
+                $folder = self::getName(site_url());
 
-            /* DROPBOX */
-            if ($backupLocation === "dropbox") {
+                /* DROPBOX */
+                if ($backupLocation === "dropbox") {
 
-                // check the token
-                $backup_DropboxAccessToken = isset(
-                    $tokens["dropbox"]["access_token"]
-                ) ? $tokens["dropbox"]["access_token"] : "";
+                    // check the token
+                    $backup_DropboxAccessToken = isset(
+                        $tokens["dropbox"]["access_token"]
+                    ) ? $tokens["dropbox"]["access_token"] : "";
 
-                if (!empty($backup_DropboxAccessToken)) {
-                    if (!XAGIO_DROPBOX_KEY || !XAGIO_DROPBOX_SECRET) {
-                        return false;
+                    if (!empty($backup_DropboxAccessToken)) {
+                        if (!XAGIO_DROPBOX_KEY || !XAGIO_DROPBOX_SECRET) {
+                            return false;
+                        }
+
+                        // Initialize the class
+                        $XAGIO_DropboxClient = new XAGIO_DropboxClient(
+                            $tokens["dropbox"]
+                        );
+
+                        $files = $XAGIO_DropboxClient->ListFolder($folder);
+                        if ($files !== false) {
+                            $output = [];
+                            foreach ($files["entries"] as $file) {
+                                if ($file[".tag"] == "file" && strpos($file["name"], $folder) !== false) {
+                                    $output[] = [
+                                        "file" => $file["name"],
+                                        "size" => $file["size"],
+                                        "date" => $file["client_modified"],
+                                        "id"   => $file["id"],
+                                    ];
+                                }
+                            }
+                            usort($output, function ($a, $b) {
+                                if ($a["date"] == $b["date"]) {
+                                    return false;
+                                }
+                                return $a["date"] > $b["date"] ? -1 : 1;
+                            });
+
+                            if (sizeof($output) > $limit) {
+                                $trimBy            = sizeof($output) - $limit;
+                                $backupsForRemoval = array_slice(
+                                    $output, -$trimBy, $trimBy, true
+                                );
+
+                                // Remove backups
+                                foreach ($backupsForRemoval as $backup) {
+                                    $XAGIO_DropboxClient->Delete(
+                                        "/" . $folder . "/" . $backup["file"]
+                                    );
+                                }
+                            }
+                            return true;
+                        }
                     }
+                }
+                /* DROPBOX */
 
-                    // Initialize the class
-                    $XAGIO_DropboxClient = new XAGIO_DropboxClient(
-                        $tokens["dropbox"]
-                    );
+                /* ONEDRIVE */
+                if ($backupLocation === "onedrive") {
 
-                    $files = $XAGIO_DropboxClient->ListFolder($folder);
-                    if ($files !== false) {
-                        $output = [];
-                        foreach ($files["entries"] as $file) {
-                            if ($file[".tag"] == "file" && strpos($file["name"], $folder) !== false) {
+                    // check the token
+                    $backup_OnedriveAccessToken = isset(
+                        $tokens["onedrive"]["access_token"]
+                    ) ? $tokens["onedrive"]["access_token"] : "";
+
+                    if (!empty($backup_OnedriveAccessToken)) {
+                        if (!XAGIO_ONEDRIVE_KEY || !XAGIO_ONEDRIVE_SECRET) {
+                            return false;
+                        }
+
+                        // Initialize the class
+                        $XAGIO_OnedriveClient = new XAGIO_OnedriveClient();
+
+                        $XAGIO_OnedriveClient->SetAccessToken($tokens["onedrive"]);
+                        $XAGIO_OnedriveClient->renewAccessToken();
+
+                        $files = $XAGIO_OnedriveClient->GetFileFolder(
+                            "/drive/root:/xagio:/children"
+                        );
+
+                        // Find all backups
+                        if (sizeof($files["value"]) !== 0) {
+                            $backups = $files["value"];
+                            $output  = [];
+                            foreach ($backups as $backup) {
+                                $mystring = $backup["name"];
+                                $pos      = strpos($mystring, $folder);
+                                if ($pos === false) {
+                                    continue;
+                                } else {
+                                    if ($pos == 0) {
+                                        $output[] = [
+                                            "file" => $backup["name"],
+                                            "size" => $backup["size"],
+                                            "date" => gmdate(
+                                                "Y-m-d H:i:s", strtotime(
+                                                    $backup["lastModifiedDateTime"]
+                                                )
+                                            ),
+                                            "id"   => $backup["id"],
+                                        ];
+                                    } else {
+                                        continue;
+                                    }
+                                }
+                            }
+                            if (sizeof($output) !== 0) {
+                                usort($output, function ($a, $b) {
+                                    if ($a["date"] == $b["date"]) {
+                                        return 0;
+                                    }
+                                    return $a["date"] > $b["date"] ? -1 : 1;
+                                });
+
+                                if (sizeof($output) > $limit) {
+                                    $trimBy            = sizeof($output) - $limit;
+                                    $backupsForRemoval = array_slice(
+                                        $output, -$trimBy, $trimBy, true
+                                    );
+
+                                    // Remove backups
+                                    foreach ($backupsForRemoval as $backup) {
+                                        $XAGIO_OnedriveClient->deleteCall(
+                                            "/drive/root:/xagio/" . $backup["file"]
+                                        );
+                                    }
+                                }
+                                return true;
+                            }
+                        }
+                    }
+                }
+                /* ONEDRIVE */
+
+                /* XAGIO_GoogleDrive */
+                if ($backupLocation === "googledrive") {
+
+                    // check the token
+                    $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+
+                    if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
+                        if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
+                            return false;
+                        }
+
+                        // Initialize the class
+                        $XAGIO_GoogleDriveClient = new XAGIO_GoogleDrive(
+                            $backup_XAGIO_GoogleDriveAccessToken
+                        );
+
+                        $files = $XAGIO_GoogleDriveClient->ListFiles($folder);
+
+                        if ($files !== false) {
+                            $output = [];
+
+                            foreach ($files["items"] as $file) {
                                 $output[] = [
-                                    "file" => $file["name"],
-                                    "size" => $file["size"],
-                                    "date" => $file["client_modified"],
+                                    "file" => $file["title"],
+                                    "size" => $file["fileSize"],
+                                    "date" => $file["createdDate"],
                                     "id"   => $file["id"],
                                 ];
                             }
-                        }
-                        usort($output, function ($a, $b) {
-                            if ($a["date"] == $b["date"]) {
-                                return false;
-                            }
-                            return $a["date"] > $b["date"] ? -1 : 1;
-                        });
+                            usort($output, function ($a, $b) {
+                                if ($a["date"] == $b["date"]) {
+                                    return 0;
+                                }
+                                return $a["date"] > $b["date"] ? -1 : 1;
+                            });
 
-                        if (sizeof($output) > $limit) {
-                            $trimBy            = sizeof($output) - $limit;
-                            $backupsForRemoval = array_slice(
-                                $output, -$trimBy, $trimBy, true
-                            );
 
-                            // Remove backups
-                            foreach ($backupsForRemoval as $backup) {
-                                $XAGIO_DropboxClient->Delete(
-                                    "/" . $folder . "/" . $backup["file"]
+                            if (sizeof($output) > $limit) {
+                                $trimBy            = sizeof($output) - $limit;
+                                $backupsForRemoval = array_slice(
+                                    $output, -$trimBy, $trimBy, true
                                 );
-                            }
-                        }
-                        return true;
-                    }
-                }
-            }
-            /* DROPBOX */
 
-            /* ONEDRIVE */
-            if ($backupLocation === "onedrive") {
-
-                // check the token
-                $backup_OnedriveAccessToken = isset(
-                    $tokens["onedrive"]["access_token"]
-                ) ? $tokens["onedrive"]["access_token"] : "";
-
-                if (!empty($backup_OnedriveAccessToken)) {
-                    if (!XAGIO_ONEDRIVE_KEY || !XAGIO_ONEDRIVE_SECRET) {
-                        return false;
-                    }
-
-                    // Initialize the class
-                    $XAGIO_OnedriveClient = new XAGIO_OnedriveClient();
-
-                    $XAGIO_OnedriveClient->SetAccessToken($tokens["onedrive"]);
-                    $XAGIO_OnedriveClient->renewAccessToken();
-
-                    $files = $XAGIO_OnedriveClient->GetFileFolder(
-                        "/drive/root:/xagio:/children"
-                    );
-
-                    // Find all backups
-                    if (sizeof($files["value"]) !== 0) {
-                        $backups = $files["value"];
-                        $output  = [];
-                        foreach ($backups as $backup) {
-                            $mystring = $backup["name"];
-                            $pos      = strpos($mystring, $folder);
-                            if ($pos === false) {
-                                continue;
-                            } else {
-                                if ($pos == 0) {
-                                    $output[] = [
-                                        "file" => $backup["name"],
-                                        "size" => $backup["size"],
-                                        "date" => gmdate(
-                                            "Y-m-d H:i:s", strtotime(
-                                                $backup["lastModifiedDateTime"]
-                                            )
-                                        ),
-                                        "id"   => $backup["id"],
-                                    ];
-                                } else {
-                                    continue;
+                                // Remove backups
+                                foreach ($backupsForRemoval as $backup) {
+                                    $XAGIO_GoogleDriveClient->Delete($backup["id"]);
                                 }
                             }
+                            return true;
                         }
-                        if (sizeof($output) !== 0) {
+                    }
+                }
+                /* XAGIO_GoogleDrive */
+
+                /* AMAZON S3 */
+                if ($backupLocation === "amazons3") {
+
+                    $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
+                    $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
+                    $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
+                    $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+
+                    if (!empty($backup_AmazonAccessKey) && !empty($backup_AmazonSecretKey) && !empty($backup_AmazonRegion) && !empty($backup_AmazonBucket)) {
+
+                        $S3 = new XAGIO_S3(
+                            $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
+                        );
+
+                        $domain   = wp_parse_url(get_site_url(), PHP_URL_HOST);
+                        $folder   = self::getFolderName($domain);
+                        $contents = $S3->list_files($folder);
+
+                        if (!is_wp_error($contents)) {
+                            $output = [];
+
+                            foreach ($contents as $file) {
+                                $name = str_replace(
+                                    $folder . "/", "", $file["Key"]
+                                );
+                                if (empty($name))
+                                    continue;
+                                if (strpos($file["Key"], $folder) !== false) {
+                                    $output[] = [
+                                        "file" => $name,
+                                        "size" => $file["Size"],
+                                        "date" => gmdate(
+                                            "Y-m-d H:i:s", strtotime($file['LastModified'])
+                                        ),
+                                        "id"   => $file["Key"],
+                                    ];
+                                }
+                            }
+
                             usort($output, function ($a, $b) {
                                 if ($a["date"] == $b["date"]) {
                                     return 0;
@@ -1972,135 +2093,19 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                                 // Remove backups
                                 foreach ($backupsForRemoval as $backup) {
-                                    $XAGIO_OnedriveClient->deleteCall(
-                                        "/drive/root:/xagio/" . $backup["file"]
-                                    );
+                                    $S3->remove_file($backup["id"]);
                                 }
                             }
-                            return true;
                         }
                     }
                 }
+                /* AMAZON S3 */
+
+                return false;
+            } catch (Exception $ex) {
+                return false;
             }
-            /* ONEDRIVE */
 
-            /* XAGIO_GoogleDrive */
-            if ($backupLocation === "googledrive") {
-
-                // check the token
-                $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
-
-                if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
-                    if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
-                        return false;
-                    }
-
-                    // Initialize the class
-                    $XAGIO_GoogleDriveClient = new XAGIO_GoogleDrive(
-                        $backup_XAGIO_GoogleDriveAccessToken
-                    );
-
-                    $files = $XAGIO_GoogleDriveClient->ListFiles($folder);
-
-                    if ($files !== false) {
-                        $output = [];
-
-                        foreach ($files["items"] as $file) {
-                            $output[] = [
-                                "file" => $file["title"],
-                                "size" => $file["fileSize"],
-                                "date" => $file["createdDate"],
-                                "id"   => $file["id"],
-                            ];
-                        }
-                        usort($output, function ($a, $b) {
-                            if ($a["date"] == $b["date"]) {
-                                return 0;
-                            }
-                            return $a["date"] > $b["date"] ? -1 : 1;
-                        });
-
-
-                        if (sizeof($output) > $limit) {
-                            $trimBy            = sizeof($output) - $limit;
-                            $backupsForRemoval = array_slice(
-                                $output, -$trimBy, $trimBy, true
-                            );
-
-                            // Remove backups
-                            foreach ($backupsForRemoval as $backup) {
-                                $XAGIO_GoogleDriveClient->Delete($backup["id"]);
-                            }
-                        }
-                        return true;
-                    }
-                }
-            }
-            /* XAGIO_GoogleDrive */
-
-            /* AMAZON S3 */
-            if ($backupLocation === "amazons3") {
-
-                $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
-                $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
-                $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
-                $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
-
-                if (!empty($backup_AmazonAccessKey) && !empty($backup_AmazonSecretKey) && !empty($backup_AmazonRegion) && !empty($backup_AmazonBucket)) {
-
-                    $S3 = new XAGIO_S3(
-                        $backup_AmazonAccessKey, $backup_AmazonSecretKey, $backup_AmazonRegion, $backup_AmazonBucket
-                    );
-
-                    $domain   = wp_parse_url(get_site_url(), PHP_URL_HOST);
-                    $folder   = self::getFolderName($domain);
-                    $contents = $S3->list_files($folder);
-
-                    if (!is_wp_error($contents)) {
-                        $output = [];
-
-                        foreach ($contents as $file) {
-                            $name = str_replace(
-                                $folder . "/", "", $file["Key"]
-                            );
-                            if (empty($name))
-                                continue;
-                            if (strpos($file["Key"], $folder) !== false) {
-                                $output[] = [
-                                    "file" => $name,
-                                    "size" => $file["Size"],
-                                    "date" => gmdate(
-                                        "Y-m-d H:i:s", strtotime($file['LastModified'])
-                                    ),
-                                    "id"   => $file["Key"],
-                                ];
-                            }
-                        }
-
-                        usort($output, function ($a, $b) {
-                            if ($a["date"] == $b["date"]) {
-                                return 0;
-                            }
-                            return $a["date"] > $b["date"] ? -1 : 1;
-                        });
-
-                        if (sizeof($output) > $limit) {
-                            $trimBy            = sizeof($output) - $limit;
-                            $backupsForRemoval = array_slice(
-                                $output, -$trimBy, $trimBy, true
-                            );
-
-                            // Remove backups
-                            foreach ($backupsForRemoval as $backup) {
-                                $S3->remove_file($backup["id"]);
-                            }
-                        }
-                    }
-                }
-            }
-            /* AMAZON S3 */
-
-            return false;
         }
 
         private static function excludeFromFiles($listOfFiles)
@@ -2196,6 +2201,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $backupName = wp_parse_url(get_site_url());
             $backupName = strtolower($backupName["host"]);
             $backupName = str_replace(".", "_", $backupName) . "_" . $type . "_" . gmdate("H_i_s__Y_m_d");
+
+            // Append a short secure random string to make it unique
+            $randomSuffix = hash('sha256', bin2hex(random_bytes(4))); // 8 hex characters
+            $backupName   .= "_" . $randomSuffix;
 
             // Backup ZIP File
             $backupFile = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
@@ -2314,8 +2323,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $wordPressHomeDir = ABSPATH;
                 $siteName         = self::getName(site_url());
                 $backupName       = $siteName . "_backup_{$type}_" . gmdate("m-d-Y_H-i");
-                $backupFile       = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
-                $backupSQL        = $wordPressHomeDir . "mysql.zip";
+
+                // Append a short secure random string to make it unique
+                $randomSuffix = hash('sha256', bin2hex(random_bytes(4))); // 8 hex characters
+                $backupName   .= "_" . $randomSuffix;
+
+                $backupFile = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
+                $backupSQL  = $wordPressHomeDir . "mysql.zip";
 
                 if ($type == "full" || $type == "mysql") {
 

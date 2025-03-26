@@ -254,6 +254,159 @@ if (!class_exists('XAGIO_MODEL_AI')) {
 
         }
 
+        public static function checkAiStatusByIds($ids = [], $input = '')
+        {
+
+            global $wpdb; // Ensure $wpdb is properly referenced
+
+            if (empty($ids)) {
+                return false; // Return false if no group IDs are provided
+            }
+
+            // Convert array to a comma-separated string for SQL IN clause
+            $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+            $query        = $wpdb->prepare(
+                "SELECT `status` FROM xag_ai WHERE `input` = '$input' AND `target_id` IN ($placeholders)", ...$ids // Spread operator to pass arguments properly
+            );
+
+            $results = $wpdb->get_results($query, ARRAY_A);
+
+            if (empty($results)) {
+                return false; // Return false if no results are found
+            }
+
+            // Check if all statuses are "completed"
+            foreach ($results as $row) {
+                if ($row['status'] !== 'completed') {
+                    return false;
+                }
+            }
+
+            return true; // Return true only if all statuses are "completed"
+
+        }
+
+        public static function getAiContentByPosts($post_ids = [], $input = 'PAGE_CONTENT', $prompt_id = 2)
+        {
+            if (empty($post_ids)) {
+                return [
+                    'status'  => 'error',
+                    'message' => 'No post IDs provided.'
+                ];
+            }
+
+            $results = [];
+            foreach ($post_ids as $post_id) {
+                $title       = get_post_meta($post_id, 'XAGIO_SEO_TITLE', true);
+                $description = get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', true);
+                $h1          = get_the_title($post_id);
+
+                $http_code = 0;
+                $result    = self::_sendAiRequest(
+                    $input, $prompt_id, $post_id, [
+                    $title,
+                    $description,
+                    $h1
+                ], ['post_id' => $post_id], $http_code
+                );
+
+                $results[$post_id] = [
+                    'status'  => ($http_code == 200) ? 'success' : 'error',
+                    'message' => ($http_code == 406) ? 'Upgrade your account to use AI features.' : $result['message']
+                ];
+            }
+
+            return ['status' => 'success', 'results' => $results];
+        }
+
+        public static function getAiSchemaByPosts($post_ids = [], $input = 'SCHEMA', $schema_type = 'creative', $prompt_id = 3)
+        {
+            if (empty($post_ids)) {
+                return [
+                    'status'  => 'error',
+                    'message' => 'No post IDs provided.'
+                ];
+            }
+
+            $results = [];
+            foreach ($post_ids as $post_id) {
+                $title       = get_post_meta($post_id, 'XAGIO_SEO_TITLE', true);
+                $description = get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', true);
+                $h1          = get_the_title($post_id);
+
+                $args = [
+                    $title,
+                    $description,
+                    $h1,
+                    $schema_type
+                ];
+
+                $http_code = 0;
+                $result    = self::_sendAiRequest(
+                    $input, $prompt_id, $post_id, $args, ['post_id' => $post_id], $http_code
+                );
+
+                $results[$post_id] = [
+                    'status'  => ($http_code == 200) ? 'success' : 'error',
+                    'message' => ($http_code == 406) ? 'Upgrade your account to use AI features.' : $result['message']
+                ];
+            }
+
+            return ['status' => 'success', 'results' => $results];
+        }
+
+
+        public static function getAiSuggestionsByGroups($group_ids = [], $input = 'SEO_SUGGESTIONS_MAIN_KW', $prompt_id = 6)
+        {
+            global $wpdb;
+
+            if (empty($group_ids)) {
+                return [
+                    'status'  => 'error',
+                    'message' => 'No group IDs provided.'
+                ];
+            }
+
+            // Convert array to a comma-separated string for SQL IN clause
+            $placeholders = implode(',', array_fill(0, count($group_ids), '%d'));
+            $query        = $wpdb->prepare(
+                "SELECT * FROM xag_keywords WHERE `group_id` IN ($placeholders)", ...$group_ids
+            );
+
+            $keywords = $wpdb->get_results($query, ARRAY_A);
+
+            if (empty($keywords)) {
+                return [
+                    'status'  => 'error',
+                    'message' => 'No keywords found for the provided group IDs.'
+                ];
+            }
+
+            $grouped_keywords = [];
+            foreach ($keywords as $row) {
+                $grouped_keywords[$row['group_id']][] = $row;
+            }
+
+            $results = [];
+            foreach ($grouped_keywords as $group_id => $keywords) {
+                $keyword_group = json_encode(self::packKeywords($keywords));
+                $args          = [
+                    $keyword_group,
+                    ''
+                ];
+                $additional    = ['group_id' => $group_id];
+                $http_code     = 0;
+                $result        = self::_sendAiRequest($input, $prompt_id, $group_id, $args, $additional, $http_code);
+
+                $results[$group_id] = [
+                    'status'  => ($http_code == 200) ? 'success' : 'error',
+                    'message' => ($http_code == 406) ? 'Upgrade your account to use AI features.' : $result['message']
+                ];
+            }
+
+            return ['status' => 'success', 'results' => $results];
+        }
+
         public static function getAiSuggestions()
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
@@ -417,20 +570,42 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             $input       = "SCHEMA";
 
             $unset_keys = [
-                'post_title_profiles', 'seo_title_profiles', 'seo_desc_profiles', 'post_url_profiles', 'logo_profiles', 'image_profiles',
-                'business_phone', 'business_address', 'business_city', 'business_state', 'business_country', 'facebook', 'youtube', 'instagram', 'linkedin', 'x', 'tiktok', 'pinterest', 'schema', 'action', 'post_id', 'prompt_id', '_xagio_nonce'
+                'post_title_profiles',
+                'seo_title_profiles',
+                'seo_desc_profiles',
+                'post_url_profiles',
+                'logo_profiles',
+                'image_profiles',
+                'business_phone',
+                'business_address',
+                'business_city',
+                'business_state',
+                'business_country',
+                'facebook',
+                'youtube',
+                'instagram',
+                'linkedin',
+                'x',
+                'tiktok',
+                'pinterest',
+                'schema',
+                'action',
+                'post_id',
+                'prompt_id',
+                '_xagio_nonce'
             ];
 
             foreach ($unset_keys as $key) {
                 unset($_POST[$key]);
             }
 
-            $profiles = $_POST;
+            $profiles            = $_POST;
             $other_profiles_data = "";
 
             foreach ($profiles as $key => $value) {
-                if (empty($value)) continue;
-                $profile_name =  str_replace("_", " ", $key);
+                if (empty($value))
+                    continue;
+                $profile_name        = str_replace("_", " ", $key);
                 $other_profiles_data .= "$profile_name: $value | ";
             }
 
@@ -836,7 +1011,7 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             // If the request was successful (HTTP 200)
             if ($http_code == 200) {
                 // Check if the table exists
-                if (empty($wpdb->get_results("SHOW TABLES LIKE xag_ai", ARRAY_A))) {
+                if (empty($wpdb->get_results("SHOW TABLES LIKE '%xag_ai%'", ARRAY_A))) {
                     self::createTable();
                 }
 
@@ -856,6 +1031,20 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             return $output;
         }
 
+        public static function packKeywords($keywords)
+        {
+            $data = [];
+            foreach ($keywords as $row) {
+                $kw = [
+                    'keyword'       => $row['keyword'],
+                    'search_volume' => $row['volume'],
+                    'in_title'      => $row['intitle'],
+                    'in_url'        => $row['inurl']
+                ];
+                $data[] = $kw;
+            }
+            return $data;
+        }
 
         public static function createTable()
         {

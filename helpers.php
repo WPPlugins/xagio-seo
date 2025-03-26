@@ -959,3 +959,26 @@ if (!function_exists('xagio_removeRecursiveDir')) {
 
 }
 
+if (!function_exists('xagio_create_post')) {
+
+    function xagio_create_post($h1 = '', $title = '', $description = '')
+    {
+        $post_data = [
+            'post_title'   => $h1,
+            'post_content' => '',
+            // Empty content, can be modified later
+            'post_status'  => 'publish',
+            // Change to 'draft' if needed
+            'post_author'  => get_current_user_id(),
+            'post_type'    => 'page'
+        ];
+
+        $post_id = wp_insert_post($post_data);
+
+        update_post_meta($post_id, 'XAGIO_SEO_TITLE', $title);
+        update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $description);
+
+        return $post_id;
+    }
+
+}

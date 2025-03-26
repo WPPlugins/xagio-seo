@@ -26,6 +26,7 @@ let aiStatusTimeout = null
 let ai_keywords = [];
 let isOriginalOrder = true;
 var average_prices = null;
+var lastSeedGroupId = null;
 
 Array.prototype.remove = function (data) {
     const dataIdx = this.indexOf(data)
@@ -3087,8 +3088,12 @@ let cf_template = cf_templates[cf_default_template].data;
                 let seedKeywordModal = $('#seedKeywordsModal');
 
                 seedKeywordModal.find('input[name="group_id"]').val(group_id);
-                seedKeywordModal.find(".seed_group_container_template").remove();
-                seedKeywordModal.find("input[type='text']").val("");
+                if (group_id != lastSeedGroupId) {
+                    lastSeedGroupId = group_id;
+                    seedKeywordModal.find(".seed_group_container_template").remove();
+                    seedKeywordModal.find("input[type='text']").val("");
+                }
+
                 seedKeywordModal[0].showModal();
             });
 
@@ -6467,14 +6472,18 @@ let cf_template = cf_templates[cf_default_template].data;
                                 keyword.inurl = actions.cleanComma(keyword.inurl);
 
                                 let title_ratio = "";
-                                if (keyword.volume != "" && keyword.intitle != "") {
+                                if (keyword.intitle == 0 && keyword.intitle !== "") {
+                                    title_ratio = "0";
+                                } else if (keyword.volume != "" && keyword.intitle != "") {
                                     if (keyword.volume != 0) {
                                         title_ratio = keyword.intitle / keyword.volume;
                                     }
                                 }
 
                                 let url_ratio = "";
-                                if (keyword.volume !== "" && keyword.inurl !== "") {
+                                if (keyword.inurl == 0 && keyword.inurl !== "") {
+                                    url_ratio = "0";
+                                } else if (keyword.volume !== "" && keyword.inurl !== "") {
                                     if (keyword.volume != 0) {
                                         url_ratio = keyword.inurl / keyword.volume;
                                     }
@@ -7179,12 +7188,18 @@ let cf_template = cf_templates[cf_default_template].data;
                             let desc = p.find('.prs-description');
                             let url = p.find('.url-edit');
                             let h1Tag = p.find('.prs-h1tag');
+                            lastSeedGroupId = p.find('[name="group_id"]').val();
 
                             if ($(e.currentTarget).hasClass('highlightWordInCloud')) {
                                 $(e.currentTarget).removeClass('highlightWordInCloud');
                             } else {
                                 $(e.currentTarget).addClass('highlightWordInCloud');
                             }
+
+                            // Remove all selected seeds
+                            let seedKeywordModal = $('#seedKeywordsModal');
+                            seedKeywordModal.find(".seed_group_container_template").remove();
+                            seedKeywordModal.find("input[type='text']").val("");
 
                             // Remove b tag from title, desciption, url, H1
                             p.find('.updateGroup b').each(function () {
@@ -7207,8 +7222,20 @@ let cf_template = cf_templates[cf_default_template].data;
                             }
 
                             // Add b tag in title, desciption, url, keywords, H1
-                            p.find('.cloud.template.seen.jqcloud').find('.highlightWordInCloud').each(function () {
+                            let highlightedWords = p.find('.cloud.template.seen.jqcloud').find('.highlightWordInCloud');
+                            highlightedWords.each(function (i) {
                                 let t = $(this).text();
+
+                                let forms = $('#seedKeywordsForm');
+
+                                if (i > 0) {
+                                    let template = $(".seed_group_container_template.xagio-hidden").clone().removeClass('xagio-hidden');
+                                    $("#seed_group_container").append(template);
+                                }
+
+                                forms.find('[name="seed_group_name[]"]').eq(i).val(t);
+                                forms.find('[name="seed_keywords[]"]').eq(i).val(t);
+
                                 let title_matches = title.html().match(new RegExp($(this).text(), 'gi'));
                                 let desc_matches = desc.html().match(new RegExp($(this).text(), 'gi'));
                                 let url_matches = url.html().match(new RegExp($(this).text(), 'gi'));

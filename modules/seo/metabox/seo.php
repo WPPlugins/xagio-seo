@@ -1468,8 +1468,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
             <div class="xagio-tab-content">
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="post_title">Post Title/H1</label>
-                    <input id="post_title" type="text" class="xagio-input-text-mini ai-schema-input" name="post_title_profiles"
-                           value="<?php echo get_the_title(); ?>">
+                    <input id="post_title" type="text" class="xagio-input-text-mini ai-schema-input" name="post_title_profiles" value="<?php echo esc_attr(get_the_title()); ?>">
                 </div>
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="seo_title">SEO Title</label>
@@ -1484,17 +1483,17 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="post_url">Post URL</label>
                     <input id="post_url" type="text" class="xagio-input-text-mini ai-schema-input" name="post_url_profiles"
-                           value="<?php echo get_permalink(); ?>">
+                           value="<?php echo esc_url(get_permalink()); ?>">
                 </div>
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="logo">Logo</label>
                     <input id="logo" type="text" class="xagio-input-text-mini ai-schema-input" name="logo_profiles"
-                           value="<?php echo get_site_icon_url(); ?>">
+                           value="<?php echo esc_url(get_site_icon_url()); ?>">
                 </div>
                 <div class="xagio-2-column-30-70-grid xagio-align-center">
                     <label for="image">Image</label>
                     <input id="image" type="text" class="xagio-input-text-mini ai-schema-input" name="image_profiles"
-                           value="<?php echo get_the_post_thumbnail_url(); ?>">
+                           value="<?php echo esc_url(get_the_post_thumbnail_url()); ?>">
                 </div>
             </div>
 
@@ -1509,9 +1508,9 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         ?>
 
                         <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
-                            <label for="<?php echo $key ?>"><?php echo $profile_name ?></label>
-                            <input id="<?php echo $key ?>" type="text" class="xagio-input-text-mini ai-schema-input"
-                                   name="<?php echo $key ?>" value="<?php echo $value ?>">
+                            <label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($profile_name); ?></label>
+                            <input id="<?php echo esc_attr($key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
+                                   name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($value); ?>">
                         </div>
                         <?php
                     }
@@ -1534,9 +1533,9 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                             ?>
 
                             <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
-                                <label for="<?php echo $key ?>"><?php echo $profile_name ?></label>
-                                <input id="<?php echo $key ?>" type="text" class="xagio-input-text-mini ai-schema-input"
-                                       name="<?php echo $key ?>" value="<?php echo $value ?>">
+                                <label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($profile_name); ?></label>
+                                <input id="<?php echo esc_attr($key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
+                                       name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($value); ?>">
                             </div>
                             <?php
                         } ?>
@@ -1548,15 +1547,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                 if (isset($profiles)) {
                     foreach ($profiles as $p => $profile) { ?>
                         <div>
-                            <h3 class="profiles-title"><?php echo ucwords(str_replace("_", " ", $p)); ?></h3>
+                            <h3 class="profiles-title"><?php echo esc_html(ucwords(str_replace("_", " ", $p))); ?></h3>
                             <?php foreach ($profile as $key => $value) {
                                 $profile_name = ucwords(str_replace("_", " ", $key)); ?>
 
                                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
-                                    <label for="<?php echo $key ?>"><?php echo $profile_name ?></label>
-                                    <input id="<?php echo $key ?>" type="text"
-                                           class="xagio-input-text-mini ai-schema-input"
-                                           name="<?php echo $key ?>" value="<?php echo $value ?>">
+                                    <label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($profile_name); ?></label>
+                                    <input id="<?php echo esc_attr($key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
+                                           name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($value); ?>">
                                 </div>
                             <?php } ?>
                         </div>

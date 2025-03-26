@@ -7,14 +7,27 @@
  * Slug: xagio-redirects
  * Parent_Slug: xagio-dashboard
  * Icon: /assets/img/logo-menu-xagio.webp
- * JavaScript: media-upload,thickbox,xagio_ajaxq,xagio_datatables,xagio_redirects
- * Css: thickbox,xagio_redirects,xagio_datatables
+ * JavaScript: xagio_select2,media-upload,thickbox,xagio_ajaxq,xagio_datatables,xagio_redirects
+ * Css: xagio_select2,thickbox,xagio_redirects,xagio_datatables
  * Position: 7
  * Version: 1.0.0
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+
+// Get all post types dynamically
+$post_types = get_post_types(['public' => true], 'names');
+// Get all posts, pages, and CPTs
+$all_posts = get_posts(['post_type' => $post_types, 'posts_per_page' => -1]);
+
+$grouped_posts = [];
+foreach ($all_posts as $post) {
+    if ($post->post_title) {
+        $grouped_posts[$post->post_type][] = $post;
+    }
+}
+
 ?>
 <div class="xagio-main-header xagio-main-header-big-gaps">
     <img class="logo-image repo-xagio" src="<?php echo   esc_url(XAGIO_URL); ?>assets/img/logo-xagio.webp"/>
@@ -221,6 +234,71 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
 </div>
 
+
+<!-- Add Redirect Modal -->
+<dialog id="addRedirectModal" class="xagio-modal">
+    <div class="xagio-modal-header">
+        <h3 class="xagio-modal-title"><i class="xagio-icon xagio-icon-plus"></i> Add Redirect</h3>
+        <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
+    </div>
+    <div class="xagio-modal-body">
+        <label for="redirect_select" class="modal-label">Select a page/post from the dropdown: </label>
+
+        <select id="redirect_select">
+            <option></option>
+                <?php foreach ($grouped_posts as $post_type => $posts) { ?>
+                    <optgroup label="<?php echo esc_html(ucfirst($post_type)) ?>">
+                        <?php foreach ($posts as $post) { ?>
+                            <option value="<?php echo esc_attr($post->post_name); ?>"><?php echo esc_html($post->post_title); ?></option>
+                        <?php } ?>
+                    </optgroup>
+                <?php } ?>
+        </select>
+
+        <div class="xagio-margin-top-small">
+            <label for="old_url" class="modal-label">or add url manually (use the /oldurl/ format)</label>
+            <input type="text" class="xagio-input-text-mini" id="old_url" placeholder="e.g. /oldurl/ ">
+        </div>
+
+        <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
+            <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+            <button type="button" class="xagio-button xagio-button-primary redirect-next-step"><i class="xagio-icon xagio-icon-check"></i> Continue</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Edit Redirect Modal -->
+<dialog id="editRedirectModal" class="xagio-modal">
+    <div class="xagio-modal-header">
+        <h3 class="xagio-modal-title"><i class="xagio-icon xagio-icon-edit"></i> Edit Redirect: <span></span></h3>
+        <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
+    </div>
+    <div class="xagio-modal-body">
+        <label for="edit_redirect_select" class="modal-label">Select a page/post from the dropdown: </label>
+
+        <select id="edit_redirect_select">
+            <option></option>
+            <?php foreach ($grouped_posts as $post_type => $posts) { ?>
+                <optgroup label="<?php echo esc_html(ucfirst($post_type)) ?>">
+                    <?php foreach ($posts as $post) { ?>
+                        <option value="<?php echo esc_attr($post->post_name); ?>"><?php echo esc_html($post->post_title); ?></option>
+                    <?php } ?>
+                </optgroup>
+            <?php } ?>
+        </select>
+
+        <div class="xagio-margin-top-small">
+            <label for="edit_old_url" class="modal-label">or edit url manually</label>
+            <input type="text" class="xagio-input-text-mini" id="edit_old_url" placeholder="e.g. oldurl ">
+        </div>
+
+        <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
+            <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+            <button type="button" class="xagio-button xagio-button-primary edit-redirect-next-step"><i class="xagio-icon xagio-icon-check"></i> Continue</button>
+        </div>
+    </div>
+</dialog>
+
 <!-- Delete Keywords -->
 <dialog id="confirmAddRedirects" class="xagio-modal">
     <div class="xagio-modal-header">
@@ -235,6 +313,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         </div>
     </div>
 </dialog>
+
 <!-- Add Bulk Redirects By CSV -->
 <dialog id="csv_modal" class="xagio-modal">
     <div class="xagio-modal-header">

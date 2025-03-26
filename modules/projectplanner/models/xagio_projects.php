@@ -394,10 +394,14 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 $filters['path']        = $path;
             }
 
+            $name = 'AI WIZARD';
+            if (isset($_POST['name'])) {
+                $name = sanitize_text_field(wp_unslash($_POST['name']));
+            }
 
             $dateCreated = gmdate('Y-m-d H:i:s');
             $wpdb->insert('xag_projects', [
-                'project_name' => "AI WIZARD - $projectName",
+                'project_name' => "$name - $projectName",
                 'date_created' => $dateCreated,
             ]);
             $insert_id = $wpdb->insert_id;

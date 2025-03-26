@@ -4,7 +4,7 @@ Tags: SEO, AI, Content Optimization, Schema Markup, XML Sitemaps
 Requires at least: 5.4
 Tested up to: 6.7
 Requires PHP: 7.0
-Stable tag: 7.0.0.31
+Stable tag: 7.0.0.32
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -283,6 +283,9 @@ Xagio’s AI **eliminates complexity**, giving you the **fastest, easiest way to
 * Additional bug fixing
 
 = 7.0.0.31 =
+* Additional bug fixing
+
+= 7.0.0.32 =
 * Additional bug fixing
 
 == Upgrade Notice ==

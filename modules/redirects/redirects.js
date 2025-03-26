@@ -25,6 +25,9 @@ let selected_logs = [];
         link.loadRedirects();
         link.addNewRedirect();
         link.editNewRedirect();
+        link.redirectNextStep();
+        link.editRedirectNextStep();
+        link.redirectSelect();
         link.deleteRedirect();
         link.selectAllRedirects();
         link.uploadCSV();
@@ -39,6 +42,22 @@ let selected_logs = [];
         link.export404Log();
         link.LogSettings();
         link.customRedirectSettings();
+
+        $("#redirect_select").select2({
+            placeholder: "Select page/post",
+            width: '100%',
+            dropdownParent    : $('#addRedirectModal')
+        });
+
+        $("#edit_redirect_select").select2({
+            placeholder: "Select page/post",
+            width: '100%',
+            dropdownParent    : $('#editRedirectModal')
+        });
+
+        $('#addRedirectModal').on('close', function () {
+            $('.add-new-redirect').disable();
+        })
 
         $(document).on('click', '.remove-selected-ids', function () {
             let checkbox = $(this);
@@ -253,76 +272,123 @@ let selected_logs = [];
                 e.preventDefault();
 
                 let button = $(this);
-
-                xagioPromptModal("Confirm", "Old URL (use the /oldurl/ format):", function (result) {
-
-                    if (result) {
-                        let old_url = result;
-                        xagioPromptModal("Confirm", "Redirect to URL (use the /newurl/ format) (DANGER: Creating invalid redirects may result in breaking of your website):", function (result) {
-                            if (result) {
-                                button.disable('Saving...');
-                                $.post(xagio_data.wp_post, 'action=xagio_add_redirect&oldURL=' + encodeURIComponent(old_url) + '&newURL=' + encodeURIComponent(result), function (d) {
-                                    button.disable();
-                                    link.loadRedirects();
-
-                                    xagioNotify("success", "New redirect created.");
-                                });
-                            }
-                        });
-                    }
-                });
-
+                button.disable('Saving...');
+                $("#addRedirectModal")[0].showModal();
             });
         },
         editNewRedirect       : function () {
             $(document).on('click', '.edit-redirect', function (e) {
                 e.preventDefault();
 
+                let button = $(this);
+
+                let coldURL = button.data('old-url');
+                let cnewURL = button.data('new-url');
+                let redirect_id = button.data('id');
+
+                let modal = $("#editRedirectModal");
+
+                modal.find('.xagio-modal-title span').text(coldURL);
+                modal.find('#edit_redirect_select').val(coldURL).trigger('change');
+                modal.find('#edit_old_url').val(coldURL);
+
+                modal[0].showModal();
+
+                $('.edit-redirect-next-step').attr('data-old-url', coldURL).attr('data-new-url', cnewURL).attr('data-id', redirect_id);
+            });
+        },
+        redirectSelect: function () {
+            $(document).on('change', '#redirect_select', function (e) {
+                let value = $(this).val();
+
+                $("#addRedirectModal").find('#old_url').val(`/${value}/`);
+            })
+
+            $(document).on('change', '#edit_redirect_select', function (e) {
+                let value = $(this).val();
+
+                $("#editRedirectModal").find('#edit_old_url').val(value);
+            })
+        },
+        redirectNextStep:   function () {
+            $(document).on('click', '.redirect-next-step', function () {
+                let select = $('#redirect_select');
+                let value = select.val();
+                let modal = $("#addRedirectModal");
+                let input = modal.find('#old_url').val();
+
+                if (value === '' && input === '') {
+                    xagioNotify('danger', 'Please select a page/post or enter a URL manually!');
+                    return;
+                }
+
+                let old_url = input;
+
+                modal[0].close();
+                select.val(null).trigger('change');
+                $('#old_url').val('');
+
+                xagioPromptModal("Confirm", "Redirect to URL (use the /newurl/ format) (DANGER: Creating invalid redirects may result in breaking of your website):", function (result) {
+                    if (result) {
+                        $.post(xagio_data.wp_post, 'action=xagio_add_redirect&oldURL=' + encodeURIComponent(old_url) + '&newURL=' + encodeURIComponent(result), function (d) {
+                            link.loadRedirects();
+
+                            xagioNotify("success", "New redirect created.");
+                        });
+                    }
+                });
+            });
+        },
+        editRedirectNextStep : function () {
+            $(document).on('click', '.edit-redirect-next-step', function () {
+                let select = $('#edit_redirect_select');
+                let value = select.val();
+                let modal = $("#editRedirectModal");
+                let input = modal.find('#edit_old_url').val();
+
+                if (value == null && input == '') {
+                    xagioNotify('danger', 'Please select a page/post or enter a URL manually!');
+                    return;
+                }
+
                 var button = $(this);
 
                 var coldURL = button.data('old-url');
                 var cnewURL = button.data('new-url');
-
                 var redirect_id = button.data('id');
 
-                var oldURL = null;
-                var newURL = null;
+                let oldURL = null;
+                let newURL = null;
 
-                xagioPromptModal("Confirm", `Editing Old URL: ${coldURL}`, function (result) {
+                modal[0].close();
 
-                    if (result) {
-                        let url = result;
+                if (input == '') {
+                    oldURL = coldURL;
+                } else {
+                    oldURL = input;
+                }
+
+                xagioPromptModal("Confirm", `Editing New URL: ${cnewURL}`, function (res) {
+                    if (res) {
+                        let url = res;
 
                         if (url == '') {
-                            oldURL = coldURL;
+                            newURL = cnewURL;
                         } else {
-                            oldURL = url;
+                            newURL = url;
                         }
 
-                        xagioPromptModal("Confirm", `Editing New URL: ${cnewURL}`, function (res) {
-                            if (res) {
-                                let url = res;
+                        if (oldURL != null && newURL != null) {
 
-                                if (url == '') {
-                                    newURL = cnewURL;
-                                } else {
-                                    newURL = url;
-                                }
+                            button.disable('Saving...');
 
-                                if (oldURL != null && newURL != null) {
+                            $.post(xagio_data.wp_post, 'action=xagio_edit_redirect&id=' + redirect_id + '&newURL=' + newURL + '&oldURL=' + oldURL, function (d) {
+                                button.disable();
+                                link.loadRedirects();
 
-                                    button.disable('Saving...');
-
-                                    $.post(xagio_data.wp_post, 'action=xagio_edit_redirect&id=' + redirect_id + '&newURL=' + newURL + '&oldURL=' + oldURL, function (d) {
-                                        button.disable();
-                                        link.loadRedirects();
-
-                                        xagioNotify("success", "Redirect updated.");
-                                    });
-
-                                }
-                            }
-                        });
+                                xagioNotify("success", "Redirect updated.");
+                            });
+                        }
                     }
                 });
             });
