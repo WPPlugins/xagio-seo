@@ -1,17 +1,17 @@
 === Xagio SEO - AI Powered SEO ===
 Contributors: xagio
-Tags: SEO, WordPress SEO, AI SEO, search engine optimization, keyword research
+Tags: SEO, Schema, XML Sitemap, Google Search Console, Redirection
 Requires at least: 5.4
 Tested up to: 6.7
 Requires PHP: 7.0
-Stable tag: 7.0.0.33
+Stable tag: 7.0.0.34
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Xagio SEO is the first WordPress plugin that simplifies SEO for beginners and speeds it up for experts, streamlining and improving the entire process!
+Xagio is the only WordPress SEO plugin built with AI to help you rank fast, rank higher, and optimize for SEO using advanced AI for insane SEO results.
 
 == Description ==
-### Xagio SEO Takes An Entirely New Approach To SEO by combining Keyword & Competition Research, Clustering & Optimization, Content & Schema - All Powered by AI!
+### Xagio SEO takes an entirely new approach to SEO by combining keyword & competition research, clustering & optimization, content & schema and all of it is powered by AI!
 
 Forget endless checklists and manual optimizations - **Xagio AI handles it for you** while the **Project Planner centralizes your entire SEO workflow**.
 
@@ -289,6 +289,9 @@ Xagio AI **eliminates complexity**, giving you the **fastest, easiest way to ran
 * Additional bug fixing
 
 = 7.0.0.33 =
+* Additional bug fixing
+
+= 7.0.0.34 =
 * Additional bug fixing
 
 == Upgrade Notice ==
