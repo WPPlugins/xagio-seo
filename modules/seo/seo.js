@@ -101,6 +101,7 @@ let aiSchemaStatusTimeout = null;
             ai_content.loadSchemaStatus();
             ai_content.generateSchema();
             ai_content.generateContent();
+            ai_content.generateTemplateContent();
             ai_content.changeContent();
             ai_content.insertContent();
             ai_content.makeRequest();
@@ -262,13 +263,22 @@ let aiSchemaStatusTimeout = null;
                     let status = d.status;
                     if (status === 'running') {
                         ai_content.checkAiStatus(input, target_id);
+                        $('.replaceAiTemplateContent').hide();
+
                     } else {
-                        // Load History
-                        let btn = $('.confirmGenerateAiContent');
-                        btn.attr('disabled', false);
-                        btn.html('<i class="xagio-icon xagio-icon-save"></i> Generate');
-                        $('.insertAiContent').show();
-                        ai_content.loadContentHistory();
+                        if(input === 'PAGE_CONTENT') {
+                            // Load History
+                            let btn = $('.confirmGenerateAiContent');
+                            btn.attr('disabled', false);
+                            btn.html('<i class="xagio-icon xagio-icon-save"></i> Generate');
+                            $('.insertAiContent').show();
+                            ai_content.loadContentHistory();
+                        }
+
+                        if(input === 'PAGE_CONTENT_TEMPLATE') {
+                            $('.replaceAiTemplateContent').show();
+                            $('.confirmGenerateAiTemplateContent').attr('disabled', false).find('i').removeClass().addClass('xagio-icon xagio-icon-check');
+                        }
                     }
                 });
             }, 4000);
@@ -437,6 +447,134 @@ let aiSchemaStatusTimeout = null;
                     callback();
                 }
             });
+        },
+        generateTemplateContent    : function () {
+            $(document).on('click', '.copyTemplatePage', function (e) {
+                e.preventDefault();
+                let btn = $(this);
+                let page_id = btn.data('page-id');
+                let page_type = btn.data('page-type');
+
+                $.post(xagio_data.wp_post, `action=xagio_copy_template_page&page_id=${page_id}&page_type=${page_type}`, function (d) {
+
+                    xagioNotify(d.status, d.message);
+
+                });
+
+            });
+
+
+            $(document).on('click', '.confirmGenerateAiTemplateContent', function (e) {
+                e.preventDefault();
+                let btn = $(this);
+
+                ai_content.openAveragePrices(btn, 'AI Generated Elementor Template Content', "PAGE_CONTENT_TEMPLATE", "generateAiTemplateContent");
+
+            });
+
+            $(document).on('click', '.generateAiTemplateContent', function (e) {
+                let btn = $('.confirmGenerateAiTemplateContent');
+
+                let price = parseInt($('#aiPrice').find('.average-price').html());
+                let credits = parseInt($('#aiPrice').find('.ai-credits').html());
+
+
+                if (credits < price) {
+                    xagioNotify("danger", "You do not have enough AI Credits, please top up and try again!");
+                    return;
+                }
+
+                let style = $('#ai-writing-style option:selected').val();
+                let tone = $('#ai-writing-tone option:selected').val();
+
+                let data = [
+                    {
+                        'name' : 'action',
+                        'value': 'xagio_ai_template_content'
+                    },
+                    {
+                        'name' : 'content_style',
+                        'value': style
+                    },
+                    {
+                        'name' : 'content_tone',
+                        'value': tone
+                    },
+                    {
+                        'name' : 'post_id',
+                        'value': $('#xagio_post_id').val()
+                    },
+                    {
+                        'name' : 'prompt_id',
+                        'value': $('#prompt_id').val()
+                    }
+                ];
+
+                // disable button and add spinner
+                btn.disable();
+
+                $.post(xagio_data.wp_post, data, function (d) {
+
+                    if (d.status == 'upgrade') {
+                        // show aiUpgrade modal
+                        $('#aiUpgrade')[0].showModal();
+                        return;
+                    }
+
+                    xagioNotify(d.status, d.message, true);
+
+                    if (d.status == 'error') {
+                        btn.disable();
+                        return;
+                    }
+
+
+                    ai_content.checkAiStatus("PAGE_CONTENT_TEMPLATE", $('#xagio_post_id').val());
+                });
+
+            });
+
+            $(document).on('click', '.replaceAiTemplateContent', function () {
+
+
+                let data = [
+                    {
+                        'name' : 'action',
+                        'value': 'xagio_ai_use_template_content'
+                    },
+                    {
+                        'name' : 'post_id',
+                        'value': $('#xagio_post_id').val()
+                    }
+                ];
+
+
+                $.post(xagio_data.wp_post, data, function (d) {
+                    xagioNotify(d.status, d.message);
+                });
+            });
+
+
+            $(document).on('click', '.undoAiTemplateContent', function () {
+
+
+                let data = [
+                    {
+                        'name' : 'action',
+                        'value': 'xagio_ai_undo_template_content'
+                    },
+                    {
+                        'name' : 'post_id',
+                        'value': $('#xagio_post_id').val()
+                    }
+                ];
+
+
+                $.post(xagio_data.wp_post, data, function (d) {
+                    xagioNotify(d.status, d.message);
+                });
+            });
+
         },
         generateContent    : function () {
             $(document).on('click', '.confirmGenerateAiContent', function (e) {

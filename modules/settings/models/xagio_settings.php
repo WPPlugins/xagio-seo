@@ -137,6 +137,15 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'getDefaultCountry'
             ]);
 
+            add_action('admin_post_xagio_set_default_location', [
+                'XAGIO_MODEL_SETTINGS',
+                'setDefaultLocation'
+            ]);
+            add_action('admin_post_xagio_get_default_location', [
+                'XAGIO_MODEL_SETTINGS',
+                'getDefaultLocation'
+            ]);
+
             add_action('admin_post_xagio_set_default_search_engine', [
                 'XAGIO_MODEL_SETTINGS',
                 'setDefaultSearchEngine'
@@ -273,6 +282,26 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             $data = get_option('XAGIO_LOCATION_DEFAULT_COUNTRY');
             xagio_json('success', 'Default Country retrieved.', $data);
         }
+	
+	    public static function setDefaultLocation()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            if (!isset($_POST['data'])) {
+                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+            }
+
+            $data = sanitize_text_field(wp_unslash($_POST['data']));
+
+            update_option('XAGIO_LOCATION_DEFAULT_CITY', $data);
+            xagio_json('success', 'Default City changed.', $data);
+        }
+
+        public static function getDefaultLocation()
+        {
+            $data = get_option('XAGIO_LOCATION_DEFAULT_CITY');
+            xagio_json('success', 'Default City retrieved.', $data);
+        }
 
         public static function setDefaultSearchEngine()
         {
@@ -289,10 +318,15 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             }
         }
 
-        public static function getDefaultSearchEngine()
+        public static function getDefaultSearchEngine($return = false)
         {
             $data = get_option('XAGIO_LOCATION_DEFAULT_SEARCH_ENGINE');
-            xagio_json('success', 'Default Search Engine retrieved.', $data);
+            if($return) {
+                return $data;
+            } else {
+                xagio_json('success', 'Default Search Engine retrieved.', $data);
+            }
+
         }
 
         public static function disableUploads()

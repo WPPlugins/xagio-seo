@@ -260,7 +260,7 @@ if (!class_exists('XAGIO_MODEL_LOG404')) {
                     $reference = '';
                     if (isset($_SERVER['HTTP_REFERER'])) {
 
-                        $reference = sanitize_text_field(wp_unslash($_SERVER['HTTP_REFERER']));
+                        $reference = sanitize_url(wp_unslash($_SERVER['HTTP_REFERER']));
                         $mainUrl   = wp_parse_url($url);
                         $RefUrl    = wp_parse_url($reference);
 
@@ -613,7 +613,7 @@ if (!class_exists('XAGIO_MODEL_LOG404')) {
             if (isset($referer)) {
                 $referer = strtolower($referer);
             } else if (isset($_SERVER['HTTP_REFERER'])) {
-                $referer = strtolower(sanitize_text_field(wp_unslash($_SERVER['HTTP_REFERER'])));
+                $referer = strtolower(sanitize_url(wp_unslash($_SERVER['HTTP_REFERER'])));
             } else {
                 $referer = 'n/a';
             }

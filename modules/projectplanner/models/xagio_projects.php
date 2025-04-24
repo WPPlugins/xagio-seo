@@ -65,6 +65,10 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'XAGIO_MODEL_PROJECTS',
                 'removeProject'
             ]);
+            add_action('admin_post_xagio_remove_projects', [
+                'XAGIO_MODEL_PROJECTS',
+                'removeProjects'
+            ]);
             add_action('admin_post_xagio_duplicate_project', [
                 'XAGIO_MODEL_PROJECTS',
                 'duplicateProject'
@@ -611,10 +615,11 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
             if (!isset($_POST['keywords']) || !isset($_POST['min_match']) || !isset($_POST['min_kws']) || !isset($_POST['include_prepositions']) || !isset($_POST['excluded_words'])) {
-                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+                xagio_json('error', 'Required parameters are missing.');
             }
 
             $keywords = map_deep(wp_unslash($_POST['keywords']), 'sanitize_text_field');
+            sort( $keywords, SORT_STRING );
 
             $minMatchingWords    = sanitize_text_field(wp_unslash($_POST['min_match']));
             $minKeywordsInGroup  = sanitize_text_field(wp_unslash($_POST['min_kws']));
@@ -1703,6 +1708,34 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             );
         }
 
+        public static function removeProjects()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            if (!isset($_POST['project_ids'])) {
+                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+            }
+
+            global $wpdb;
+
+            $projectIDs   = sanitize_text_field(wp_unslash($_POST['project_ids']));
+            $projectIDs  = explode(',', $projectIDs);
+
+            foreach($projectIDs as $projectID) {
+
+                $wpdb->query(
+                    $wpdb->prepare(
+                        "DELETE p, g, k FROM xag_projects p 
+             LEFT JOIN xag_groups g ON p.id = g.project_id 
+             LEFT JOIN xag_keywords k ON g.id = k.group_id 
+             WHERE p.id = %d", $projectID
+                    )
+                );
+
+            }
+
+
+        }
 
         // duplicateProject
         public static function duplicateProject()

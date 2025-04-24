@@ -369,6 +369,8 @@ let selected_logs = [];
                 }
 
                 xagioPromptModal("Confirm", `Editing New URL: ${cnewURL}`, function (res) {
+                    if (res === false) return false;
+
                     if (res) {
                         let url = res;
 
@@ -389,6 +391,8 @@ let selected_logs = [];
                                 xagioNotify("success", "Redirect updated.");
                             });
                         }
+                    } else {
+                        xagioNotify("error", "Input field cannot be empty.");
                     }
                 });
             });
@@ -554,7 +558,7 @@ let selected_logs = [];
                                 linkRes += ' <a href="' + value + '" target="_blank" >' + value + '</a><br/>';
                             });
 
-                            var html = lengthResCount + " <i title='View list of referring URLs' class='xagio-icon xagio-icon-list toggleRefer tgl-btn-csr' res-list=\'" + linkRes + "\' log404s-toggle-id-ref='log404s-" + row.id + "-referers'></i>";
+                            var html = lengthResCount + " <i title='View list of referring URLs' class='xagio-icon xagio-icon-list toggleRefer tgl-btn-csr' res-list=\'" + btoa(linkRes) + "\' log404s-toggle-id-ref='log404s-" + row.id + "-referers'></i>";
 
                             return html;
                         }
@@ -644,7 +648,7 @@ let selected_logs = [];
             $(document).on('click', '.toggleRefer', function (e) {
                 var tr        = $(this).closest('tr');
                 var toggleId  = $(this).attr('log404s-toggle-id-ref');
-                var resList   = $(this).attr('res-list');
+                var resList   = atob($(this).attr('res-list'));
                 var chkClsRef = $('.logTable tbody tr').hasClass('add-' + toggleId + '-list');
                 let td = $(this).parents('td');
                 if(td.hasClass('xagio-tr-opened')) {

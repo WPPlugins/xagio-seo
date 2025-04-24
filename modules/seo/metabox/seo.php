@@ -13,6 +13,7 @@ $global_robots_settings = $robots_obj['global'];
 $robots_post_type = $robots_obj['post_type'];
 
 $meta = XAGIO_MODEL_SEO::formatMetaVariables(get_post_meta($post->ID));
+$is_homepage = XAGIO_MODEL_SEO::is_homepage($post->ID);
 
 $home_url = preg_replace('#^https?://#', '', get_home_url());
 $template = $post_types[$post_type] ?? NULL;
@@ -996,6 +997,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         <h3 class="xagio-panel-title">Generate AI Content</h3>
 
                         <?php $status = XAGIO_MODEL_AI::get_status_for_current_post(); ?>
+                        <?php $status_template = XAGIO_MODEL_AI::get_status_for_template_current_post(); ?>
 
                         <div class="xagio-ai-buttons xagio-margin-bottom-medium">
                             <select name="ai-writing-style" class="xagio-input-select xagio-input-select-gray"
@@ -1032,9 +1034,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                                 <option value="thoughtful">Thoughtful</option>
                             </select>
 
-                            <button type="button"
-                                    class="xagio-button xagio-button-primary confirmGenerateAiContent" <?php echo $status ? "disabled" : "" ?>>
-                                <i class="xagio-icon <?php echo $status ? "xagio-icon-sync xagio-icon-spin" : "xagio-icon-check" ?>"></i>
+                            <button type="button" class="xagio-button xagio-button-primary confirmGenerateAiContent" <?php echo $status ? "disabled" : "" ?>><i class="xagio-icon <?php echo $status ? "xagio-icon-sync xagio-icon-spin" : "xagio-icon-check" ?>"></i>
                                 Generate
                             </button>
                             <button type="button" class="xagio-button xagio-button-gray insertAiContent"
@@ -1044,6 +1044,29 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
 
                         <?php wp_editor("", 'aiContentEditor', ['textarea_name' => 'aiContentEditor', 'editor_height' => 425, 'textarea_rows' => 25, 'media_buttons' => false, 'teeny' => false, 'quicktags' => false]); ?>
+
+
+
+
+                        <?php if(XAGIO_MODEL_OCW::checkElementorStatus()) { ?>
+                            <div class="xagio-margin-top-large">
+                                <h3 class="xagio-panel-title">Generate Elementor Template AI Content</h3>
+                            </div>
+
+                            <div class="xagio-buttons-flex xagio-margin-top-medium">
+                                <button type="button" class="xagio-button xagio-button-primary copyTemplatePage" data-page-id="<?php echo wp_kses_post($post->ID); ?>" data-page-type="<?php echo $is_homepage ? "homepage" : "service" ?>"><i class="xagio-icon xagio-icon-check"></i>
+                                    Copy <?php echo $is_homepage ? "Homepage Template" : "Service Template" ?>
+                                </button>
+
+                                <button type="button" class="xagio-button xagio-button-primary confirmGenerateAiTemplateContent" <?php echo $status_template ? "disabled" : "" ?>><i class="xagio-icon <?php echo $status_template ? "xagio-icon-sync xagio-icon-spin" : "xagio-icon-check" ?>"></i>
+                                    Generate Template
+                                </button>
+
+                                <button type="button" class="xagio-button xagio-button-outline replaceAiTemplateContent" style="<?php echo $status_template ? "display: none;" : "" ?>"><i class="xagio-icon xagio-icon-check"></i>
+                                    Replace Generated Content
+                                </button>
+                            </div>
+                        <?php } ?>
                     </div>
                 </div>
                 <div>

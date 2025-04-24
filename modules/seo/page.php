@@ -127,6 +127,21 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                     </p>
                                 </div>
 
+                                <!-- Dont Index Subpages -->
+                                <div class="xagio-slider-container">
+                                    <input type="hidden" name="XAGIO_DONT_INDEX_SUBPAGES"
+                                           id="XAGIO_DONT_INDEX_SUBPAGES"
+                                           value="<?php echo XAGIO_DONT_INDEX_SUBPAGES ? 1 : 0; ?>"/>
+                                    <div class="xagio-slider-frame">
+                                        <span class="xagio-slider-button xagio-slider-button-settings <?php echo XAGIO_DONT_INDEX_SUBPAGES ? 'on' : ''; ?>"
+                                              data-element="XAGIO_DONT_INDEX_SUBPAGES"></span>
+                                    </div>
+                                    <p class="xagio-slider-label">Don't Index Sub-pages <i
+                                                class="xagio-icon xagio-icon-info" data-xagio-tooltip
+                                                data-xagio-title="Don't Index Sub-pages"></i>
+                                    </p>
+                                </div>
+
                             <?php endif; ?>
 
                         </form>

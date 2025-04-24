@@ -27,6 +27,7 @@ let ai_keywords = [];
 let isOriginalOrder = true;
 var average_prices = null;
 var lastSeedGroupId = null;
+let selected_seed_keywords = [];
 
 Array.prototype.remove = function (data) {
     const dataIdx = this.indexOf(data)
@@ -225,6 +226,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
         });
 
+        actions.manageProjects();
         actions.loadCfTemplates();
         actions.changeCfTemplate();
         actions.saveCfTemplate();
@@ -360,9 +362,38 @@ let cf_template = cf_templates[cf_default_template].data;
             if (d.status == 'success') {
 
                 let id = d.data;
-                if ($('#search_location').find("option[value='" + id + "']").length) {
-                    $("#search_location").find("option[value=" + id + "]").attr('selected', true);
+                let country_code = '';
+                $('#loading_cities').show();
+                $('#search_location').prop("disabled", true);
+                $("#search_location").empty();
+                $("#search_location").append('<option value="">Select a City</option>');
+
+                if ($('#search_country').find("option[value='" + id + "']").length) {
+                    $("#search_country").find("option[value=" + id + "]").attr('selected', true);
+                    country_code = $("#search_country").find("option[value=" + id + "]").data('countrycode');
+                } else {
+                    country_code = 'US';
                 }
+
+                
+                //get cities
+                $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
+                    if (d.status == 'success') {
+
+                        $.each(d.data, function(index, city) {
+                            let default_city = $('#search_location').attr('data-default');
+                            let selected = default_city == city.loc_id ? 'selected' : '';
+                            if(city.loc_type !== 'Country' && city.loc_type !== 'Postal Code')
+                            {
+                                $("#search_location").append('<option value="'+ city.loc_id +'" data-locname="'+city.loc_name+'" '+ selected +'>'+ city.loc_name_canonical +'</option>');
+                            }
+                        });
+                    }
+
+                    $('#search_location').prop("disabled", false);
+                    $("#loading_cities").hide();
+                });
+
 
             }
         });
@@ -1235,6 +1266,9 @@ let cf_template = cf_templates[cf_default_template].data;
             }
         },
         allowances          : null,
+        escapeRegExp                             : function (string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        },
         getXagioLinks       : function () {
             $.post(xagio_data.wp_post, 'action=xagio_get_links', function (d) {
                 if(d !== false) {
@@ -2061,6 +2095,93 @@ let cf_template = cf_templates[cf_default_template].data;
 
         wordCountCloud         : function () {
 
+            $(document).on('click', '.global-wordCloud', function (e) {
+                e.preventDefault();
+
+                let cloudBoxTemplate = $('.cloud.template.hide').clone();
+                cloudBoxTemplate.removeClass('hide').show().addClass('seen');
+
+                let btn = $(this);
+                let cloudKeyword = $('.xagio-keyword-cloud-global');
+
+                if (btn.hasClass('open')) {
+                    $('.seed-keywords-global').hide();
+                    if (cloudKeyword.hasClass('generated')) {
+                        btn.removeClass('open');
+                        btn.attr('data-xagio-title', 'Open Global Word Cloud');
+                        btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud');
+                        $('.xagio-tooltip').remove();
+
+
+                        $('.keywords-action-button').html('Keywords <i class="xagio-icon xagio-icon-arrow-down"></i>');
+                        $('.seedKeyword').html('Seed Keywords');
+                        for (let m = 0; m < 15; m++) {
+                            // Remove b tag from keywords
+                            $('.xagio-group').find('.updateKeywords').find('.keywordInput[data-target="keyword"]').each(function () {
+                                $(this).html($(this).html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
+                            });
+                        }
+                        cloudKeyword.toggle();
+
+                        setTimeout(function(){
+                            $(".jqcloud").css("display", "block").resize();
+                        }, 500);
+                    }
+
+                } else {
+
+                    $('.seed-keywords-global').show();
+                    if (!cloudKeyword.hasClass("generated")) {
+                        let tbody_keywords = $('.xagio-group').find('.updateKeywords').find('.keywords').find('.keywords-data tr').find('div.keywordInput[data-target="keyword"]');
+                        let keywords = [];
+                        tbody_keywords.each(function () {
+                            keywords.push($(this).text());
+                        });
+
+                        if (keywords.length > 0) {
+                            cloudKeyword.html(cloudBoxTemplate);
+                            cloudBoxTemplate.jQCloud(actions.calculateAndTrim(keywords), {
+                                colors    : [
+                                    "#ffffff",
+                                    "#FAF9F6",
+                                    "#F1F0ED",
+                                    "#E5E4E2",
+                                    "#D9D8D6"
+                                ],
+                                autoResize: true,
+                                height    : 300,
+                                fontSize  : {
+                                    from: 0.07,
+                                    to  : 0.02
+                                }
+                            });
+
+                            setTimeout(function(){
+                                $(".jqcloud").css("display", "block").resize();
+                            }, 500);
+
+                            cloudKeyword.addClass('generated');
+                            btn.addClass('open');
+                            btn.attr('data-xagio-title', 'Close Word Cloud');
+                            btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud-o');
+                            $('.xagio-tooltip').remove();
+                        } else {
+                            btn.removeClass('open');
+                            xagioNotify("warning", "No keywords for this group");
+                        }
+                    } else {
+                        btn.addClass('open');
+                        btn.attr('data-xagio-title', 'Close Word Cloud');
+                        btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud-o');
+                        $('.xagio-tooltip').remove();
+                        cloudKeyword.toggle();
+                        $(".jqcloud").css("display", "block").resize();
+                    }
+                }
+                actions.updateGrid();
+
+            });
+
             $(document).on('click', '.wordCloud', function () {
 
                 let cloudBoxTemplate = $('.cloud.template.hide').clone();
@@ -2608,8 +2729,10 @@ let cf_template = cf_templates[cf_default_template].data;
                 let ranking_modal = $('#rankTrackingModal');
 
                 let form_data = $(this).serialize();
-
-                $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + form_data, function (d) {
+                // add location name
+                let loc_name = $('#search_location').val() == '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
+                let loc_name_query = '&locname='+loc_name;
+                $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + form_data + loc_name_query, function (d) {
                     btn.attr('disabled', false);
                     ranking_modal[0].close();
                     actions.loadProjectManually();
@@ -2652,22 +2775,24 @@ let cf_template = cf_templates[cf_default_template].data;
                         }
                     });
                 } else {
-                    group.find('.keyword-selection').each(function () {
+                    let selectedCheckboxes = group.find('.keyword-selection:checked');
+                    let checkboxesToUse = selectedCheckboxes.length > 0 ? selectedCheckboxes : group.find('.keyword-selection');
+
+                    checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
-                        if ($(this).is(':checked')) {
-                            $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
-                            let id = tr.data('id');
-                            if (kw != '') {
-                                ids.push(id);
-                                keywords.push(kw);
-                            }
+                        let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
+                        let id = tr.data('id');
+                        if (kw !== '') {
+                            ids.push(id);
+                            keywords.push(kw);
                         }
                     });
+
+                    selectedCheckboxes.prop('checked', false);
                 }
 
                 if (keywords.length < 1) {
-                    xagioNotify("danger", "Please select some keywords!");
+                    xagioNotify("danger", "No keywords found!");
                     return false;
                 }
 
@@ -2689,13 +2814,20 @@ let cf_template = cf_templates[cf_default_template].data;
                 ranking_modal.find('#search_engine').select2({
                     matcher           : matcher,
                     dropdownParent    : ranking_modal,
-                    placeholder       : "Select a Search Engine"
+                    placeholder       : "Select a Search Engine",
+                    width:'100%'
                 });
 
+                ranking_modal.find('#search_country').select2({
+                    dropdownParent    : ranking_modal,
+                    placeholder       : "Select a Country",
+                    width:'100%'
+                });
                 ranking_modal.find('#search_location').select2({
                     dropdownParent    : ranking_modal,
-                    placeholder       : "Select a Country"
-                })
+                    placeholder       : "Select a City",
+                    width:'100%'
+                });
 
             });
 
@@ -2799,19 +2931,44 @@ let cf_template = cf_templates[cf_default_template].data;
                        });
             });
 
-            $(document).on('change', '#search_location', function (e) {
+            $(document).on('change', '#search_country', function (e) {
                 let select = $(this);
                 let changeDefaultCountryModal = $('#rankTrackingDefaultCountry');
                 let data = select.select2('data');
+                let country = '';
+                let country_code = '';
 
                 if (data.length > 0) {
-                    data = data[0].id;
+                    country = data[0].id;
+                    country_code = data[0].element.dataset.countrycode;
                 } else {
-                    data = 0;
+                    country = 0;
                 }
 
-                if (data.length >= 1) {
-                    changeDefaultCountryModal.find('#search_country_data').val(data);
+                if (country.length >= 1) {
+                    changeDefaultCountryModal.find('#search_country_data').val(country);
+                    changeDefaultCountryModal.find('#search_country_code').val(country_code);
+
+                    $('#loading_cities').show();
+                    $('#search_location').prop("disabled", true);
+                    $("#search_location").empty();
+                    $("#search_location").append('<option value="">Select a City</option>');
+                    //get cities
+                    $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
+                        if (d.status == 'success') {
+
+                            $.each(d.data, function(index, city) {
+                                if(city.loc_type !== 'Country' && city.loc_type !== 'Postal Code')
+                                {
+                                    $("#search_location").append('<option value="'+ city.loc_id +'" data-locname="'+city.loc_name+'">'+ city.loc_name_canonical +'</option>');
+                                }
+                            });
+                        }
+
+                        $('#search_location').prop("disabled", false);
+                        $("#loading_cities").hide();
+                    });
+
                     changeDefaultCountryModal[0].showModal();
                 }
             });
@@ -3066,6 +3223,35 @@ let cf_template = cf_templates[cf_default_template].data;
             })
 
         },
+        clearSeedKeywordModal                    : function () {
+            let modal = $('#seedKeywordsModal');
+
+            modal.find('.seed-word-match').val(0);
+            modal.find('.seed-word-match').parents('.xagio-slider-container').find('.xagio-slider-button').removeClass('on');
+            modal.find('.seed-word-match').parents('.xagio-slider-container').find('.word_match_label').html(`Broad Match ( <span class="phrase-match-underline">cat</span>, <span class="phrase-match-underline">cat</span>s, <span class="phrase-match-underline">cat</span>apult, wild<span class="phrase-match-underline">cat</span> )`);
+            modal.find(".seed_group_container_template").remove();
+            modal.find("input[type='text']").val("");
+            $('.seedKeyword').html('Seed Keywords');
+            $('.keywords-action-button').html('Keywords <i class="xagio-icon xagio-icon-arrow-down"></i>');
+
+            $('.jqcloud-word').removeClass('highlightWordInCloud');
+
+            $('.seed-keywords-inputs').empty();
+            $('.seed-keywords-panel-select').hide();
+            $('.seed-keywords-panel-start').show();
+
+            $('.xagio-keyword-cloud-global').hide();
+            $('.seed-keywords-global').hide();
+            let global_could_btn = $('.global-wordCloud');
+
+            global_could_btn.removeClass('open');
+            global_could_btn.attr('data-xagio-title', 'Open Global Word Cloud');
+            global_could_btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud');
+            $('.xagio-tooltip').remove();
+
+            selected_seed_keywords = [];
+
+        },
         seedKeyword                  : function () {
             let phrase_match_labels = [
                 `Broad Match ( <span class="phrase-match-underline">cat</span>, <span class="phrase-match-underline">cat</span>s, <span class="phrase-match-underline">cat</span>apult, wild<span class="phrase-match-underline">cat</span> )`,
@@ -3080,6 +3266,32 @@ let cf_template = cf_templates[cf_default_template].data;
                 } else {
                     input.parent().find('.word_match_label').html(phrase_match_labels[0]);
                 }
+            });
+
+            $(document).on('click', '.seed-keywords-panel-global', function () {
+                let btn = $(this);
+                let form = $('#seedPanelForm');
+
+                btn.disable();
+
+                $.post(xagio_data.wp_post, 'action=xagio_seedKeywords&' + form.serialize() + '&project_id=' +
+                                           currentProjectID +
+                                           '&delete_empty_groups=true&word_match=0&group_id=0', function (d) {
+
+                    btn.disable();
+
+                    if (d.status === 'error') {
+                        xagioNotify("danger", d.message);
+                    } else {
+
+                        actions.clearSeedKeywordModal();
+
+                        xagioNotify("success", d.message);
+                        actions.loadProjectManually();
+                    }
+
+                });
+
             });
 
             $(document).on('click', '.seedKeyword', function (e) {
@@ -3145,23 +3357,50 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 $.post(xagio_data.wp_post, 'action=xagio_preview_phrasematch&' + form.serialize(), function (d) {
                     btn.disable();
-                    let groups = d.data;
-                    let groups_html = '';
-                    for (const group_name in groups) {
-                        let template_groups = $('.cluster_preview_template.template.hide').clone().removeClass('template').removeClass('hide');
-
-                        template_groups.find('.cluster_group_name').html(group_name);
-                        let keywords = '';
-                        for (let i = 0; i < groups[group_name].length; i++) {
-                            let keyword = groups[group_name][i];
-                            keywords += `<div>${keyword}</div>`;
+                    if (d.status == 'error') {
+                        xagioNotify("danger", d.message);
+                        preview_panel.removeClass('loading-cluster').html('');
+                        return false;
+                    } else {
+                        let groups = d.data;
+                        let groups_html = '';
+                        for (const group_name in groups) {
+                            let template_groups = $('.cluster_preview_template.template.hide').clone().removeClass('template').removeClass('hide');
+    
+                            template_groups.find('.cluster_group_name').html(group_name);
+                            let keywords = '';
+                            for (let i = 0; i < groups[group_name].length; i++) {
+                                let keyword = groups[group_name][i];
+                                keywords += `<li>${keyword}</li>`;
+                            }
+                            template_groups.find('.cluster_group_keywords').html(keywords);
+                            groups_html += $.trim(template_groups.html());
                         }
-                        template_groups.find('.cluster_group_keywords').html(keywords);
-                        groups_html += $.trim(template_groups.html());
+    
+                        preview_panel.removeClass('loading-cluster').html(groups_html);
+    
+                        $('.cluster_group_keywords').multisortable({
+                            items:         "li",
+                            selectedClass: "selected",
+                            click : function(event, elem) {
+                                let parent = elem.parent();
+                                if(elem.hasClass('prev-selected')) {
+                                    elem.removeClass('prev-selected').removeClass('selected').removeClass('multiselectable-previous');
+                                } else {
+                                    parent.find('.prev-selected').removeClass('prev-selected');
+                                    elem.addClass('prev-selected');
+                                }
+                            }
+                        });
+    
+                        $('.cluster_group_keywords').sortable({
+                            connectWith: ".uk-sortable",
+                            placeholder: "drop-placeholder",
+                            scrollSpeed: 100,
+                            cursorAt:    {left: 20},
+                            opacity:     0.8
+                        });
                     }
-
-                    preview_panel.removeClass('loading-cluster').html(groups_html);
-
                 });
 
             });
@@ -3284,13 +3523,35 @@ let cf_template = cf_templates[cf_default_template].data;
                         let keywords = '';
                         for (let i = 0; i < groups[group_name].length; i++) {
                             let keyword = groups[group_name][i];
-                            keywords += `<div>${keyword}</div>`;
+                            keywords += `<li>${keyword}</li>`;
                         }
                         template_groups.find('.cluster_group_keywords').html(keywords);
                         groups_html += $.trim(template_groups.html());
                     }
 
                     preview_panel.removeClass('loading-cluster').html(groups_html);
+
+                    $('.cluster_group_keywords').multisortable({
+                        items:         "li",
+                        selectedClass: "selected",
+                        click : function(event, elem) {
+                            let parent = elem.parent();
+                            if(elem.hasClass('prev-selected')) {
+                                elem.removeClass('prev-selected').removeClass('selected').removeClass('multiselectable-previous');
+                            } else {
+                                parent.find('.prev-selected').removeClass('prev-selected');
+                                elem.addClass('prev-selected');
+                            }
+                        }
+                    });
+
+                    $('.cluster_group_keywords').sortable({
+                        connectWith: ".uk-sortable",
+                        placeholder: "drop-placeholder",
+                        scrollSpeed: 100,
+                        cursorAt:    {left: 20},
+                        opacity:     0.8
+                    });
 
                 });
 
@@ -3314,10 +3575,29 @@ let cf_template = cf_templates[cf_default_template].data;
                 let phraseMatch = $('#phraseMatchModal');
                 let form = $(this);
                 let btn = form.find('.autoGenerateGroupsBtn');
+
+                let groupedKeywords = {};
+                $('.cluster-preview').find('.cluster_group').each(function(){
+                    let groupName = $(this).find('.cluster_group_name').text().trim();
+                    let keywords = [];
+
+                    $(this).find('.cluster_group_keywords li').each(function () {
+                        keywords.push($(this).text().trim());
+                    });
+
+                    if (groupName !== '') {
+                        groupedKeywords[groupName] = keywords;
+                    }
+                });
+
+                let formData = form.serialize();
+                formData += '&action=xagio_phraseMatch';
+                formData += '&project_id=' + currentProjectID;
+                formData += '&groupedKeywords=' + encodeURIComponent(JSON.stringify(groupedKeywords));
+
                 btn.disable();
 
-                $.post(xagio_data.wp_post, 'action=xagio_phraseMatch&' + form.serialize() + '&project_id=' +
-                                           currentProjectID, function (d) {
+                $.post(xagio_data.wp_post, formData ,function (d) {
 
                     phraseMatch[0].close();
 
@@ -3657,22 +3937,26 @@ let cf_template = cf_templates[cf_default_template].data;
                     }
                 } else {
                     $('.xagio-refresh-vol-cpc-values').addClass('hide');
-                    group.find('.keyword-selection').each(function () {
+
+                    let selectedCheckboxes = group.find('.keyword-selection:checked');
+                    let checkboxesToUse = selectedCheckboxes.length > 0 ? selectedCheckboxes : group.find('.keyword-selection');
+
+                    checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
-                        if ($(this).is(':checked')) {
-                            $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
-                            let id = tr.data('id');
-                            if (kw != '') {
-                                ids.push(id);
-                                keywords.push(kw);
-                            }
+                        let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
+                        let id = tr.data('id');
+                        if (kw !== '') {
+                            ids.push(id);
+                            keywords.push(kw);
                         }
                     });
-                    if (keywords.length < 1) {
-                        xagioNotify("danger", "Please select some keywords!");
-                        return false;
-                    }
+
+                    selectedCheckboxes.prop('checked', false);
+                }
+
+                if (keywords.length < 1) {
+                    xagioNotify("danger", "No keywords found!");
+                    return false;
                 }
 
                 actions.volAndCpcProgressBar(keywords);
@@ -4051,23 +4335,32 @@ let cf_template = cf_templates[cf_default_template].data;
                 } else {
                     $('.xagio-refresh-competition-values').addClass('hide');
 
-                    group.find('.keyword-selection').each(function () {
+                    let selectedCheckboxes = group.find('.keyword-selection:checked').filter(function () {
+                        return $(this).parents('tr').data('queued') != 1;
+                    });
+
+                    let checkboxesToUse = selectedCheckboxes.length > 0
+                        ? selectedCheckboxes
+                        : group.find('.keyword-selection').filter(function () {
+                            return $(this).parents('tr').data('queued') != 1;
+                        });
+
+                    checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
-                        if ($(this).is(':checked') && tr.data('queued') != 1) {
-                            $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').html().trim();
-                            let id = tr.data('id');
-                            if (kw != '') {
-                                ids.push(id);
-                                keywords.push(kw);
-                            }
+                        let kw = tr.find('.keywordInput[data-target="keyword"]').html().trim();
+                        let id = tr.data('id');
+                        if (kw !== '') {
+                            ids.push(id);
+                            keywords.push(kw);
                         }
                     });
 
-                    if (keywords.length < 1) {
-                        xagioNotify("danger", "Please select some keywords");
-                        return false;
-                    }
+                    selectedCheckboxes.prop('checked', false);
+                }
+
+                if (keywords.length < 1) {
+                    xagioNotify("danger", "No keywords found!");
+                    return false;
                 }
 
                 actions.competitionProgressBar(keywords);
@@ -5132,6 +5425,37 @@ let cf_template = cf_templates[cf_default_template].data;
                 modal.find('input').val('');
                 modal.find('.xagio-modal-title').text('Name Your New Project');
                 modal.find('.editProjectName').val(0);
+            });
+        },
+        manageProjects: function(){
+            $(document).on('change', '.select-all-projects', function(e){
+                e.preventDefault();
+                let checked = $(this).prop('checked');
+                $('.select-project').prop('checked', checked).trigger('change');
+            });
+            $(document).on('change', '.select-project', function(e){
+                e.preventDefault();
+                let any_checked = $('.select-project:checked').length > 0;
+                if (any_checked) {
+                    $('.delete-projects').removeClass('xagio-hidden');
+                } else {
+                    $('.delete-projects').addClass('xagio-hidden');
+                }
+            });
+            $(document).on('click', '.delete-projects', function(e){
+                e.preventDefault();
+                let ids = [];
+                $('.select-project:checked').each(function(){
+                    ids.push($(this).attr('data-id'));
+                });
+                ids = ids.join(',');
+                xagioModal("Are you sure?", "You are about to delete selected Projects. Continue?", function (yes) {
+                    if (yes) {
+                        $.post(xagio_data.wp_post, `action=xagio_remove_projects&project_ids=${ids}`, function (d) {
+                            actions.loadProjects();
+                        });
+                    }
+                })
             });
         },
         newProject       : function () {
@@ -6876,7 +7200,7 @@ let cf_template = cf_templates[cf_default_template].data;
                                                                    "bSortable": true,
                                                                    "mData"    : "id",
                                                                    "mRender"  : function (data, type, row) {
-                                                                       return data;
+                                                                       return '<input data-id="' + data + '" type="checkbox" class="select-project"/>';
                                                                    }
                                                                },
                                                                {
@@ -7181,127 +7505,136 @@ let cf_template = cf_templates[cf_default_template].data;
                     handlers: {
 
                         click: function (e) {
+                            e.preventDefault();
+                            const $clicked = $(e.currentTarget);
+                            const word = $clicked.text().trim();
+                            const isGlobal = $clicked.closest('.xagio-keyword-cloud-global').length > 0;
+                            let seed_panel = $('.seed-keywords-inputs');
 
-                            // Vars
-                            let p = $(this).parents('.xagio-group');
-                            let title = p.find('.prs-title');
-                            let desc = p.find('.prs-description');
-                            let url = p.find('.url-edit');
-                            let h1Tag = p.find('.prs-h1tag');
-                            lastSeedGroupId = p.find('[name="group_id"]').val();
-
-                            if ($(e.currentTarget).hasClass('highlightWordInCloud')) {
-                                $(e.currentTarget).removeClass('highlightWordInCloud');
+                            // Toggle highlight class on the clicked element
+                            if ($clicked.hasClass('highlightWordInCloud')) {
+                                if (isGlobal) {
+                                    selected_seed_keywords = jQuery.grep(selected_seed_keywords, function (value) {
+                                        return value != word;
+                                    });
+                                }
+                                $clicked.removeClass('highlightWordInCloud');
                             } else {
-                                $(e.currentTarget).addClass('highlightWordInCloud');
+                                if (isGlobal) {
+                                    selected_seed_keywords.push(word);
+                                }
+                                $clicked.addClass('highlightWordInCloud');
                             }
 
-                            // Remove all selected seeds
-                            let seedKeywordModal = $('#seedKeywordsModal');
-                            seedKeywordModal.find(".seed_group_container_template").remove();
-                            seedKeywordModal.find("input[type='text']").val("");
+                            seed_panel.empty();
+                            for (let j = 0; j < selected_seed_keywords.length; j++) {
+                                let kw = selected_seed_keywords[j];
+                                let template_panel = $(".seed_panel_container_template.xagio-hidden").clone().removeClass('xagio-hidden');
+                                seed_panel.append(template_panel);
+                                seed_panel.find('[name="seed_group_name[]"]').eq(j).val(kw);
+                                seed_panel.find('[name="seed_keywords[]"]').eq(j).val(kw);
+                            }
 
-                            // Remove b tag from title, desciption, url, H1
-                            p.find('.updateGroup b').each(function () {
-                                title.html(title.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
-                                desc.html(desc.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
-                                url.html(url.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
-                                h1Tag.html(h1Tag.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
-                            });
+                            if (isGlobal && selected_seed_keywords.length > 0) {
+                                $('.seed-keywords-panel-start').hide();
+                                $('.seed-keywords-panel-select').show();
+                            } else {
+                                $('.seed-keywords-panel-start').show();
+                                $('.seed-keywords-panel-select').hide();
+                            }
 
-                            // Remove b tag from keywords
-                            for (let m = 0; m < 15; m++) {
-                                p.find('.keywordInput[data-target="keyword"]').each(function () {
-                                    let tr = $(this).parents(".ui-sortable-handle");
-                                    let checkbox = tr.find("input.keyword-selection");
 
-                                    checkbox.prop('checked', false);
+                            // Determine groups: all groups for global, or just the current group
+                            let groups = isGlobal ? $('.project-groups').find('.xagio-group') : $clicked.closest('.xagio-group');
+
+                            groups.each(function () {
+                                const group = $(this);
+                                // Set last seed group id from this group
+                                lastSeedGroupId = group.find('[name="group_id"]').val();
+
+                                // Clear all seed group containers and reset inputs
+                                const seedKeywordModal = $('#seedKeywordsModal');
+                                seedKeywordModal.find(".seed_group_container_template").remove();
+                                seedKeywordModal.find("input[type='text']").val("");
+
+                                // Remove any existing highlight for this word in the group's keywords
+                                group.find('.keywordInput[data-target="keyword"]').each(function () {
+                                    const $kwElem = $(this);
+                                    const newHtml = $kwElem.html().replace(
+                                        new RegExp(`<b\\s+class="highlightCloud">\\s*${actions.escapeRegExp(word)}\\s*<\\/b>`, "gi"),
+                                        word
+                                    );
+                                    $kwElem.html(newHtml);
+                                    const tr = $kwElem.closest(".ui-sortable-handle");
+                                    tr.find("input.keyword-selection").prop('checked', false);
                                     tr.removeClass("selected");
-                                    $(this).html($(this).html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
                                 });
+
+                                // If the clicked word is now highlighted, add highlighting and update seed form containers
+                                if ($clicked.hasClass('highlightWordInCloud')) {
+                                    let forms = $('#seedKeywordsForm');
+                                    // Get the cloud container that holds highlighted words
+                                    let cloud;
+                                    if (isGlobal) {
+                                        cloud = $('.xagio-keyword-cloud-global').find('.cloud.template.seen.jqcloud').find('.highlightWordInCloud');
+                                    } else {
+                                        cloud = group.find('.cloud.template.seen.jqcloud').find('.highlightWordInCloud');
+                                    }
+
+
+                                    // Loop through each highlighted word in the cloud to update the seed form
+                                    cloud.each(function (i) {
+                                        const t = $(this).text().trim();
+
+
+                                        if (i > 0) {
+                                            let template = $(".seed_group_container_template.xagio-hidden").clone().removeClass('xagio-hidden');
+                                            $("#seed_group_container").append(template);
+                                        }
+
+                                        forms.find('[name="seed_group_name[]"]').eq(i).val(t);
+                                        forms.find('[name="seed_keywords[]"]').eq(i).val(t);
+                                    });
+
+
+                                    // For each keyword in this group, wrap matching occurrences of the clicked word with <b>
+                                    group.find('.keywordInput[data-target="keyword"]').each(function () {
+                                        const $kwElem = $(this);
+                                        let html = $kwElem.html();
+                                        let newHtml = html.replace(
+                                            new RegExp(`\\b(${actions.escapeRegExp(word)})\\b`, "gi"),
+                                            '<b class="highlightCloud">$1</b>'
+                                        );
+                                        $kwElem.html(newHtml);
+                                        const tr = $kwElem.closest(".ui-sortable-handle");
+                                        if (newHtml.indexOf('<b class="highlightCloud">') !== -1) {
+                                            tr.find("input.keyword-selection").prop('checked', true);
+                                            tr.addClass("selected");
+                                        }
+                                    });
+                                }
+                            });
+
+                            // Update the text of the keywords-action-button based on the count of highlighted keywords
+                            let cloud;
+                            if (isGlobal) {
+                                lastSeedGroupId = 0;
+                                cloud = $('.xagio-keyword-cloud-global').find('.cloud.template.seen.jqcloud').find('.highlightWordInCloud');
+                            } else {
+                                cloud = $clicked.parents('.cloud.template.seen.jqcloud').find('.highlightWordInCloud');
+                            }
+                            let selectedKeywordsCount = cloud.length;
+                            if (selectedKeywordsCount > 0) {
+                                $('.seedKeyword').html(`Seed Keywords <span class="seed_keywords_selected">(${selectedKeywordsCount})</span>`);
+                                $('.keywords-action-button').html(`Keywords<span class="seed_keywords_selected">Seed (${selectedKeywordsCount})</span> <i class="xagio-icon xagio-icon-arrow-down"></i>`);
+                            } else {
+                                $('.seedKeyword').html('Seed Keywords');
+                                $('.keywords-action-button').html('Keywords <i class="xagio-icon xagio-icon-arrow-down"></i>');
                             }
 
-                            // Add b tag in title, desciption, url, keywords, H1
-                            let highlightedWords = p.find('.cloud.template.seen.jqcloud').find('.highlightWordInCloud');
-                            highlightedWords.each(function (i) {
-                                let t = $(this).text();
 
-                                let forms = $('#seedKeywordsForm');
-
-                                if (i > 0) {
-                                    let template = $(".seed_group_container_template.xagio-hidden").clone().removeClass('xagio-hidden');
-                                    $("#seed_group_container").append(template);
-                                }
-
-                                forms.find('[name="seed_group_name[]"]').eq(i).val(t);
-                                forms.find('[name="seed_keywords[]"]').eq(i).val(t);
-
-                                let title_matches = title.html().match(new RegExp($(this).text(), 'gi'));
-                                let desc_matches = desc.html().match(new RegExp($(this).text(), 'gi'));
-                                let url_matches = url.html().match(new RegExp($(this).text(), 'gi'));
-                                let h1Tag_matches = h1Tag.html().match(new RegExp($(this).text(), 'gi'));
-
-                                if (title_matches !== null) {
-                                    for (let j = 0; j < title_matches.length; j++) {
-                                        const titleMatch = title_matches[j];
-                                        const titleReg = new RegExp(`\\b(${titleMatch})\\b`, "g");
-                                        title.html(title.html().replace(titleReg, '<b class="highlightCloud">' +
-                                                                                  titleMatch + '</b>'));
-                                    }
-                                }
-
-                                if (desc_matches !== null) {
-                                    for (let j = 0; j < desc_matches.length; j++) {
-                                        const descMatch = desc_matches[j];
-                                        const descReg = new RegExp(`\\b(${descMatch})\\b`, "g");
-                                        desc.html(desc.html().replace(descReg, '<b class="highlightCloud">' +
-                                                                               descMatch + '</b>'));
-
-                                    }
-                                }
-
-                                if (url_matches !== null) {
-                                    for (let j = 0; j < url_matches.length; j++) {
-                                        const urlMatch = url_matches[j];
-                                        const urlReg = new RegExp(`\\b(${urlMatch})\\b`, "g");
-                                        url.html(url.html().replace(urlReg, '<b class="highlightCloud">' + urlMatch +
-                                                                            '</b>'));
-
-                                    }
-                                }
-
-                                if (h1Tag_matches !== null) {
-                                    for (let j = 0; j < h1Tag_matches.length; j++) {
-                                        const h1TagMatch = h1Tag_matches[j];
-                                        const h1TagReg = new RegExp(`\\b(${h1TagMatch})\\b`, "g");
-                                        h1Tag.html(h1Tag.html().replace(h1TagReg, '<b class="highlightCloud">' +
-                                                                                  h1TagMatch + '</b>'));
-
-                                    }
-                                }
-
-                                p.find('.keywordInput[data-target="keyword"]').each(function () {
-                                    let tr = $(this).parents(".ui-sortable-handle");
-                                    let checkbox = tr.find("input.keyword-selection");
-
-                                    let keywordReg = new RegExp(`\\b${t}\\b`, 'gi');
-
-                                    let keyword_matches = $(this).html().match(keywordReg);
-                                    if (keyword_matches != null) {
-                                        for (let j = 0; j < keyword_matches.length; j++) {
-                                            const keywordMatch = keyword_matches[j];
-
-                                            $(this).html($(this).html().replace(new RegExp(`\\b${keywordMatch}\\b`, "g"), '<b class="highlightCloud">' + keywordMatch + '</b>'));
-
-                                            if (!checkbox.is(':checked')) {
-                                                checkbox.prop('checked', true);
-                                                tr.addClass("selected");
-                                            }
-                                        }
-                                    }
-                                });
-                            });
                         }
+
                     }
                 };
                 for (let j = 0; j < words.length; j++) {

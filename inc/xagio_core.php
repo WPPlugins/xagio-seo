@@ -215,6 +215,7 @@ if (!class_exists('XAGIO_CORE')) {
                     'connected'       => XAGIO_CONNECTED,
                     'api_key'         => XAGIO_API::getAPIKey(),
                     'nonce'           => wp_create_nonce('xagio_nonce'),
+                    '_wpnonce'        => wp_create_nonce('elementor_revert_kit'),
                     'elementor_nonce' => wp_create_nonce('elementor_ajax')
                 ]);
             }

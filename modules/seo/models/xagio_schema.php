@@ -628,6 +628,11 @@ if (!class_exists('XAGIO_MODEL_SCHEMA')) {
                         $reviews = XAGIO_MODEL_REVIEWS::getReviewsGlobal(NULL);
                     }
 
+                    // Before applying reviews
+                    if (is_string($schemas)) {
+                        $schemas = maybe_unserialize($schemas);
+                    }
+
                     // Apply the reviews
                     self::applyReviews($reviews, @$ps_review['settings']['natural_reviews'] == 1, $schemas);
 

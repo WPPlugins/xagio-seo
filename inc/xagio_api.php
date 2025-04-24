@@ -2714,6 +2714,7 @@ if (!class_exists('XAGIO_API')) {
                 delete_option('core_updater.lock');
 
                 // Including required class for updates
+                require_once(ABSPATH . 'wp-admin/includes/update.php');
                 require_once(ABSPATH . 'wp-admin/includes/class-wp-upgrader.php');
 
                 $reinstall = !empty($request->get_param('reinstall'));

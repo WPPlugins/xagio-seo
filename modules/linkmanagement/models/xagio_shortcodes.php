@@ -509,11 +509,13 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
                             ), ARRAY_A
                         );
 
-                        if ($shortcode_tracking !== FALSE) {
+                        if ($shortcode_tracking !== FALSE && $shortcode_tracking !== NULL) {
                             $wpdb->update('xag_shortcodes_url_tracking', ['clicked' => 1], [
                                 'shortcode_id' => $shortcode['id'],
                                 'ip_address'   => sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']))
                             ]);
+
+
                         } else {
                             $wpdb->insert('xag_shortcodes_url_tracking', [
                                 'ip_address'   => sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])),
@@ -552,7 +554,7 @@ if (!class_exists('XAGIO_MODEL_SHORTCODES')) {
                             ), ARRAY_A
                         );
 
-                        if ($shortcode_tracking !== FALSE) {
+                        if ($shortcode_tracking !== FALSE && $shortcode_tracking !== NULL) {
                             $wpdb->update('xag_shortcodes_url_tracking', ['clicked' => 1], [
                                 'date'         => $date,
                                 'shortcode_id' => $shortcode['id'],

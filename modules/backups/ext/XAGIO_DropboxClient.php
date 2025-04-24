@@ -272,7 +272,7 @@ if (!class_exists('XAGIO_DropboxClient')) {
                 ), $chunk);
 
                 if (isset($response['error'])) {
-                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error during upload: ' . print_r($response['error'], true));
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error during upload: ' . json_encode($response['error']));
                     return;
                 }
 
@@ -302,7 +302,7 @@ if (!class_exists('XAGIO_DropboxClient')) {
                 ), $chunk);
 
                 if (isset($response['error'])) {
-                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error finishing upload: ' . print_r($response['error'], true));
+                    XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error finishing upload: ' . json_encode($response['error']));
                     return;
                 }
                 // Remove the local backup file once the upload is complete.

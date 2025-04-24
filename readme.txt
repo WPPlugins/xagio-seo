@@ -2,9 +2,9 @@
 Contributors: xagio
 Tags: SEO, Schema, XML Sitemap, Google Search Console, Redirection
 Requires at least: 5.4
-Tested up to: 6.7
+Tested up to: 6.8
 Requires PHP: 7.0
-Stable tag: 7.0.0.34
+Stable tag: 7.1.0.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -294,8 +294,15 @@ Xagio AI **eliminates complexity**, giving you the **fastest, easiest way to ran
 = 7.0.0.34 =
 * Additional bug fixing
 
+= 7.0.0.35 =
+* Additional bug fixing
+
+= 7.1.0.0 =
+* Additional bug fixing
+* New feature release - Agent X
+
 == Upgrade Notice ==
-* Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact. For major version updates, please review the release notes and changelog to understand new features and any required configuration changes.
+* Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact.
 
 == Third-Party Services ==
 

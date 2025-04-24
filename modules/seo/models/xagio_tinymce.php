@@ -59,11 +59,13 @@ if (!class_exists('XAGIO_MODEL_TINYMCE')) {
         public static function loadAssets()
         {
             global $post_type;
+            global $wpdb;
+
+            $shortcodes = $wpdb->get_results('SELECT * FROM xag_shortcodes');
 
             if ($post_type === 'page' || $post_type === 'post' || $post_type === 'product') {
                 wp_localize_script('xagio_admin', 'xagio_tinymce_data', [
-                        'shortcodes' => [],
-                        // XAGIO_MODEL_SHORTCODES::getAllData('xag_shortcodes'),
+                        'shortcodes' => $shortcodes,
                         'keywords'   => self::getKeywords(),
                     ]);
             }

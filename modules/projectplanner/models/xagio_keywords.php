@@ -104,6 +104,10 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 'exportKeywords'
             ]);
 
+            add_action('admin_post_xagio_get_cities', [
+                'XAGIO_MODEL_KEYWORDS',
+                'getCities'
+            ]);
         }
 
         // Download to CSV
@@ -653,8 +657,13 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
             $project_id = intval($_POST['project_id']);
             $group_id   = intval($_POST['group_id']);
             $word_match = false;
+            $delete_empty = false;
             if (!empty($_POST['word_match'])) {
                 $word_match = filter_var(wp_unslash($_POST['word_match']), FILTER_VALIDATE_BOOLEAN);
+            }
+
+            if (!empty($_POST['delete_empty_groups'])) {
+                $delete_empty   = filter_var(wp_unslash($_POST['delete_empty_groups']), FILTER_VALIDATE_BOOLEAN);
             }
 
             if ($group_id === 0) {
@@ -757,6 +766,29 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                     ]);
                 }
             }
+
+
+            if($delete_empty) {
+                $groups = $wpdb->get_results($wpdb->prepare("SELECT g.id, COUNT(k.id) as count FROM xag_groups as g LEFT JOIN xag_keywords as k ON k.group_id = g.id WHERE g.project_id = %d GROUP BY g.id", $project_id), ARRAY_A);
+
+                $deleteGroupIds = [];
+                foreach ($groups as $group) {
+                    $keyword_count        = (int)$group['count'];
+                    // Only check groups with no keywords
+                    if ($keyword_count === 0) {
+                        $deleteGroupIds[] = $group['id'];
+                    }
+                }
+
+                $placeholders = implode(',', array_fill(0, count($deleteGroupIds), '%d'));
+
+                if(sizeof($deleteGroupIds) > 0) {
+                    $wpdb->query($wpdb->prepare("DELETE FROM xag_groups WHERE project_id = %d AND id IN ($placeholders)", $project_id, ...$deleteGroupIds));
+                }
+            }
+
+
+
             xagio_json('success', 'Successfully created new group with seed keyword(s) found in this Project');
         }
 
@@ -767,167 +799,175 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
             global $wpdb;
 
             $project_name   = isset($_POST['project_name']) ? sanitize_text_field(wp_unslash($_POST['project_name'])) : 'n/a';
-            $modal_group_id = isset($_POST['group_id']) ? @intval($_POST['group_id']) : 0;
+            $modal_group_id = isset($_POST['group_id']) ? sanitize_text_field(wp_unslash($_POST['group_id'])) : 0;
             $keywords       = isset($_POST['keywords']) ? array_map('sanitize_text_field', wp_unslash($_POST['keywords'])) : [];
+            sort( $keywords, SORT_STRING );
 
             $minMatchingWords         = isset($_POST['min_match']) ? sanitize_text_field(wp_unslash($_POST['min_match'])) : 2;
             $minKeywordsInGroup       = isset($_POST['min_kws']) ? sanitize_text_field(wp_unslash($_POST['min_kws'])) : 2;
             $includePrepositions      = isset($_POST['include_prepositions']) ? filter_var(wp_unslash($_POST['include_prepositions']), FILTER_VALIDATE_BOOLEAN) : FALSE;
             $excludedWords            = isset($_POST['excluded_words']) ? sanitize_text_field(wp_unslash($_POST['excluded_words'])) : '';
-            $wordSimilarity           = isset($_POST['word_similarity']) ? sanitize_text_field(wp_unslash($_POST['word_similarity'])) : 80;
+            $wordSimilarity           = isset($_POST['word_similarity']) ? intval(wp_unslash($_POST['word_similarity'])) : 80;
             $cluster_into_new_project = isset($_POST['cluster_in_new_project']) ? @sanitize_text_field(wp_unslash($_POST['cluster_in_new_project'])) : '';
             $new_project              = false;
+
+            $groupedKeywords     = isset($_POST['groupedKeywords']) ? sanitize_text_field(wp_unslash($_POST['groupedKeywords'])) : FALSE;
 
             if (isset($cluster_into_new_project) && $cluster_into_new_project == '1') {
                 $new_project = true;
             }
 
-            if (!empty($excludedWords)) {
-                $excludedWords = explode(',', $excludedWords);
-            }
-
-            $groups = [];
-            $words  = [];
-            $used   = [];
-
-            // Separate the words first
-            foreach ($keywords as $k) {
-                $raw_words = explode(' ', $k);
-                foreach ($raw_words as $raw_word) {
-                    if (!isset($words[$raw_word])) {
-                        // check if similar word exists
-                        foreach ($words as $word => $count) {
-                            $similarity_percent = 0;
-                            xagio_similar_text($word, $raw_word, $similarity_percent);
-                            if ($similarity_percent >= $wordSimilarity) {
-                                $words[$word]++;
-                            }
-                        }
-                        $words[$raw_word] = 1;
-                    } else {
-                        $words[$raw_word]++;
-                    }
+            if(!$groupedKeywords) {
+                if (!empty($excludedWords)) {
+                    $excludedWords = explode(',', $excludedWords);
                 }
-            }
-
-            // Trim out the prepositions
-            if (!$includePrepositions) {
-                $prepositions = [
-                    'for',
-                    'or',
-                    'in',
-                    'the',
-                    'a',
-                    'and',
-                    'at',
-                    'on',
-                    'to',
-                    'by',
-                    'of'
-                ];
-                foreach ($prepositions as $preposition) {
-                    unset($words[$preposition]);
-                }
-            }
-
-            // Exclude words
-            if (is_array($excludedWords)) {
-                foreach ($excludedWords as $word) {
-                    $tword = trim($word);
-                    if (!empty($tword)) {
-                        unset($words[$tword]);
-                    }
-                }
-            }
-
-            $new_words = [];
-            foreach ($words as $word => $count) {
-                if ($count > 1 && !is_int($word)) {
-                    $new_words[] = $word;
-                }
-            }
-
-            $words = $new_words;
-
-            // Create groups
-            foreach ($keywords as $k) {
-
-                $group_name = [];
-                // Check if keyword contains high volume groups
-                $raw_words = explode(' ', $k);
-
-                foreach ($raw_words as $raw_word) {
-                    if (in_array($raw_word, $words)) {
-                        $group_name[] = $raw_word;
-                    }
-                }
-
-                if (sizeof($group_name) < $minMatchingWords) {
-                    continue;
-                }
-
-                $group_name = join(' ', $group_name);
-                if (!in_array($group_name, $groups))
-                    $groups[] = $group_name;
-            }
-
-            // Trim out lonely groups
-            $new_groups = [];
-            foreach ($groups as $group_name) {
-
-                $group_split = explode(' ', $group_name);
-                $kws         = [];
-
+    
+                $groups = [];
+                $words  = [];
+                $used   = [];
+    
+                // Separate the words first
                 foreach ($keywords as $k) {
-
-                    if (in_array($k, $used))
-                        continue;
-
-                    $keyword_split  = explode(' ', $k);
-                    $matchingValues = 0;
-
-                    foreach ($group_split as $gs) {
-                        foreach ($keyword_split as $ks) {
-                            $similarity_percent = 0;
-                            xagio_similar_text($gs, $ks, $similarity_percent);
-                            if ($similarity_percent >= $wordSimilarity) {
-                                $matchingValues++;
+                    $raw_words = explode(' ', $k);
+                    foreach ($raw_words as $raw_word) {
+                        if (!isset($words[$raw_word])) {
+                            // check if similar word exists
+                            foreach ($words as $word => $count) {
+                                $similarity_percent = 0;
+                                xagio_similar_text($word, $raw_word, $similarity_percent);
+                                if ($similarity_percent >= $wordSimilarity) {
+                                    $words[$word]++;
+                                }
                             }
+                            $words[$raw_word] = 1;
+                        } else {
+                            $words[$raw_word]++;
                         }
                     }
-
-                    if ($matchingValues >= (sizeof($group_split))) {
-                        $kws[] = $k;
+                }
+    
+                // Trim out the prepositions
+                if (!$includePrepositions) {
+                    $prepositions = [
+                        'for',
+                        'or',
+                        'in',
+                        'the',
+                        'a',
+                        'and',
+                        'at',
+                        'on',
+                        'to',
+                        'by',
+                        'of'
+                    ];
+                    foreach ($prepositions as $preposition) {
+                        unset($words[$preposition]);
                     }
-
                 }
-
-                $new_group_name = [];
-                foreach ($group_split as $gs) {
-                    $new_group_name[] = ucfirst($gs);
-                }
-                $group_name = join(' ', $new_group_name);
-
-                if (sizeof($kws) >= $minKeywordsInGroup) {
-                    $new_groups[$group_name] = $kws;
-                    // add all keywords to used
-                    foreach ($kws as $kw) {
-                        $used[] = $kw;
+    
+                // Exclude words
+                if (is_array($excludedWords)) {
+                    foreach ($excludedWords as $word) {
+                        $tword = trim($word);
+                        if (!empty($tword)) {
+                            unset($words[$tword]);
+                        }
                     }
                 }
+    
+                $new_words = [];
+                foreach ($words as $word => $count) {
+                    if ($count > 1 && !is_int($word)) {
+                        $new_words[] = $word;
+                    }
+                }
+    
+                $words = $new_words;
+    
+                // Create groups
+                foreach ($keywords as $k) {
+    
+                    $group_name = [];
+                    // Check if keyword contains high volume groups
+                    $raw_words = explode(' ', $k);
+    
+                    foreach ($raw_words as $raw_word) {
+                        if (in_array($raw_word, $words)) {
+                            $group_name[] = $raw_word;
+                        }
+                    }
+    
+                    if (sizeof($group_name) < $minMatchingWords) {
+                        continue;
+                    }
+    
+                    $group_name = join(' ', $group_name);
+                    if (!in_array($group_name, $groups))
+                        $groups[] = $group_name;
+                }
+    
+                // Trim out lonely groups
+                $new_groups = [];
+                foreach ($groups as $group_name) {
+    
+                    $group_split = explode(' ', $group_name);
+                    $kws         = [];
+    
+                    foreach ($keywords as $k) {
+    
+                        if (in_array($k, $used))
+                            continue;
+    
+                        $keyword_split  = explode(' ', $k);
+                        $matchingValues = 0;
+    
+                        foreach ($group_split as $gs) {
+                            foreach ($keyword_split as $ks) {
+                                $similarity_percent = 0;
+                                xagio_similar_text($gs, $ks, $similarity_percent);
+                                if ($similarity_percent >= $wordSimilarity) {
+                                    $matchingValues++;
+                                }
+                            }
+                        }
+    
+                        if ($matchingValues >= (sizeof($group_split))) {
+                            $kws[] = $k;
+                        }
+    
+                    }
+    
+                    $new_group_name = [];
+                    foreach ($group_split as $gs) {
+                        $new_group_name[] = ucfirst($gs);
+                    }
+                    $group_name = join(' ', $new_group_name);
+    
+                    if (sizeof($kws) >= $minKeywordsInGroup) {
+                        $new_groups[$group_name] = $kws;
+                        // add all keywords to used
+                        foreach ($kws as $kw) {
+                            $used[] = $kw;
+                        }
+                    }
+                }
+    
+                // Put the unsorted keywords into Miscellaneous group
+                if (sizeof($keywords) != sizeof($used)) {
+                    $new_groups['Miscellaneous'] = [];
+                    foreach ($keywords as $keyword) {
+                        if (!in_array($keyword, $used)) {
+                            $new_groups['Miscellaneous'][] = $keyword;
+                        }
+                    }
+                }
+    
+                $groups          = $new_groups;
+            } else {
+                $groups = json_decode($groupedKeywords, true);
             }
-
-            // Put the unsorted keywords into Miscellaneous group
-            if (sizeof($keywords) != sizeof($used)) {
-                $new_groups['Miscellaneous'] = [];
-                foreach ($keywords as $keyword) {
-                    if (!in_array($keyword, $used)) {
-                        $new_groups['Miscellaneous'][] = $keyword;
-                    }
-                }
-            }
-
-            $groups          = $new_groups;
+            
             $group_ids_array = [];
 
             if (!$new_project) {
@@ -1638,13 +1678,22 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 ]);
             }
 
-            // Check if Search engine is set
-            if (!isset($_POST['search_location'])) {
+            // Check if Search Country is set
+            if (!isset($_POST['search_country'])) {
                 wp_send_json([
                     'status'  => 'error',
-                    'message' => "<i class='uk-icon-exclamation'></i> Please enter search location!"
+                    'message' => "<i class='uk-icon-exclamation'></i> Please enter search country!"
                 ]);
             }
+
+            // Check if Search engine is set
+            if (!isset($_POST['locname'])) {
+                wp_send_json([
+                    'status'  => 'error',
+                    'message' => "<i class='uk-icon-exclamation'></i> Please enter location name!"
+                ]);
+            }
+            $search_location = isset($_POST['search_location']) !=='' ? sanitize_text_field(wp_unslash($_POST['search_location'])) : sanitize_text_field(wp_unslash($_POST['search_country']));
 
             // Store keywords
             $keywords = explode(',', sanitize_text_field(wp_unslash($_POST['keywords'])));
@@ -1653,7 +1702,8 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 'url'             => site_url(),
                 'keywords'        => $keywords,
                 'search_engines'  => map_deep(wp_unslash($_POST['search_engine']), 'absint'),
-                'search_location' => absint(wp_unslash($_POST['search_location'])),
+                'search_location' => absint($search_location),
+                'location_name'   => sanitize_text_field(wp_unslash($_POST['locname']))
             ], $http_code);
 
             if ($http_code == 200) {
@@ -1774,7 +1824,38 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 )
             );
         }
+        // Get cities from the Country
+        public static function getCities()
+        {
 
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            // Unset data
+            unset($_POST['action']);
+
+            // Verify data before sending to panel
+            if (!isset($_POST['countryCode']) || $_POST['countryCode'] == '') {
+                wp_send_json([
+                    'status'  => 'error',
+                    'message' => "<i class='uk-icon-exclamation'></i> Please select the country!"
+                ]);
+            }
+
+            // Store keywords
+            $country = sanitize_text_field(wp_unslash($_POST['countryCode']));
+
+            $result = XAGIO_API::apiRequest($endpoint = 'get_cities', $method = 'POST', [
+                'url'             => site_url(),
+                'country'        => $country,
+            ], $http_code);
+
+            if ($http_code == 200) {
+                xagio_json('success', 'success', $result['cities']);
+            } else {
+                xagio_json('error', $result);
+            }
+
+        }
 
     }
 

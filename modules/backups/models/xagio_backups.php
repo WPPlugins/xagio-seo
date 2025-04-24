@@ -992,9 +992,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         public static function saveAmazonS3Settings()
         {
-            error_reporting(E_ALL);
-            ini_set('display_errors', true);
-
             // amazon_s3_key
             // amazon_s3_secret
             // amazon_s3_bucket

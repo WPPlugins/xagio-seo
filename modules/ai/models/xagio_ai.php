@@ -32,6 +32,22 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 'XAGIO_MODEL_AI',
                 'getAiContent'
             ]);
+
+            add_action('admin_post_xagio_ai_template_content', [
+                'XAGIO_MODEL_AI',
+                'getAiContentTemplate'
+            ]);
+
+            add_action('admin_post_xagio_ai_use_template_content', [
+                'XAGIO_MODEL_AI',
+                'useAiContentTemplate'
+            ]);
+
+            add_action('admin_post_xagio_ai_undo_template_content', [
+                'XAGIO_MODEL_AI',
+                'undoAiContentTemplate'
+            ]);
+
             add_action('admin_post_xagio_ai_output', [
                 'XAGIO_MODEL_AI',
                 'getAiOutput'
@@ -43,6 +59,107 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             add_action('admin_post_xagio_ai_get_average_prices', [
                 'XAGIO_MODEL_AI',
                 'getAveragePrices'
+            ]);
+
+            add_action('admin_post_xagio_copy_template_page', [
+                'XAGIO_MODEL_AI',
+                'copyTemplatePage'
+            ]);
+
+        }
+
+        public static function copyTemplatePage()
+        {
+            global $wpdb;
+
+            $page_id     = intval($_POST['page_id']);
+            $is_service  = sanitize_text_field(wp_unslash($_POST['page_type']));
+            $title       = get_post_meta($page_id, 'XAGIO_SEO_TITLE', true);
+
+            if(empty($title)) {
+                return [
+                    'status' => 'error',
+                    'message' => 'SEO Title is missing',
+                ];
+            }
+
+            $page_type = 'Service';
+            if ($is_service === 'homepage') {
+                $page_type = 'Home';
+            }
+
+            // Use WP_Query instead of deprecated get_page_by_title
+            $query = new WP_Query([
+                'post_type'      => 'page',
+                'post_status'    => 'publish',
+                'title'          => $page_type,
+                'posts_per_page' => 1,
+            ]);
+
+            if ($query->have_posts()) {
+                $query->the_post();
+                $template_page = get_post(get_the_ID());
+                wp_reset_postdata();
+
+                if ($template_page) {
+                    // Update the target page with the template content.
+                    $post_data = [
+                        'ID'           => $page_id,
+                        'post_title'   => $title, // preserving the SEO title from target page meta
+                        'post_content' => $template_page->post_content,
+                    ];
+                    wp_update_post($post_data);
+
+                    // Now copy post meta from the template page to the target page.
+                    // Fetch all meta for the template page.
+                    $meta = get_post_meta($template_page->ID);
+                    foreach ($meta as $meta_key => $meta_values) {
+                        // Optionally, skip copying specific meta keys if desired.
+                        // For instance, we are preserving the target's SEO title.
+                        if ($meta_key === 'XAGIO_SEO_TITLE') {
+                            continue;
+                        }
+
+                        // Remove existing meta with the same key from the target.
+                        delete_post_meta($page_id, $meta_key);
+
+                        // Loop through and add each meta value.
+                        foreach ($meta_values as $meta_value) {
+                            // For Elementor data, you can replicate the original low‐level
+                            // insertion if needed.
+                            if ($meta_key === '_elementor_data') {
+                                $wpdb->insert(
+                                    $wpdb->postmeta,
+                                    [
+                                        'post_id'    => $page_id,
+                                        'meta_key'   => '_elementor_data',
+                                        'meta_value' => $meta_value
+                                    ],
+                                    [ '%d', '%s', '%s' ]
+                                );
+                            } else {
+                                add_post_meta($page_id, $meta_key, maybe_unserialize($meta_value));
+                            }
+                        }
+                    }
+                } else {
+                    xagio_jsonc([
+                        'status'  => 'error',
+                        'message' => "Cannot find page for $page_type",
+                    ]);
+                }
+            } else {
+                xagio_jsonc([
+                    'status'  => 'error',
+                    'message' => "Cannot find any pages for $page_type",
+                ]);
+            }
+
+            XAGIO_MODEL_OCW::clearElementorCache();
+
+            xagio_jsonc([
+                'status'  => 'success',
+                'message' => "Successfully copied $page_type template"
             ]);
 
         }
@@ -85,6 +202,31 @@ if (!class_exists('XAGIO_MODEL_AI')) {
              WHERE `input` = %s AND `target_id` = %d 
              ORDER BY `id` DESC 
              LIMIT 1", 'PAGE_CONTENT', $target_id
+                ), ARRAY_A
+            );
+
+            // Get the status from the query result
+            $status = $outputQuery['status'] ?? false;
+
+            // Return true if status is 'running', otherwise false
+            return $status === 'running';
+        }
+
+        public static function get_status_for_template_current_post()
+        {
+            global $wpdb;
+
+            // Get the current post ID
+            $target_id = get_the_ID();
+
+            // Prepare and execute the query using wpdb::prepare
+            $outputQuery = $wpdb->get_row(
+                $wpdb->prepare(
+                    "SELECT `output`, `status` 
+             FROM `xag_ai` 
+             WHERE `input` = %s AND `target_id` = %d 
+             ORDER BY `id` DESC 
+             LIMIT 1", 'PAGE_CONTENT_TEMPLATE', $target_id
                 ), ARRAY_A
             );
 
@@ -265,11 +407,11 @@ if (!class_exists('XAGIO_MODEL_AI')) {
 
             // Convert array to a comma-separated string for SQL IN clause
             $placeholders = implode(',', array_fill(0, count($ids), '%d'));
-            $query        = $wpdb->prepare(
-                "SELECT `status` FROM xag_ai WHERE `input` = '$input' AND `target_id` IN ($placeholders)", ...$ids // Spread operator to pass arguments properly
+            $results      = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT `status` FROM xag_ai WHERE `input` = '$input' AND `target_id` IN ($placeholders)", ...$ids // Spread operator to pass arguments properly
+                ), ARRAY_A
             );
-
-            $results = $wpdb->get_results($query, ARRAY_A);
 
             if (empty($results)) {
                 return false; // Return false if no results are found
@@ -316,7 +458,41 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 ];
             }
 
-            return ['status' => 'success', 'results' => $results];
+            return [
+                'status'  => 'success',
+                'results' => $results
+            ];
+        }
+
+        public static function getAiContentByPostsTemplate($post_ids = [], $input = 'PAGE_CONTENT_TEMPLATE', $prompt_id = 11)
+        {
+            if (empty($post_ids)) {
+                return [
+                    'status'  => 'error',
+                    'message' => 'No post IDs provided.'
+                ];
+            }
+
+            $results = [];
+            foreach ($post_ids as $post_id) {
+
+                $args = self::getContentProfiles($post_id);
+
+                $http_code = 0;
+                $result    = self::_sendAiRequest(
+                    $input, $prompt_id, $post_id, $args, ['post_id' => $post_id], $http_code
+                );
+
+                $results[$post_id] = [
+                    'status'  => ($http_code == 200) ? 'success' : 'error',
+                    'message' => ($http_code == 406) ? 'Upgrade your account to use AI features.' : $result['message']
+                ];
+            }
+
+            return [
+                'status'  => 'success',
+                'results' => $results
+            ];
         }
 
         public static function getAiSchemaByPosts($post_ids = [], $input = 'SCHEMA', $schema_type = 'creative', $prompt_id = 3)
@@ -334,12 +510,13 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 $description = get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', true);
                 $h1          = get_the_title($post_id);
 
-                $args = [
-                    $title,
-                    $description,
-                    $h1,
-                    $schema_type
-                ];
+
+                $args = self::getSchemaProfiles($post_id, $title, $description, $h1, $schema_type);
+
+                if (sizeof($args) > 4) {
+                    $prompt_id = 10;
+                }
+
 
                 $http_code = 0;
                 $result    = self::_sendAiRequest(
@@ -352,7 +529,10 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 ];
             }
 
-            return ['status' => 'success', 'results' => $results];
+            return [
+                'status'  => 'success',
+                'results' => $results
+            ];
         }
 
 
@@ -369,11 +549,11 @@ if (!class_exists('XAGIO_MODEL_AI')) {
 
             // Convert array to a comma-separated string for SQL IN clause
             $placeholders = implode(',', array_fill(0, count($group_ids), '%d'));
-            $query        = $wpdb->prepare(
-                "SELECT * FROM xag_keywords WHERE `group_id` IN ($placeholders)", ...$group_ids
+            $keywords     = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT * FROM xag_keywords WHERE `group_id` IN ($placeholders)", ...$group_ids
+                ), ARRAY_A
             );
-
-            $keywords = $wpdb->get_results($query, ARRAY_A);
 
             if (empty($keywords)) {
                 return [
@@ -404,7 +584,10 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 ];
             }
 
-            return ['status' => 'success', 'results' => $results];
+            return [
+                'status'  => 'success',
+                'results' => $results
+            ];
         }
 
         public static function getAiSuggestions()
@@ -486,6 +669,118 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             ]);
         }
 
+        public static function getAiContentTemplate()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            $post_id     = intval($_POST['post_id']);
+            $prompt_id   = intval($_POST['prompt_id']);
+            $input       = "PAGE_CONTENT_TEMPLATE";
+
+            $args = self::getContentProfiles($post_id);
+
+            if(isset($args['status'])) {
+                xagio_jsonc([
+                    'status'  => $args['status'],
+                    'message' => $args['message']
+                ]);
+            }
+
+            $http_code = 0;
+            $result    = self::_sendAiRequest(
+                $input, $prompt_id, $post_id, $args, ['post_id' => $post_id], $http_code
+            );
+
+            xagio_jsonc([
+                'status'  => ($http_code == 200) ? 'success' : 'error',
+                'message' => ($http_code == 406) ? 'Upgrade your account to use AI features.' : $result['message']
+            ]);
+
+        }
+
+        public static function undoAiContentTemplate()
+        {
+            global $wpdb;
+
+            $post_id     = intval($_POST['post_id']);
+
+            $originalExists = get_post_meta($post_id, '_elementor_data_xag_original', TRUE);
+
+            if(!empty($originalExists)) {
+                $elementor_data = get_post_meta($post_id, '_elementor_data', TRUE);
+
+                if(empty($elementor_data)) {
+                    $wpdb->insert(
+                        $wpdb->postmeta,
+                        [
+                            'post_id'    => $post_id,
+                            'meta_key'   => '_elementor_data',
+                            'meta_value' => $originalExists
+                        ],
+                        [ '%d', '%s', '%s' ]
+                    );
+                } else {
+                    $wpdb->update(
+                        $wpdb->postmeta,
+                        [
+                            'meta_value' => $originalExists
+                        ],
+                        [
+                            'post_id'  => $post_id,
+                            'meta_key' => '_elementor_data'
+                        ],
+                        [ '%s' ],
+                        [ '%d', '%s' ]
+                    );
+                }
+            }
+
+            XAGIO_MODEL_OCW::clearElementorCache();
+
+            xagio_jsonc([
+                'status'  => 'success',
+                'message' => 'Undo success'
+            ]);
+
+        }
+
+        public static function useAiContentTemplate()
+        {
+            global $wpdb;
+
+            $post_id     = intval($_POST['post_id']);
+
+            $ai_results   = $wpdb->get_row(
+                $wpdb->prepare(
+                    "SELECT `target_id`, `output` FROM xag_ai WHERE `input` = %s AND `target_id` = %d ORDER BY id DESC", 'PAGE_CONTENT_TEMPLATE', $post_id
+                ), ARRAY_A
+            );
+
+            if(isset($ai_results['target_id'])) {
+
+                $elementorData = json_decode(get_post_meta($post_id, '_elementor_data', true), true);
+
+                // Modify
+                $modifiedData = json_decode($ai_results['output'], true);
+
+                $mergedData = XAGIO_MODEL_OCW::combineFieldsIntoJson($elementorData, $modifiedData);
+                $mergedData = json_encode($mergedData, JSON_UNESCAPED_UNICODE);
+                $mergedData = preg_replace('/\\\\n/', ' \\\\\\\\n', $mergedData);
+
+                update_post_meta($post_id, '_elementor_data', $mergedData);
+
+                XAGIO_MODEL_OCW::clearElementorCache();
+
+            }
+
+
+            xagio_jsonc([
+                'status'  => 'success',
+                'message' => 'Successfully updated new template content'
+            ]);
+
+        }
+
         public static function getAiContent()
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
@@ -494,7 +789,7 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $post_id = intval($_POST['post_id']);
+           $post_id = intval($_POST['post_id']);
 
             $title       = sanitize_text_field(wp_unslash($_POST['title']));
             $description = sanitize_text_field(wp_unslash($_POST['description']));
@@ -796,8 +1091,12 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             // remove escape characters
             $output = trim(preg_replace('/\\\\/', '', $output));
 
+            // if $output contains string "Content:", split by it and use the second part
+            $output = str_replace('```json', '', $output);
+            $output = str_replace('```', '', $output);
+
             // try to convert to array
-            $output = json_decode($output, TRUE);
+            $output = self::safeJsonDecode($output, TRUE);
 
             if (!$output) {
                 $wpdb->update('xag_ai', [
@@ -875,6 +1174,48 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                 'status'    => 'running',
                 'target_id' => $post_id,
                 'input'     => 'PAGE_CONTENT',
+            ]);
+
+            wp_send_json(['data' => $output]);
+        }
+
+        public static function xagio_ai_PAGE_CONTENT_TEMPLATE($request)
+        {
+            global $wpdb;
+
+            if (empty($request->get_param('post_id')) || empty($request->get_param('output'))) {
+                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+            }
+
+            $post_id = intval($request->get_param('post_id'));
+            $output  = wp_kses_post(wp_unslash($request->get_param('output')));
+
+            if ($output == 'FAILED') {
+                $wpdb->update('xag_ai', [
+                    'status'       => 'failed',
+                    'output'       => 'Failed to generate content, please try again.',
+                    'date_updated' => gmdate('Y-m-d H:i:s')
+                ], [
+                    'status'    => 'running',
+                    'target_id' => $post_id,
+                    'input'     => 'PAGE_CONTENT_TEMPLATE',
+                ]);
+                return;
+            }
+
+            // if $output contains string "Content:", split by it and use the second part
+            $output = str_replace('```json', '', $output);
+            $output = str_replace('```', '', $output);
+
+            // if you add esc_sql on output we will have problems with \n
+            $output = $wpdb->update('xag_ai', [
+                'status'       => 'completed',
+                'output'       => $output,
+                'date_updated' => gmdate('Y-m-d H:i:s')
+            ], [
+                'status'    => 'running',
+                'target_id' => $post_id,
+                'input'     => 'PAGE_CONTENT_TEMPLATE',
             ]);
 
             wp_send_json(['data' => $output]);
@@ -977,6 +1318,22 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             return stripslashes(trim($string));
         }
 
+        public static function safeJsonDecode($json, $assoc = true)
+        {
+            // Remove trailing commas before closing braces/brackets
+            $cleaned = preg_replace('/,\s*([\]}])/', '$1', $json);
+
+            // Decode cleaned JSON
+            $decoded = json_decode($cleaned, $assoc);
+
+            // Check for errors
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                return NULL;
+            }
+
+            return $decoded;
+        }
+
         public static function _sendAiRequest($input = 'PAGE_CONTENT', $prompt_id = 0, $target_id = 0, $args = [], $additional = [], &$http_code = 0)
         {
             global $wpdb;
@@ -1020,7 +1377,7 @@ if (!class_exists('XAGIO_MODEL_AI')) {
                     'target_id'    => $target_id,
                     'status'       => 'running',
                     'input'        => $input,
-                    'settings'     => wp_json_encode($request_params),
+                    'settings'     => wp_json_encode($request_params, JSON_UNESCAPED_SLASHES),
                     'date_created' => gmdate('Y-m-d H:i:s')
                 ];
 
@@ -1031,11 +1388,219 @@ if (!class_exists('XAGIO_MODEL_AI')) {
             return $output;
         }
 
+        public static function getSchemaProfiles($post_id, $title, $description, $h1, $schema_type)
+        {
+            $seo_profiles = get_option('XAGIO_SEO_PROFILES');
+
+            $args = [];
+
+            if ($seo_profiles) {
+                // Create a flattened string of any non-empty values from the option
+                $flattened_data = [];
+                foreach ($seo_profiles as $group => $profiles) {
+                    if (is_array($profiles)) {
+                        foreach ($profiles as $key => $value) {
+                            if (!empty($value)) {
+                                // Replace underscores with spaces in the profile key
+                                $flattened_data[] = str_replace('_', ' ', $key) . ': ' . $value;
+                            }
+                        }
+                    }
+                }
+                $other_profiles_data = implode(' | ', $flattened_data);
+
+                // Extract contact details if available
+                $contact_details = $seo_profiles['contact_details'] ?? [];
+                $phone           = isset($contact_details['business_phone']) ? sanitize_text_field($contact_details['business_phone']) : '';
+                $address         = isset($contact_details['business_address']) ? sanitize_text_field($contact_details['business_address']) : '';
+                $city            = isset($contact_details['business_city']) ? sanitize_text_field($contact_details['business_city']) : '';
+                $state           = isset($contact_details['business_state']) ? sanitize_text_field($contact_details['business_state']) : '';
+                $country         = isset($contact_details['business_country']) ? sanitize_text_field($contact_details['business_country']) : '';
+
+                // Extract social media details if available
+                $social_media = $seo_profiles['social_media'] ?? [];
+                $facebook     = isset($social_media['facebook']) ? sanitize_text_field($social_media['facebook']) : '';
+                $youtube      = isset($social_media['youtube']) ? sanitize_text_field($social_media['youtube']) : '';
+                $instagram    = isset($social_media['instagram']) ? sanitize_text_field($social_media['instagram']) : '';
+                $linkedin     = isset($social_media['linkedin']) ? sanitize_text_field($social_media['linkedin']) : '';
+                $x            = isset($social_media['x']) ? sanitize_text_field($social_media['x']) : '';
+                $tiktok       = isset($social_media['tiktok']) ? sanitize_text_field($social_media['tiktok']) : '';
+                $pinterest    = isset($social_media['pinterest']) ? sanitize_text_field($social_media['pinterest']) : '';
+
+
+                $post_url = get_permalink($post_id); // Add PAGE ID WHEN CREATED
+                $logo     = get_site_icon_url();
+                $image    = '';
+
+                // Build the $args array in the same order as before
+                $args = [
+                    $schema_type,
+                    $h1,
+                    $title,
+                    $description,
+                    $post_url,
+                    $logo,
+                    $image,
+                    $phone,
+                    $address,
+                    $city,
+                    $state,
+                    $country,
+                    $facebook,
+                    $youtube,
+                    $tiktok,
+                    $linkedin,
+                    $instagram,
+                    $x,
+                    $pinterest,
+                    $other_profiles_data
+                ];
+            } else {
+                $args = [
+                    $title,
+                    $description,
+                    $h1,
+                    $schema_type
+                ];
+            }
+
+            return $args;
+        }
+
+
+        public static function getContentProfiles($post_id)
+        {
+            global $wpdb;
+
+            $title       = get_post_meta($post_id, 'XAGIO_SEO_TITLE', true);
+            $description = get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', true);
+
+            $group = $wpdb->get_row($wpdb->prepare("SELECT * FROM xag_groups WHERE id_page_post = %d", $post_id), ARRAY_A);
+
+
+            if(isset($group['h1'])) {
+                $h1 = $group['h1'];
+            } else {
+                $h1 = get_the_title($post_id);
+            }
+
+            $list        = json_encode(XAGIO_MODEL_OCW::extractFieldsFromJson(json_decode(get_post_meta($post_id, '_elementor_data', true), true)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            if(empty($title)) {
+                return [
+                    'status' => 'error',
+                    'message' => 'Title is missing',
+                ];
+            }
+
+            if(empty($description)) {
+                return [
+                    'status' => 'error',
+                    'message' => 'Description is missing',
+                ];
+            }
+
+            if(empty($h1)) {
+                return [
+                    'status' => 'error',
+                    'message' => 'H1 is missing',
+                ];
+            }
+
+            $seo_profiles = get_option('XAGIO_SEO_PROFILES');
+
+
+            $keywords = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT k.keyword 
+         FROM xag_keywords AS k
+         INNER JOIN xag_groups AS g ON k.group_id = g.id
+         WHERE g.id_page_post = %d",
+                    $post_id
+                ), ARRAY_A
+            );
+
+
+            if(empty($keywords)) {
+                $keywords = '';
+            } else {
+                $keywords = join(", " ,array_column($keywords, 'keyword'));
+            }
+
+            $args = [
+                'Based on Title, Description, H1',
+                $title,
+                $description,
+                $h1,
+                $keywords,
+                $list,
+                'professional',
+                'pleasing'
+            ];
+
+            if ($seo_profiles) {
+                // Create a flattened string of any non-empty values from the option
+                $flattened_data = [];
+                foreach ($seo_profiles as $group => $profiles) {
+                    if (is_array($profiles)) {
+                        foreach ($profiles as $key => $value) {
+                            if (!empty($value)) {
+                                // Replace underscores with spaces in the profile key
+                                $flattened_data[] = str_replace('_', ' ', $key) . ': ' . $value;
+                            }
+                        }
+                    }
+                }
+                $other_profiles_data = implode(' | ', $flattened_data);
+
+                // Extract contact details if available
+                $contact_details = $seo_profiles['contact_details'] ?? [];
+                $phone           = isset($contact_details['business_phone']) ? sanitize_text_field($contact_details['business_phone']) : '';
+                $address         = isset($contact_details['business_address']) ? sanitize_text_field($contact_details['business_address']) : '';
+                $city            = isset($contact_details['business_city']) ? sanitize_text_field($contact_details['business_city']) : '';
+                $state           = isset($contact_details['business_state']) ? sanitize_text_field($contact_details['business_state']) : '';
+                $country         = isset($contact_details['business_country']) ? sanitize_text_field($contact_details['business_country']) : '';
+
+                // Extract social media details if available
+                $social_media = $seo_profiles['social_media'] ?? [];
+                $facebook     = isset($social_media['facebook']) ? sanitize_text_field($social_media['facebook']) : '';
+                $youtube      = isset($social_media['youtube']) ? sanitize_text_field($social_media['youtube']) : '';
+                $instagram    = isset($social_media['instagram']) ? sanitize_text_field($social_media['instagram']) : '';
+                $linkedin     = isset($social_media['linkedin']) ? sanitize_text_field($social_media['linkedin']) : '';
+                $x            = isset($social_media['x']) ? sanitize_text_field($social_media['x']) : '';
+                $tiktok       = isset($social_media['tiktok']) ? sanitize_text_field($social_media['tiktok']) : '';
+                $pinterest    = isset($social_media['pinterest']) ? sanitize_text_field($social_media['pinterest']) : '';
+
+
+                $post_url = get_permalink($post_id); // Add PAGE ID WHEN CREATED
+                $logo     = get_site_icon_url();
+                $image    = '';
+
+
+                $profiles = "Post URL: $post_url, Logo: $logo, Image: $image, Phone: $phone, Address: $address, City: $city, 
+                State: $state, Country: $country, Facebook: $facebook, YouTube: $youtube, Tiktok: $tiktok, LinkedIn: $linkedin, Instagram: $instagram, X: $x, Pintrest: $pinterest, Others Profiles: $other_profiles_data";
+
+                // Build the $args array in the same order as before
+                $args = [
+                    $profiles,
+                    $title,
+                    $description,
+                    $h1,
+                    $keywords,
+                    $list,
+                    'professional',
+                    'pleasing'
+                ];
+            }
+
+            return $args;
+        }
+
         public static function packKeywords($keywords)
         {
             $data = [];
             foreach ($keywords as $row) {
-                $kw = [
+                $kw     = [
                     'keyword'       => $row['keyword'],
                     'search_volume' => $row['volume'],
                     'in_title'      => $row['intitle'],
