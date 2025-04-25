@@ -420,7 +420,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
     <div class="xagio-modal-body">
         <div class="xagio-alert xagio-alert-primary xagio-margin-bottom-large">
-            <i class="xagio-icon xagio-icon-info"></i> Lorem ipsum dolor sit amet, consectetur adipisicing elit. Cupiditate, dolores ea eveniet, hic impedit ipsam ipsum magnam, maxime nihil placeat temporibus ullam unde vitae. Ad aliquam doloremque doloribus nulla quam!
+            <i class="xagio-icon xagio-icon-info"></i> Set your own conditional formatting rules, or choose the default settings.
         </div>
 
         <div class="xagio-flex-space-between xagio-margin-bottom-large cf-actions-holder">

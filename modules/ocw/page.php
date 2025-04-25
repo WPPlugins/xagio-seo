@@ -40,7 +40,8 @@ $admin_email = get_option('admin_email');
 
             <div class="xagio-width-max700">
 
-                <img class="heading-image" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_white.webp" alt=""/>
+                <img class="heading-image" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_white.webp"
+                     alt=""/>
 
                 <h1 class="ai-wizard-welcome">
                     Welcome to Agent X!
@@ -82,7 +83,9 @@ $admin_email = get_option('admin_email');
 
             <div class="xagio-width-max900">
 
-                <h5 class="aiwizard-breadcrumb"> <img class="ai-wizard-breadcrumb-xagio-image" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp" alt=""/></h5>
+                <h5 class="aiwizard-breadcrumb"><img class="ai-wizard-breadcrumb-xagio-image"
+                                                     src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
+                                                     alt=""/></h5>
 
                 <div class="step-body">
 
@@ -101,12 +104,19 @@ $admin_email = get_option('admin_email');
                         </div>
                     </div>
 
-                    <div class="xagio-slider-container xagio-margin-top-medium">
-                        <input type="hidden" name="XAGIO_USE_TEMPLATE" id="XAGIO_USE_TEMPLATE" value="0"/>
-                        <div class="xagio-slider-frame">
-                            <span class="xagio-slider-button" data-element="XAGIO_USE_TEMPLATE"></span>
+                    <div class="xagio-flex-space-between xagio-flex-wrap xagio-flex-gap-medium xagio-margin-top-medium">
+                        <div class="xagio-slider-container" style="margin: 0;">
+                            <input type="hidden" name="XAGIO_USE_TEMPLATE" id="XAGIO_USE_TEMPLATE" value="0"/>
+                            <div class="xagio-slider-frame">
+                                <span class="xagio-slider-button" data-element="XAGIO_USE_TEMPLATE"></span>
+                            </div>
+                            <p class="xagio-slider-label">Use <b>Templates</b></p>
                         </div>
-                        <p class="xagio-slider-label">Use <b>Templates</b></p>
+
+
+                        <div class="template-credits-holder">
+
+                        </div>
                     </div>
 
                     <div class="xagio-slider-container xagio-margin-top-medium">
@@ -149,8 +159,8 @@ $admin_email = get_option('admin_email');
             <div class="xagio-width-max900">
 
                 <h5 class="aiwizard-breadcrumb"><img class="ai-wizard-breadcrumb-xagio-image"
-                                                                        src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
-                                                                        alt=""/></h5>
+                                                     src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
+                                                     alt=""/></h5>
 
                 <div class="step-body">
 
@@ -171,8 +181,32 @@ $admin_email = get_option('admin_email');
             <div class="xagio-width-max900">
 
                 <h5 class="aiwizard-breadcrumb"><img class="ai-wizard-breadcrumb-xagio-image"
-                                                                        src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
-                                                                        alt=""/></h5>
+                                                     src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
+                                                     alt=""/>
+
+                    <div class="xags-container-heading">
+
+                        <div class="xags-container">
+                            <div class="xags-item xrenew">
+                                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
+                                     class="xags-icon">
+                                <span class="value">0</span>
+                            </div>
+                            <span class="xags-divider"></span>
+                            <div class="xags-item xbanks">
+                                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
+                                     class="xags-icon">
+                                <span class="value">0</span>
+                            </div>
+                        </div>
+
+                        <a href="https://xagio.com/store/" target="_blank"
+                           class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i>
+                            PURCHASE XAGS</a>
+
+                    </div>
+
+                </h5>
 
                 <div class="step-body">
 
@@ -1442,9 +1476,33 @@ $admin_email = get_option('admin_email');
 
             <div class="xagio-width-max900">
 
-                <h5 class="aiwizard-breadcrumb"> <img class="ai-wizard-breadcrumb-xagio-image"
-                                                                        src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.png"
-                                                                        alt=""/></h5>
+                <h5 class="aiwizard-breadcrumb"><img class="ai-wizard-breadcrumb-xagio-image"
+                                                     src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.png"
+                                                     alt=""/>
+
+                    <div class="xags-container-heading">
+
+                        <div class="xags-container">
+                            <div class="xags-item xrenew">
+                                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
+                                     class="xags-icon">
+                                <span class="value">0</span>
+                            </div>
+                            <span class="xags-divider"></span>
+                            <div class="xags-item xbanks">
+                                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
+                                     class="xags-icon">
+                                <span class="value">0</span>
+                            </div>
+                        </div>
+
+                        <a href="https://xagio.com/store/" target="_blank"
+                           class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i>
+                            PURCHASE XAGS</a>
+
+                    </div>
+
+                </h5>
 
                 <div class="step-body">
 
@@ -1566,8 +1624,32 @@ $admin_email = get_option('admin_email');
             <div class="xagio-width-max">
 
                 <h5 class="aiwizard-breadcrumb"><img class="ai-wizard-breadcrumb-xagio-image"
-                                                                        src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
-                                                                        alt=""/></h5>
+                                                     src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
+                                                     alt=""/>
+
+                    <div class="xags-container-heading">
+
+                        <div class="xags-container">
+                            <div class="xags-item xrenew">
+                                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
+                                     class="xags-icon">
+                                <span class="value">0</span>
+                            </div>
+                            <span class="xags-divider"></span>
+                            <div class="xags-item xbanks">
+                                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
+                                     class="xags-icon">
+                                <span class="value">0</span>
+                            </div>
+                        </div>
+
+                        <a href="https://xagio.com/store/" target="_blank"
+                           class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i>
+                            PURCHASE XAGS</a>
+
+                    </div>
+
+                </h5>
 
                 <div class="step-body">
 
@@ -1956,7 +2038,8 @@ $admin_email = get_option('admin_email');
                                     </div>
                                 </div>
                                 <div class="rank-tracker-options-holder" style="display: none;">
-                                    <select id="search_engine" class="xagio-input-select xagio-input-select-gray" multiple="" name="search_engine[]">
+                                    <select id="search_engine" class="xagio-input-select xagio-input-select-gray"
+                                            multiple="" name="search_engine[]">
                                         <option value="5820">google.com.af (Afghanistan/Arabic)</option>
                                         <option value="5297">google.com.af (Afghanistan/English)</option>
                                         <option value="37">google.com.af (Afghanistan/Pashto)</option>
@@ -2030,7 +2113,6 @@ $admin_email = get_option('admin_email');
                                         <option value="58">google.by (Belarus/Belarusian)</option>
                                         <option value="5285">google.by (Belarus/English)</option>
                                         <option value="12">google.by (Belarus/Russian)</option>
-
 
 
                                         <option value="965">bing.com (Belgium/All Languages)</option>
@@ -2416,7 +2498,6 @@ $admin_email = get_option('admin_email');
                                         <option value="5355">google.kz (Kazakhstan/English)</option>
                                         <option value="183">google.kz (Kazakhstan/Kazakh)</option>
                                         <option value="11">google.kz (Kazakhstan/Russian)</option>
-
 
 
                                         <option value="5959">bing.com (Kenya/Swahili)</option>
@@ -2946,7 +3027,8 @@ $admin_email = get_option('admin_email');
                                         <option value="369">google.co.zw (Zimbabwe/Tswana)</option>
                                         <option value="371">google.co.zw (Zimbabwe/Zulu)</option>
                                     </select>
-                                    <select id="search_country" class="xagio-input-select xagio-input-select-gray" name="search_country">
+                                    <select id="search_country" class="xagio-input-select xagio-input-select-gray"
+                                            name="search_country">
                                         <option value="2004" data-countrycode="AF">Afghanistan</option>
                                         <option value="2008" data-countrycode="AL">Albania</option>
                                         <option value="2010" data-countrycode="AQ">Antarctica</option>
@@ -2973,7 +3055,8 @@ $admin_email = get_option('admin_email');
                                         <option value="2074" data-countrycode="BV">Bouvet Island</option>
                                         <option value="2076" data-countrycode="BR">Brazil</option>
                                         <option value="2084" data-countrycode="BZ">Belize</option>
-                                        <option value="2086" data-countrycode="IO">British Indian Ocean Territory</option>
+                                        <option value="2086" data-countrycode="IO">British Indian Ocean Territory
+                                        </option>
                                         <option value="2090" data-countrycode="SB">Solomon Islands</option>
                                         <option value="2092" data-countrycode="VG">British Virgin Islands</option>
                                         <option value="2096" data-countrycode="BN">Brunei</option>
@@ -2998,7 +3081,8 @@ $admin_email = get_option('admin_email');
                                         <option value="2174" data-countrycode="KM">Comoros</option>
                                         <option value="2175" data-countrycode="YT">Mayotte</option>
                                         <option value="2178" data-countrycode="CG">Republic of the Congo</option>
-                                        <option value="2180" data-countrycode="CD">Democratic Republic of the Congo</option>
+                                        <option value="2180" data-countrycode="CD">Democratic Republic of the Congo
+                                        </option>
                                         <option value="2184" data-countrycode="CK">Cook Islands</option>
                                         <option value="2188" data-countrycode="CR">Costa Rica</option>
                                         <option value="2191" data-countrycode="HR">Croatia</option>
@@ -3015,14 +3099,18 @@ $admin_email = get_option('admin_email');
                                         <option value="2232" data-countrycode="ER">Eritrea</option>
                                         <option value="2233" data-countrycode="EE">Estonia</option>
                                         <option value="2234" data-countrycode="FO">Faroe Islands</option>
-                                        <option value="2238" data-countrycode="FK">Falkland Islands (Islas Malvinas)</option>
-                                        <option value="2239" data-countrycode="GS">South Georgia and the South Sandwich Islands</option>
+                                        <option value="2238" data-countrycode="FK">Falkland Islands (Islas Malvinas)
+                                        </option>
+                                        <option value="2239" data-countrycode="GS">South Georgia and the South Sandwich
+                                            Islands
+                                        </option>
                                         <option value="2242" data-countrycode="FJ">Fiji</option>
                                         <option value="2246" data-countrycode="FI">Finland</option>
                                         <option value="2250" data-countrycode="FR">France</option>
                                         <option value="2254" data-countrycode="GF">French Guiana</option>
                                         <option value="2258" data-countrycode="PF">French Polynesia</option>
-                                        <option value="2260" data-countrycode="TF">French Southern and Antarctic Lands</option>
+                                        <option value="2260" data-countrycode="TF">French Southern and Antarctic Lands
+                                        </option>
                                         <option value="2262" data-countrycode="DJ">Djibouti</option>
                                         <option value="2266" data-countrycode="GA">Gabon</option>
                                         <option value="2268" data-countrycode="GE">Georgia</option>
@@ -3041,7 +3129,8 @@ $admin_email = get_option('admin_email');
                                         <option value="2324" data-countrycode="GN">Guinea</option>
                                         <option value="2328" data-countrycode="GY">Guyana</option>
                                         <option value="2332" data-countrycode="HI">Haiti</option>
-                                        <option value="2334" data-countrycode="HM">Heard Island and McDonald Islands</option>
+                                        <option value="2334" data-countrycode="HM">Heard Island and McDonald Islands
+                                        </option>
                                         <option value="2336" data-countrycode="VA">Vatican City</option>
                                         <option value="2340" data-countrycode="HN">Honduras</option>
                                         <option value="2344" data-countrycode="HK">Hong Kong</option>
@@ -3108,8 +3197,11 @@ $admin_email = get_option('admin_email');
                                         <option value="2574" data-countrycode="NF">Norfolk Island</option>
                                         <option value="2578" data-countrycode="NO">Norway</option>
                                         <option value="2580" data-countrycode="MP">Northern Mariana Islands</option>
-                                        <option value="2581" data-countrycode="UM">United States Minor Outlying Islands</option>
-                                        <option value="2583" data-countrycode="FM">Federated States of Micronesia</option>
+                                        <option value="2581" data-countrycode="UM">United States Minor Outlying
+                                            Islands
+                                        </option>
+                                        <option value="2583" data-countrycode="FM">Federated States of Micronesia
+                                        </option>
                                         <option value="2584" data-countrycode="MH">Marshall Islands</option>
                                         <option value="2585" data-countrycode="PW">Palau</option>
                                         <option value="2586" data-countrycode="PK">Pakistan</option>
@@ -3129,13 +3221,16 @@ $admin_email = get_option('admin_email');
                                         <option value="2642" data-countrycode="RO">Romania</option>
                                         <option value="2643" data-countrycode="">Russia</option>
                                         <option value="2646" data-countrycode="RW">Rwanda</option>
-                                        <option value="2654" data-countrycode="SH">Saint Helena, Ascension and Tristan da Cunha</option>
+                                        <option value="2654" data-countrycode="SH">Saint Helena, Ascension and Tristan
+                                            da Cunha
+                                        </option>
                                         <option value="2659" data-countrycode="KN">Saint Kitts and Nevis</option>
                                         <option value="2660" data-countrycode="AI">Anguilla</option>
                                         <option value="2662" data-countrycode="LC">Saint Lucia</option>
                                         <option value="2663" data-countrycode="MF">Saint Martin</option>
                                         <option value="2666" data-countrycode="PM">Saint Pierre and Miquelon</option>
-                                        <option value="2670" data-countrycode="VC">Saint Vincent and the Grenadines</option>
+                                        <option value="2670" data-countrycode="VC">Saint Vincent and the Grenadines
+                                        </option>
                                         <option value="2674" data-countrycode="SM">San Marino</option>
                                         <option value="2678" data-countrycode="ST">Sao Tome and Principe</option>
                                         <option value="2682" data-countrycode="SA">Saudi Arabia</option>
@@ -3188,7 +3283,9 @@ $admin_email = get_option('admin_email');
                                         <option value="2887" data-countrycode="YE">Yemen</option>
                                         <option value="2894" data-countrycode="ZM">Zambia</option>
                                     </select>
-                                    <select id="search_location" class="xagio-input-select xagio-input-select-gray" name="search_location" data-default="<?php echo esc_html(get_option('XAGIO_LOCATION_DEFAULT_CITY')); ?>">
+                                    <select id="search_location" class="xagio-input-select xagio-input-select-gray"
+                                            name="search_location"
+                                            data-default="<?php echo esc_html(get_option('XAGIO_LOCATION_DEFAULT_CITY')); ?>">
                                         <option value=""> Select a City</option>
                                     </select>
                                 </div>
@@ -3254,7 +3351,11 @@ $admin_email = get_option('admin_email');
 
             <div class="xagio-width-max900">
 
-                <h5 class="aiwizard-breadcrumb"><img class="ai-wizard-breadcrumb-xagio-image" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp" alt=""/></h5>
+                <h5 class="aiwizard-breadcrumb">
+                    <img class="ai-wizard-breadcrumb-xagio-image"
+                         src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp" alt=""/>
+
+                </h5>
 
                 <div class="ocw-info">
                     You can navigate away from this page until the wizard is completed. You will be notified by e-mail
@@ -3357,7 +3458,9 @@ $admin_email = get_option('admin_email');
 
             <div class="xagio-width-max900">
 
-                <h5 class="aiwizard-breadcrumb"> Your Website is Ready! <img class="ai-wizard-breadcrumb-xagio-image" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp" alt=""/></h5>
+                <h5 class="aiwizard-breadcrumb"> Your Website is Ready! <img class="ai-wizard-breadcrumb-xagio-image"
+                                                                             src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/agent_x_logo.webp"
+                                                                             alt=""/></h5>
 
                 <div class="step-body">
 
@@ -3402,7 +3505,7 @@ $admin_email = get_option('admin_email');
             <a href="https://templates.xagio.net/" target="_blank" class="xagio-btn btn-blue btn-small preview-template"
                data-xagio-tooltip data-xagio-title='Preview Template'><i class="xagio-icon xagio-icon-search"></i></a>
             <a data-template="" data-id="" href="#"
-               class="xagio-btn btn-orange btn-height-30 template-action-button claim-template">Select</a>
+               class="xagio-btn btn-height-30 template-action-button">Select</a>
         </div>
     </div>
 </div>

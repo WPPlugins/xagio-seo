@@ -1,3 +1,7 @@
+body {
+    font-family: "Outfit", sans-serif;
+}
+
 #wpbody {
     background: linear-gradient(90deg, rgb(25, 68, 118) 0%, rgb(11, 35, 63) 100%);
 }
@@ -144,6 +148,7 @@ p.ai-wizard-information {
     font-size: 26px;
     color: #194476;
     margin: 0 0 15px 0;
+    justify-content: space-between;
 }
 
 img.ai-wizard-breadcrumb-xagio-image {
@@ -985,7 +990,7 @@ div#templates {
     text-overflow: ellipsis;
 }
 
-.xagio-column-container.box-template.selected .claim-template {
+.xagio-column-container.box-template.selected .download-template {
     display: none;
 }
 
@@ -1298,4 +1303,64 @@ form#seedPanelForm {
 .calculated-prices {
     font-size: 19px;
     font-weight: bold;
+}
+.credits {
+    display: inline-block;
+    color: var(--color-xagio-white-primary);
+    border: none;
+    border-radius: 50px;
+    padding: 8px 20px;
+    font-size: 12px;
+}
+
+.credits.permanent {
+    background: var(--color-xagio-orange);
+}
+
+.credits.monthly {
+    background: var(--color-xagio-blue);
+}
+
+.template-credits-holder {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.template-credits-holder .xagio-button.xagio-button-secondary {
+    padding-block: 9px;
+}
+
+.xags-container-heading {
+    display: flex;
+    gap: 15px;
+}
+
+.xags-container {
+    display: flex;
+    align-items: center;
+    background: #f2f4f8;
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+    color: #111;
+    gap: 10px;
+}
+
+.xags-item {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 15px;
+}
+
+.xags-divider {
+    color: #999;
+    border-left: 1px solid #babec1;
+    width: 0;
+    height: 25px;
+}
+
+.xags-icon {
+    width: 21px;
 }

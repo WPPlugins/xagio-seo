@@ -113,8 +113,8 @@
 
     let actions = {
         allowances                               : {
-            xags_allowance: $('#xags-allowance'),
-            xags          : $('#xags'),
+            xags_allowance: $('.xrenew'),
+            xags          : $('.xbanks'),
             cost          : []
         },
         trackRankings                            : function () {
@@ -205,7 +205,7 @@
                 let isHomeSet = $('.setHome.xagio-group-button-orange').length > 0;
 
                 if (!isHomeSet) {
-                    xagioModal('Homepage not set!', 'You did not set a Homepage based of a group. This is optional but recommended if you are using Xagio Templates.', function (yes) {
+                    xagioModal('Homepage Group is not set!', 'You did not set a Homepage based of a group. This is optional but recommended if you are using Xagio Templates. Click on the button <button type="button" class="xagio-group-button"><i class="xagio-icon xagio-icon-home"></i></button> next to a group to set up a Homepage.', function (yes) {
                         if (yes) {
                             processWizard();
                         }
@@ -225,6 +225,14 @@
                     xagioNotify('error', 'Please set Language and Location before continuing...');
                     return;
                 }
+
+                let balance = actions.allowances.xags_sum;
+
+                if (balance < parseFloat($('.calculated-wizard-cost').text())) {
+                    xagioNotify("warning", "You do not have enough XAGS to perform this operation!");
+                    return;
+                }
+
 
                 let step_3 = $('.ocw-step-3');
                 let step_4 = $('.ocw-step-4');
@@ -462,8 +470,7 @@
                     return;
                 }
 
-                let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) +
-                              parseInt(actions.allowances.xags.find('.value').html());
+                let balance = actions.allowances.xags_sum;
 
                 if (balance < selected_websites.length) {
                     xagioNotify("warning", "You do not have enough XAGS to perform this operation!");
@@ -1542,6 +1549,7 @@
         },
         refreshXags                              : function () {
             $.post(xagio_data.wp_post, 'action=xagio_refreshXags', function (d) {
+
                 if (d.status == 'error') {
 
                     actions.allowances.xags.find('.value').html(0);
@@ -1554,14 +1562,33 @@
                     if (d.data['xags'] > 0) {
                         actions.allowances.xags.find('.value').html(parseFloat(d.data.xags).toFixed(2));
                     } else {
-                        actions.allowances.xags.find('.value').html(0);
-                        actions.allowances.xags.hide();
+                        actions.allowances.xags.find('.value').html("0.00");
                     }
                     actions.allowances.cost = d.data.xags_cost;
                     actions.allowances.xags_total = d.data.xags_total;
 
+                    actions.allowances.xags_sum = d.data.xags + d.data.xags_allowance;
+
                     // Store competitionCost from xags_cost.comp (as float)
                     GLOBAL_PRICING_DATA.competitionCost = parseFloat(d.data.xags_cost.comp);
+
+                    let template_credits_el = $('.template-credits-holder');
+                    if(d.data.template_bonus != 999) {
+                        // Show template credits
+                        template_credits_el.html(`<button class="credits monthly" data-xagio-tooltip data-xagio-title="This is the number of monthly Templates you have left on your account. These claims expire and are refreshed with a new number of claims each month, depending on your account type.">
+                                    <span class="credits-value">${d.data.template_monthly}</span> Monthly Claims
+                                </button>
+                                <button class="credits permanent" data-xagio-tooltip data-xagio-title="This is the number of xTemplates you have on your account. These claims do not expire and you can use them anytime you see fit!">
+                                    <span class="credits-value">${d.data.template_bonus}</span> Bonus Claims
+                                </button>
+                                <a href="https://xagio.com/store/" target="_blank" class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i> PURCHASE TEMPLATES</a>`);
+                    } else {
+                        // Show unlimited
+                        template_credits_el.html(`<button class="credits monthly" data-xagio-tooltip data-xagio-title="You can claim all current and future templates free of charge!">
+                                    Unlimited
+                                </button>
+                                <span class="credits-value hidden">999</span>`);
+                    }
                 }
             });
         },
@@ -2505,7 +2532,9 @@
                                 box_clone.find('.template-action-button')
                                          .attr('data-template', template.key)
                                          .attr('data-id', template.id)
-                                         .attr('data-claimed', template.claimed);
+                                         .attr('data-claimed', template.claimed)
+                                         .html(template.claimed ? "Select" : "Claim")
+                                    .addClass(template.claimed ? "btn-blue download-template" : "btn-orange claim-template");
                                 templates_holder.append(box_clone);
                             });
                         }
@@ -2607,12 +2636,39 @@
                 }
             });
 
-            $(document).on('click', '.template-action-button', function (e) {
+            $(document).on('click', '.template-action-button.download-template', function (e) {
                 e.preventDefault();
                 $('.box-template').removeClass('selected');
                 let btn = $(this);
                 let box = btn.parents('.box-template');
                 box.toggleClass('selected');
+            });
+
+            $(document).on('click', '.claim-template', function (e) {
+                e.preventDefault();
+                $('.box-template').removeClass('selected');
+                let btn = $(this);
+                let template_id = btn.data('id');
+                let template = btn.parents('.box-template');
+
+                btn.disable();
+
+
+                $.post(xagio_data.wp_post, `action=xagio_ocw_claim_template&template_id=${template_id}`, function (d) {
+                    btn.disable();
+
+                    actions.refreshXags();
+
+                    if (d.status === 'success') {
+                        template.attr('data-claimed', true);
+                        btn.attr('data-claimed', true).removeClass('btn-orange claim-template').addClass('btn-blue download-template').html('Select');
+                        xagioNotify('success', d.message);
+                    } else {
+                        xagioNotify('error', d.message);
+                    }
+                });
+
+
             });
         },
         loadTemplates                            : function () {
@@ -2848,7 +2904,7 @@
                 actions.getSavedKeywordSettingsLanguageAndCountry();
 
                 step_3.fadeIn(function () {
-
+                    actions.refreshXags();
                     actions.updateGrid();
                 });
             });
@@ -3083,7 +3139,7 @@
             let total = competitionTotal + optimizeAITotal + generateAIContentTotal + generateAISchemaTotal;
             total = total.toFixed(2);
 
-            $('.calculated-prices').html(`Total XAGS cost: ${total}`);
+            $('.calculated-prices').html(`Total XAGS cost: <span class="calculated-wizard-cost">${total}</span>`);
             return competitionTotal + optimizeAITotal + generateAIContentTotal + generateAISchemaTotal;
         }
     };

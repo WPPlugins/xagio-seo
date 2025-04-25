@@ -445,15 +445,16 @@ button.xagio-button.xagio-button-padding-small {
     text-decoration: none;
 }
 
-.xagio-button:disabled {
+.xagio-button:disabled, .xagio-btn[disabled] {
     cursor: wait !important;
     background: gray !important;
 }
 
-.xagio-button:hover:disabled {
+.xagio-button:hover:disabled, .xagio-btn:hover[disabled] {
     cursor: wait !important;
     background: gray !important;
 }
+
 
 button.xagio-button.xagio-button-small {
     padding: 10px;
@@ -2184,6 +2185,10 @@ span.xagio-version {
     margin: 0;
     font-size: 16px;
     color: white;
+}
+
+.xagio-notify-wrapper.danger a {
+    color: #e1e1e1;
 }
 
 /***************** NOTIFICATION END ******************/

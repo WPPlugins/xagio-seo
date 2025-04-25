@@ -290,10 +290,12 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
             if ($http_code == 200) {
 
                 $result = [
-                    'xags'           => (float)$result['xags'] ?? 0,
-                    'xags_allowance' => (float)$result['xags_allowance'] ?? 0,
-                    'xags_total'     => (float)$result['xags_allowance_max'] ?? 0,
-                    'xags_cost'      => $result['xags_cost'] ?? [],
+                    'xags'              => (float)$result['xags'] ?? 0,
+                    'xags_allowance'    => (float)$result['xags_allowance'] ?? 0,
+                    'xags_total'        => (float)$result['xags_allowance_max'] ?? 0,
+                    'xags_cost'         => $result['xags_cost'] ?? [],
+                    'template_monthly'  => $result['template_monthly'] ?? 0,
+                    'template_bonus'    => $result['template_bonus'] ?? 0,
                 ];
 
                 xagio_json('success', 'Successfully retrieved XAGS.', $result);
