@@ -205,17 +205,17 @@ let cf_template = cf_templates[cf_default_template].data;
 
         // init Masonry
         $grid = $('.data').masonry({
-            itemSelector: '.xagio-group',
-            horizontalOrder: true,
-            percentPosition: true,
-            // fitWidth: true,
-            gutter: 40
-        });
+                                       itemSelector   : '.xagio-group',
+                                       horizontalOrder: true,
+                                       percentPosition: true,
+                                       // fitWidth: true,
+                                       gutter: 40
+                                   });
 
         actions.allowances = {
-            xags_allowance        : $('#xags-allowance'),
-            xags                  : $('#xags'),
-            cost                  : []
+            xags_allowance: $('#xags-allowance'),
+            xags          : $('#xags'),
+            cost          : []
         };
 
         $(document).on('mouseenter', '[data-xagio-option-show]', function () {
@@ -249,6 +249,7 @@ let cf_template = cf_templates[cf_default_template].data;
         actions.renameProject();
         actions.loadProjects();
         actions.loadProject();
+        actions.runAgent();
         actions.duplicateProject();
         actions.removeAlertProjectID();
         actions.backToProjects();
@@ -336,16 +337,16 @@ let cf_template = cf_templates[cf_default_template].data;
         actions.getXagioLinks();
 
         $.tablesorter.addParser({
-            id: "fancyNumber",
-            is: function (s) {
-                // return false so this parser is not auto detected
-                return false;
-            },
-            format: function (s) {
-                return $.tablesorter.formatFloat(s.replace(/,/g, ''));
-            },
-            type: "numeric"
-        });
+                                    id    : "fancyNumber",
+                                    is    : function (s) {
+                                        // return false so this parser is not auto detected
+                                        return false;
+                                    },
+                                    format: function (s) {
+                                        return $.tablesorter.formatFloat(s.replace(/,/g, ''));
+                                    },
+                                    type  : "numeric"
+                                });
 
         /*Get default settings*/
         $.post(xagio_data.wp_post, 'action=xagio_get_default_search_engine', function (d) {
@@ -375,17 +376,18 @@ let cf_template = cf_templates[cf_default_template].data;
                     country_code = 'US';
                 }
 
-                
+
                 //get cities
                 $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
                     if (d.status == 'success') {
 
-                        $.each(d.data, function(index, city) {
+                        $.each(d.data, function (index, city) {
                             let default_city = $('#search_location').attr('data-default');
                             let selected = default_city == city.loc_id ? 'selected' : '';
-                            if(city.loc_type !== 'Country' && city.loc_type !== 'Postal Code')
-                            {
-                                $("#search_location").append('<option value="'+ city.loc_id +'" data-locname="'+city.loc_name+'" '+ selected +'>'+ city.loc_name_canonical +'</option>');
+                            if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
+                                $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
+                                                             city.loc_name + '" ' + selected + '>' +
+                                                             city.loc_name_canonical + '</option>');
                             }
                         });
                     }
@@ -1266,12 +1268,12 @@ let cf_template = cf_templates[cf_default_template].data;
             }
         },
         allowances          : null,
-        escapeRegExp                             : function (string) {
+        escapeRegExp        : function (string) {
             return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         },
         getXagioLinks       : function () {
             $.post(xagio_data.wp_post, 'action=xagio_get_links', function (d) {
-                if(d !== false) {
+                if (d !== false) {
                     let projectplanner_btn = $('.xagio-button-dashboard-link');
                     projectplanner_btn.html(`<i class="xagio-icon xagio-icon-store"></i> ${d.projectplanner.text}`);
                     projectplanner_btn.attr('href', d.projectplanner.url);
@@ -1450,7 +1452,7 @@ let cf_template = cf_templates[cf_default_template].data;
                                 $.ajaxq.clear('ProjectQueue');
                                 generating_el.html(d.message);
                                 xagioNotify("warning", d.message, false, 15);
-                                setTimeout(function(){
+                                setTimeout(function () {
                                     document.location.reload();
                                 }, 5000);
                             } else {
@@ -1567,8 +1569,8 @@ let cf_template = cf_templates[cf_default_template].data;
                 $(document).on('click', '.select-all-recommended-websites', function () {
                     let current_page_view = $('.show-page.active').data('page');
 
-                    if($(`.top-ten-result.recommended.page-${current_page_view}`).length > 0) {
-                        $(`.top-ten-result.recommended.page-${current_page_view}`).each(function() {
+                    if ($(`.top-ten-result.recommended.page-${current_page_view}`).length > 0) {
+                        $(`.top-ten-result.recommended.page-${current_page_view}`).each(function () {
                             $(this).find('.select-website').prop('checked', true).trigger('change');
                         });
                     }
@@ -1578,9 +1580,9 @@ let cf_template = cf_templates[cf_default_template].data;
                 $(document).on('change', '.select-website', function () {
 
                     let count_checked = 0;
-                    $('.top-ten-results .select-website').each(function(){
+                    $('.top-ten-results .select-website').each(function () {
                         let checkbox = $(this);
-                        if(checkbox.prop('checked')){
+                        if (checkbox.prop('checked')) {
                             count_checked++;
                         }
                     });
@@ -1602,22 +1604,22 @@ let cf_template = cf_templates[cf_default_template].data;
                 let aiwizard = $('#aiwizard');
 
                 $('#top-ten-language-select').select2({
-                    dropdownParent    : aiwizard,
-                    matcher: matcher,
-                    placeholder: "Select a Search Engine"
-                });
+                                                          dropdownParent: aiwizard,
+                                                          matcher       : matcher,
+                                                          placeholder   : "Select a Search Engine"
+                                                      });
 
                 $('#top_ten_search_engine').select2({
-                    dropdownParent    : aiwizard,
-                    matcher: matcher,
-                    placeholder: "Select a Search Engine"
-                });
+                                                        dropdownParent: aiwizard,
+                                                        matcher       : matcher,
+                                                        placeholder   : "Select a Search Engine"
+                                                    });
 
                 $('#top_ten_search_location').select2({
-                    dropdownParent    : aiwizard,
-                    matcher: matcher,
-                    placeholder: "Select a Search Location"
-                });
+                                                          dropdownParent: aiwizard,
+                                                          matcher       : matcher,
+                                                          placeholder   : "Select a Search Location"
+                                                      });
 
                 $(document).on('select2:open', () => {
                     let el = $('.select2-search__field:visible');
@@ -1690,7 +1692,8 @@ let cf_template = cf_templates[cf_default_template].data;
                         return;
                     }
 
-                    let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) + parseInt(actions.allowances.xags.find('.value').html());
+                    let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) +
+                                  parseInt(actions.allowances.xags.find('.value').html());
 
                     if (balance < selected_websites.length) {
                         xagioNotify("warning", "You do not have enough XAGS to perform this operation!");
@@ -1753,7 +1756,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                     $('.main_keyword_contain').val(location);
 
-                    $('#top-ten-language-select option').each(function() {
+                    $('#top-ten-language-select option').each(function () {
                         $(this).attr('selected', false);
 
                         if ($(this).text().includes(search_location_text)) {
@@ -2123,7 +2126,7 @@ let cf_template = cf_templates[cf_default_template].data;
                         }
                         cloudKeyword.toggle();
 
-                        setTimeout(function(){
+                        setTimeout(function () {
                             $(".jqcloud").css("display", "block").resize();
                         }, 500);
                     }
@@ -2156,7 +2159,7 @@ let cf_template = cf_templates[cf_default_template].data;
                                 }
                             });
 
-                            setTimeout(function(){
+                            setTimeout(function () {
                                 $(".jqcloud").css("display", "block").resize();
                             }, 500);
 
@@ -2191,7 +2194,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 let cloudKeyword = btn.parents('.xagio-group').find('.xagio-keyword-cloud');
 
                 if (btn.hasClass('open')) {
-                    if(cloudKeyword.hasClass('generated')) {
+                    if (cloudKeyword.hasClass('generated')) {
                         btn.removeClass('open');
                         btn.attr('data-xagio-title', 'Open Word Cloud');
                         btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud');
@@ -2353,7 +2356,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 let cloudKeyword = btn.parents('.xagio-group').find('.xagio-keyword-cloud');
 
-                if(!cloudKeyword.hasClass("generated")) {
+                if (!cloudKeyword.hasClass("generated")) {
                     cloudKeyword.addClass('generated');
 
                     btn.addClass('open');
@@ -2457,7 +2460,7 @@ let cf_template = cf_templates[cf_default_template].data;
             });
         },
 
-        addGroupFromExistingTaxonomy : function () {
+        addGroupFromExistingTaxonomy: function () {
 
             $(document).on('click', '.addGroupFromExistingTaxonomy', function (e) {
                 e.preventDefault();
@@ -2524,7 +2527,7 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
-        addGroupFromExisting         : function () {
+        addGroupFromExisting        : function () {
 
             $(document).on('click', '.addGroupFromExisting', function (e) {
                 e.preventDefault();
@@ -2589,7 +2592,7 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
-        selectAllPagePosts           : function () {
+        selectAllPagePosts          : function () {
             $(document).on('click', '.select-all-page-posts', function () {
 
                 let btn = $(this);
@@ -2606,7 +2609,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        deleteRedirect               : function () {
+        deleteRedirect              : function () {
             $(document).on('click', '.delete-redirect', function (e) {
                 e.preventDefault();
                 let button = $(this);
@@ -2625,7 +2628,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 });
             });
         },
-        addNewRedirect               : function () {
+        addNewRedirect              : function () {
             $(document).on('click', '.add-new-redirect', function (e) {
                 e.preventDefault();
 
@@ -2651,7 +2654,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        loadRedirects                : function () {
+        loadRedirects               : function () {
             let messages = {
                 empty  : '<tr><td colspan="4">Can\'t find any active redirects.</td></tr>',
                 loading: '<tr><td colspan="4"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i> Loading ...</td></tr>'
@@ -2689,7 +2692,7 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
-        minimizeGroup                : function () {
+        minimizeGroup               : function () {
             $(document).on('click', '.minimizeGroup', function () {
                 let i = $(this).find('i');
                 let kw = $(this).parents('.xagio-group').find('.updateKeywords');
@@ -2710,7 +2713,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 // btn.parents('.xagio-group').trigger('display.uk.check');
             });
         },
-        selectKeyword                : function () {
+        selectKeyword               : function () {
             $(document).on('change', '.keyword-selection', function () {
                 let tr = $(this).parents('tr');
                 if (!tr.hasClass('selected')) {
@@ -2718,7 +2721,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 }
             });
         },
-        submitKeywordsForRanking     : function () {
+        submitKeywordsForRanking    : function () {
             $(document).on('submit', '#rankTrackingForm', function (e) {
                 e.preventDefault();
 
@@ -2730,9 +2733,11 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 let form_data = $(this).serialize();
                 // add location name
-                let loc_name = $('#search_location').val() == '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
-                let loc_name_query = '&locname='+loc_name;
-                $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + form_data + loc_name_query, function (d) {
+                let loc_name = $('#search_location').val() ==
+                               '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
+                let loc_name_query = '&locname=' + loc_name;
+                $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + form_data +
+                                           loc_name_query, function (d) {
                     btn.attr('disabled', false);
                     ranking_modal[0].close();
                     actions.loadProjectManually();
@@ -2747,7 +2752,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        trackRankings                : function () {
+        trackRankings               : function () {
             $(document).on('click', '.track_rankings', function (e) {
                 e.preventDefault();
 
@@ -2776,7 +2781,8 @@ let cf_template = cf_templates[cf_default_template].data;
                     });
                 } else {
                     let selectedCheckboxes = group.find('.keyword-selection:checked');
-                    let checkboxesToUse = selectedCheckboxes.length > 0 ? selectedCheckboxes : group.find('.keyword-selection');
+                    let checkboxesToUse = selectedCheckboxes.length >
+                                          0 ? selectedCheckboxes : group.find('.keyword-selection');
 
                     checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
@@ -2812,22 +2818,22 @@ let cf_template = cf_templates[cf_default_template].data;
 
 
                 ranking_modal.find('#search_engine').select2({
-                    matcher           : matcher,
-                    dropdownParent    : ranking_modal,
-                    placeholder       : "Select a Search Engine",
-                    width:'100%'
-                });
+                                                                 matcher       : matcher,
+                                                                 dropdownParent: ranking_modal,
+                                                                 placeholder   : "Select a Search Engine",
+                                                                 width         : '100%'
+                                                             });
 
                 ranking_modal.find('#search_country').select2({
-                    dropdownParent    : ranking_modal,
-                    placeholder       : "Select a Country",
-                    width:'100%'
-                });
+                                                                  dropdownParent: ranking_modal,
+                                                                  placeholder   : "Select a Country",
+                                                                  width         : '100%'
+                                                              });
                 ranking_modal.find('#search_location').select2({
-                    dropdownParent    : ranking_modal,
-                    placeholder       : "Select a City",
-                    width:'100%'
-                });
+                                                                   dropdownParent: ranking_modal,
+                                                                   placeholder   : "Select a City",
+                                                                   width         : '100%'
+                                                               });
 
             });
 
@@ -2957,10 +2963,11 @@ let cf_template = cf_templates[cf_default_template].data;
                     $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
                         if (d.status == 'success') {
 
-                            $.each(d.data, function(index, city) {
-                                if(city.loc_type !== 'Country' && city.loc_type !== 'Postal Code')
-                                {
-                                    $("#search_location").append('<option value="'+ city.loc_id +'" data-locname="'+city.loc_name+'">'+ city.loc_name_canonical +'</option>');
+                            $.each(d.data, function (index, city) {
+                                if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
+                                    $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
+                                                                 city.loc_name + '">' + city.loc_name_canonical +
+                                                                 '</option>');
                                 }
                             });
                         }
@@ -3042,13 +3049,13 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        selectAllGroups              : function () {
+        selectAllGroups             : function () {
             $(document).on('click', '.selectAllGroups', function (e) {
                 e.preventDefault();
                 $('.project-groups .groupSelect').prop('checked', !$('.project-groups .groupSelect').prop('checked'));
             });
         },
-        moveSelectedGroups           : function () {
+        moveSelectedGroups          : function () {
             $(document).on('click', '.moveSelectedGroups', function (e) {
                 e.preventDefault();
                 let input = $('#moveToProjectInput');
@@ -3059,7 +3066,7 @@ let cf_template = cf_templates[cf_default_template].data;
                     ids.push(group.find('[name="group_id"]').val());
                 });
 
-                if (ids.length > 0)  {
+                if (ids.length > 0) {
                     input.data('group-id', ids.join(','));
                 } else {
                     xagioNotify('error', 'Please select at least one group.');
@@ -3095,7 +3102,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 $('#moveToProjectForm .xagio-slider-button').removeClass('on');
             });
         },
-        moveToProject                : function () {
+        moveToProject               : function () {
             $(document).on('click', '.moveToProject', function (e) {
                 e.preventDefault();
                 let input = $('#moveToProjectInput');
@@ -3182,7 +3189,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 modal[0].showModal();
             });
         },
-        consolidateKeywords          : function () {
+        consolidateKeywords         : function () {
             $('#phraseMatchModal')[0].addEventListener("close", (event) => {
                 let modal = $(event.target);
                 modal.find('#group_name_phr').val('');
@@ -3201,7 +3208,8 @@ let cf_template = cf_templates[cf_default_template].data;
                 let consolidateModal = $('#consolidateModal');
                 btn.disable();
 
-                $.post(xagio_data.wp_post, 'action=xagio_consolidateKeywords&' + form.serialize() + '&project_id=' + currentProjectID, function (d) {
+                $.post(xagio_data.wp_post, 'action=xagio_consolidateKeywords&' + form.serialize() + '&project_id=' +
+                                           currentProjectID, function (d) {
                     btn.disable();
                     consolidateModal[0].close();
 
@@ -3211,7 +3219,8 @@ let cf_template = cf_templates[cf_default_template].data;
                         xagioNotify("success", d.message);
 
                         if ($('#XAGIO_REMOVE_EMPTY_GROUPS').val() == 1) {
-                            $.post(xagio_data.wp_post, 'action=xagio_deleteEmptyGroups&project_id=' + currentProjectID, function (d) {
+                            $.post(xagio_data.wp_post, 'action=xagio_deleteEmptyGroups&project_id=' +
+                                                       currentProjectID, function (d) {
                                 xagioNotify("success", "Successfully deleted Empty groups.");
                                 actions.loadProjectManually();
                             });
@@ -3223,7 +3232,7 @@ let cf_template = cf_templates[cf_default_template].data;
             })
 
         },
-        clearSeedKeywordModal                    : function () {
+        clearSeedKeywordModal       : function () {
             let modal = $('#seedKeywordsModal');
 
             modal.find('.seed-word-match').val(0);
@@ -3252,7 +3261,7 @@ let cf_template = cf_templates[cf_default_template].data;
             selected_seed_keywords = [];
 
         },
-        seedKeyword                  : function () {
+        seedKeyword                 : function () {
             let phrase_match_labels = [
                 `Broad Match ( <span class="phrase-match-underline">cat</span>, <span class="phrase-match-underline">cat</span>s, <span class="phrase-match-underline">cat</span>apult, wild<span class="phrase-match-underline">cat</span> )`,
                 `Phrase Match ( <span class="phrase-match-underline">cat</span> )`
@@ -3296,7 +3305,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             $(document).on('click', '.seedKeyword', function (e) {
                 e.preventDefault();
-                let group_id         = $(this).data('group-id');
+                let group_id = $(this).data('group-id');
                 let seedKeywordModal = $('#seedKeywordsModal');
 
                 seedKeywordModal.find('input[name="group_id"]').val(group_id);
@@ -3342,7 +3351,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 });
             });
         },
-        previewCluster               : function () {
+        previewCluster              : function () {
             $(document).on('click', '.previewCluster', function (e) {
                 e.preventDefault();
 
@@ -3366,7 +3375,7 @@ let cf_template = cf_templates[cf_default_template].data;
                         let groups_html = '';
                         for (const group_name in groups) {
                             let template_groups = $('.cluster_preview_template.template.hide').clone().removeClass('template').removeClass('hide');
-    
+
                             template_groups.find('.cluster_group_name').html(group_name);
                             let keywords = '';
                             for (let i = 0; i < groups[group_name].length; i++) {
@@ -3376,36 +3385,36 @@ let cf_template = cf_templates[cf_default_template].data;
                             template_groups.find('.cluster_group_keywords').html(keywords);
                             groups_html += $.trim(template_groups.html());
                         }
-    
+
                         preview_panel.removeClass('loading-cluster').html(groups_html);
-    
+
                         $('.cluster_group_keywords').multisortable({
-                            items:         "li",
-                            selectedClass: "selected",
-                            click : function(event, elem) {
-                                let parent = elem.parent();
-                                if(elem.hasClass('prev-selected')) {
-                                    elem.removeClass('prev-selected').removeClass('selected').removeClass('multiselectable-previous');
-                                } else {
-                                    parent.find('.prev-selected').removeClass('prev-selected');
-                                    elem.addClass('prev-selected');
-                                }
-                            }
-                        });
-    
+                                                                       items        : "li",
+                                                                       selectedClass: "selected",
+                                                                       click        : function (event, elem) {
+                                                                           let parent = elem.parent();
+                                                                           if (elem.hasClass('prev-selected')) {
+                                                                               elem.removeClass('prev-selected').removeClass('selected').removeClass('multiselectable-previous');
+                                                                           } else {
+                                                                               parent.find('.prev-selected').removeClass('prev-selected');
+                                                                               elem.addClass('prev-selected');
+                                                                           }
+                                                                       }
+                                                                   });
+
                         $('.cluster_group_keywords').sortable({
-                            connectWith: ".uk-sortable",
-                            placeholder: "drop-placeholder",
-                            scrollSpeed: 100,
-                            cursorAt:    {left: 20},
-                            opacity:     0.8
-                        });
+                                                                  connectWith: ".uk-sortable",
+                                                                  placeholder: "drop-placeholder",
+                                                                  scrollSpeed: 100,
+                                                                  cursorAt   : {left: 20},
+                                                                  opacity    : 0.8
+                                                              });
                     }
                 });
 
             });
         },
-        phraseMatch                  : function () {
+        phraseMatch                 : function () {
             $(document).on('change', '#cluster_in_new_project', function () {
                 if ($(this).prop('checked')) {
                     $('.pm-project-name').slideDown();
@@ -3532,26 +3541,26 @@ let cf_template = cf_templates[cf_default_template].data;
                     preview_panel.removeClass('loading-cluster').html(groups_html);
 
                     $('.cluster_group_keywords').multisortable({
-                        items:         "li",
-                        selectedClass: "selected",
-                        click : function(event, elem) {
-                            let parent = elem.parent();
-                            if(elem.hasClass('prev-selected')) {
-                                elem.removeClass('prev-selected').removeClass('selected').removeClass('multiselectable-previous');
-                            } else {
-                                parent.find('.prev-selected').removeClass('prev-selected');
-                                elem.addClass('prev-selected');
-                            }
-                        }
-                    });
+                                                                   items        : "li",
+                                                                   selectedClass: "selected",
+                                                                   click        : function (event, elem) {
+                                                                       let parent = elem.parent();
+                                                                       if (elem.hasClass('prev-selected')) {
+                                                                           elem.removeClass('prev-selected').removeClass('selected').removeClass('multiselectable-previous');
+                                                                       } else {
+                                                                           parent.find('.prev-selected').removeClass('prev-selected');
+                                                                           elem.addClass('prev-selected');
+                                                                       }
+                                                                   }
+                                                               });
 
                     $('.cluster_group_keywords').sortable({
-                        connectWith: ".uk-sortable",
-                        placeholder: "drop-placeholder",
-                        scrollSpeed: 100,
-                        cursorAt:    {left: 20},
-                        opacity:     0.8
-                    });
+                                                              connectWith: ".uk-sortable",
+                                                              placeholder: "drop-placeholder",
+                                                              scrollSpeed: 100,
+                                                              cursorAt   : {left: 20},
+                                                              opacity    : 0.8
+                                                          });
 
                 });
 
@@ -3577,7 +3586,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 let btn = form.find('.autoGenerateGroupsBtn');
 
                 let groupedKeywords = {};
-                $('.cluster-preview').find('.cluster_group').each(function(){
+                $('.cluster-preview').find('.cluster_group').each(function () {
                     let groupName = $(this).find('.cluster_group_name').text().trim();
                     let keywords = [];
 
@@ -3597,7 +3606,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 btn.disable();
 
-                $.post(xagio_data.wp_post, formData ,function (d) {
+                $.post(xagio_data.wp_post, formData, function (d) {
 
                     phraseMatch[0].close();
 
@@ -3625,7 +3634,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        auditWebsite                 : function () {
+        auditWebsite                : function () {
             $(document).on('change keyup paste', '#auditWebsite_domain', function () {
                 let domain = $(this);
                 let currentDomain = domain.data('host');
@@ -3650,9 +3659,9 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
             $('#auditWebsite_searchEngine').select2({
-                matcher           : matcher,
-                placeholder       : "Select a Search Engine"
-            });
+                                                        matcher    : matcher,
+                                                        placeholder: "Select a Search Engine"
+                                                    });
 
             /**
              *  Migrate Yoast
@@ -3697,16 +3706,16 @@ let cf_template = cf_templates[cf_default_template].data;
             let auditModalInternal = $('#auditWebsiteModalInternal');
 
             $('#auditWebsite_limit').select2({
-                dropdownParent: auditModal,
-                width: '100%',
-                placeholder   : "Select Limit"
-            });
+                                                 dropdownParent: auditModal,
+                                                 width         : '100%',
+                                                 placeholder   : "Select Limit"
+                                             });
 
             $('#auditWebsite_limit-internal').select2({
-                dropdownParent: auditModalInternal,
-                width: '100%',
-                placeholder   : "Select Limit"
-            });
+                                                          dropdownParent: auditModalInternal,
+                                                          width         : '100%',
+                                                          placeholder   : "Select Limit"
+                                                      });
 
             $(document).on('click', '.auditWebsiteMigration', function (e) {
                 e.preventDefault();
@@ -3780,7 +3789,8 @@ let cf_template = cf_templates[cf_default_template].data;
                 let btn = $(this).find('.auditWebsiteBtn');
                 btn.disable();
 
-                let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) + parseInt(actions.allowances.xags.find('.value').html());
+                let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) +
+                              parseInt(actions.allowances.xags.find('.value').html());
 
                 if (balance < 1) {
 
@@ -3819,7 +3829,8 @@ let cf_template = cf_templates[cf_default_template].data;
                 let btn = $(this).find('.auditWebsiteBtn');
                 btn.disable();
 
-                let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) + parseInt(actions.allowances.xags.find('.value').html());
+                let balance = parseInt(actions.allowances.xags_allowance.find('.value').html()) +
+                              parseInt(actions.allowances.xags.find('.value').html());
 
                 if (balance < 1) {
 
@@ -3852,7 +3863,7 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
-        refreshXags                  : function () {
+        refreshXags                 : function () {
             $.post(xagio_data.wp_post, 'action=xagio_refreshXags', function (d) {
                 if (d.status == 'error') {
 
@@ -3863,7 +3874,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                     actions.allowances.xags_allowance.find('.value').html(parseFloat(d.data.xags_allowance).toFixed(2));
 
-                    if(d.data['xags'] > 0) {
+                    if (d.data['xags'] > 0) {
                         actions.allowances.xags.find('.value').html(parseFloat(d.data.xags).toFixed(2));
                     } else {
                         actions.allowances.xags.find('.value').html(0);
@@ -3877,14 +3888,14 @@ let cf_template = cf_templates[cf_default_template].data;
                 }
             });
         },
-        getAi                        : function () {
+        getAi                       : function () {
             $(document).on('click', '.get-ai', function (e) {
                 e.preventDefault();
                 // open a new tab to https://xagio.net/ai
                 window.open('https://xagio.net/ai', '_blank');
             });
         },
-        retrieveVolumeAndCPC         : function () {
+        retrieveVolumeAndCPC        : function () {
 
             $(document).on('click', '.getVolumeAndCPC', function (e) {
                 e.preventDefault();
@@ -3916,13 +3927,13 @@ let cf_template = cf_templates[cf_default_template].data;
                             let id = tr.data('id');
 
                             if (kw != '') {
-                                if(volume == "" || cpc == "") {
+                                if (volume == "" || cpc == "") {
                                     ids.push(id);
                                     keywords.push(kw);
                                 }
                             }
                         });
-                    } else  {
+                    } else {
                         $('.keyword-selection').each(function () {
                             let tr = $(this).parents('tr');
                             $(this).removeAttr('checked');
@@ -3939,7 +3950,8 @@ let cf_template = cf_templates[cf_default_template].data;
                     $('.xagio-refresh-vol-cpc-values').addClass('hide');
 
                     let selectedCheckboxes = group.find('.keyword-selection:checked');
-                    let checkboxesToUse = selectedCheckboxes.length > 0 ? selectedCheckboxes : group.find('.keyword-selection');
+                    let checkboxesToUse = selectedCheckboxes.length >
+                                          0 ? selectedCheckboxes : group.find('.keyword-selection');
 
                     checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
@@ -3966,16 +3978,16 @@ let cf_template = cf_templates[cf_default_template].data;
                 vol_cpc_modal.find('input[name="keywords"]').val(keywords.join(','));
 
                 $('#getVolAndCpc_languageCode').select2({
-                    matcher       : matcher,
-                    dropdownParent: vol_cpc_modal,
-                    placeholder   : "Select Language"
-                });
+                                                            matcher       : matcher,
+                                                            dropdownParent: vol_cpc_modal,
+                                                            placeholder   : "Select Language"
+                                                        });
 
                 $('#getVolAndCpc_locationCode').select2({
-                    matcher       : matcher,
-                    dropdownParent: vol_cpc_modal,
-                    placeholder   : "Select Country"
-                });
+                                                            matcher       : matcher,
+                                                            dropdownParent: vol_cpc_modal,
+                                                            placeholder   : "Select Country"
+                                                        });
 
             });
 
@@ -4014,16 +4026,16 @@ let cf_template = cf_templates[cf_default_template].data;
 
 
             $('#VolumeAndCPCModal').on({
-                'hide.uk.modal': function () {
-                    let vol_cpc_modal = $('#VolumeAndCPCModal');
-                    vol_cpc_modal.find('.tagsinput').remove();
-                }
-            });
+                                           'hide.uk.modal': function () {
+                                               let vol_cpc_modal = $('#VolumeAndCPCModal');
+                                               vol_cpc_modal.find('.tagsinput').remove();
+                                           }
+                                       });
 
         },
 
         refreshVolAndCpcValues: function () {
-            $(document).on('change', "#XAGIO_REFRESH_VOL_CPC_VALUES", function() {
+            $(document).on('change', "#XAGIO_REFRESH_VOL_CPC_VALUES", function () {
                 let ids = [];
                 let keywords = [];
                 let btn = $('.getVolumeAndCPC');
@@ -4040,13 +4052,13 @@ let cf_template = cf_templates[cf_default_template].data;
                             let id = tr.data('id');
 
                             if (kw != '') {
-                                if(volume == "" || cpc == "") {
+                                if (volume == "" || cpc == "") {
                                     ids.push(id);
                                     keywords.push(kw);
                                 }
                             }
                         });
-                    } else  {
+                    } else {
                         $('.keyword-selection').each(function () {
                             let tr = $(this).parents('tr');
                             $(this).removeAttr('checked');
@@ -4076,11 +4088,13 @@ let cf_template = cf_templates[cf_default_template].data;
             vol_cpc_modal.find('.keyword_competition_cost_text').hide();
             vol_cpc_modal.find('.keyword_volume_cost').html(vol_cpc_cost);
 
-            let current_volume_credits = parseFloat(actions.allowances.xags_allowance.find('.value').html()) + parseFloat(actions.allowances.xags.find('.value').html());
+            let current_volume_credits = parseFloat(actions.allowances.xags_allowance.find('.value').html()) +
+                                         parseFloat(actions.allowances.xags.find('.value').html());
 
             let credits_left = (current_volume_credits - vol_cpc_cost).toFixed(2);
             let total_percent = current_volume_credits * 100 / current_volume_credits;
-            let deduct_percent = (actions.allowances.xags_total - (current_volume_credits - vol_cpc_cost)) * 100 / actions.allowances.xags_total;
+            let deduct_percent = (actions.allowances.xags_total - (current_volume_credits - vol_cpc_cost)) * 100 /
+                                 actions.allowances.xags_total;
             let diff = (total_percent - deduct_percent) * 100 / total_percent;
 
             if (total_percent < 23) total_percent = 23;
@@ -4105,7 +4119,8 @@ let cf_template = cf_templates[cf_default_template].data;
             if (vol_left_per < 50) progress_color = '#fcb963';
             if (vol_left_per < 25) progress_color = '#fb1f36';
 
-            vol_cpc_modal.find('.progress-keywords-volume').css('width', total_percent + '%').html(`<span>${credits_left}</span><span>-${vol_cpc_cost}</span>`);
+            vol_cpc_modal.find('.progress-keywords-volume').css('width', total_percent +
+                                                                         '%').html(`<span>${credits_left}</span><span>-${vol_cpc_cost}</span>`);
             vol_cpc_modal.find('.progress-keywords-volume').css('background', `linear-gradient(to right, ${progress_color} ${diff}%, #fb1f36 0%)`);
             vol_cpc_modal.find('.progress-keywords-volume').next().find('span').html(current_volume_credits);
 
@@ -4195,7 +4210,7 @@ let cf_template = cf_templates[cf_default_template].data;
                             tr.find('.keywordInput[data-target="cpc"]').attr('title', 'This value is currently under analysis. Please check back later to see the results.').html('<i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i>');
                         }
 
-                        xagio_notify("success","You have successfully queued selected keywords for analysis. You will receive an e-mail when the analysis is completed, or you can simply just check back later for results.");
+                        xagio_notify("success", "You have successfully queued selected keywords for analysis. You will receive an e-mail when the analysis is completed, or you can simply just check back later for results.");
 
                     } else if (d.status == 'results') {
 
@@ -4311,14 +4326,14 @@ let cf_template = cf_templates[cf_default_template].data;
                                 let inUrl = tr.find('.keywordInput[data-target="inurl"]').html().trim();
                                 let id = tr.data('id');
                                 if (kw != '') {
-                                    if(inTitle == "" || inUrl == "") {
+                                    if (inTitle == "" || inUrl == "") {
                                         ids.push(id);
                                         keywords.push(kw);
                                     }
                                 }
                             }
                         });
-                    } else  {
+                    } else {
                         $('.keyword-selection').each(function () {
                             let tr = $(this).parents('tr');
                             if (tr.data('queued') != 1) {
@@ -4340,8 +4355,8 @@ let cf_template = cf_templates[cf_default_template].data;
                     });
 
                     let checkboxesToUse = selectedCheckboxes.length > 0
-                        ? selectedCheckboxes
-                        : group.find('.keyword-selection').filter(function () {
+                                          ? selectedCheckboxes
+                                          : group.find('.keyword-selection').filter(function () {
                             return $(this).parents('tr').data('queued') != 1;
                         });
 
@@ -4369,23 +4384,24 @@ let cf_template = cf_templates[cf_default_template].data;
                 competition_modal.find('#ids_cmp').val(ids.join(','));
 
                 $('#getCompetition_languageCode').select2({
-                    matcher       : matcher,
-                    dropdownParent: competition_modal,
-                    placeholder   : "Select Language"
-                });
+                                                              matcher       : matcher,
+                                                              dropdownParent: competition_modal,
+                                                              placeholder   : "Select Language"
+                                                          });
 
                 $('#getCompetition_locationCode').select2({
-                    matcher       : matcher,
-                    dropdownParent: competition_modal,
-                    placeholder   : "Select Country"
-                });
+                                                              matcher       : matcher,
+                                                              dropdownParent: competition_modal,
+                                                              placeholder   : "Select Country"
+                                                          });
 
             });
 
             $(document).on('submit', '#getCompetitionForm', function (e) {
                 e.preventDefault();
 
-                let kwallow = parseInt(actions.allowances.xags_allowance.find('.value').html().trim()) + parseInt(actions.allowances.xags.find('.value').html().trim());
+                let kwallow = parseInt(actions.allowances.xags_allowance.find('.value').html().trim()) +
+                              parseInt(actions.allowances.xags.find('.value').html().trim());
                 let form = $(this);
                 let btn = form.find('.submitCompetitionKeywords');
                 btn.disable();
@@ -4473,7 +4489,7 @@ let cf_template = cf_templates[cf_default_template].data;
         },
 
         refreshCompetitionValues: function () {
-            $(document).on('change', "#XAGIO_REFRESH_COMPETITION_VALUES", function() {
+            $(document).on('change', "#XAGIO_REFRESH_COMPETITION_VALUES", function () {
                 let ids = [];
                 let keywords = [];
                 let btn = $('.getKeywordData');
@@ -4490,14 +4506,14 @@ let cf_template = cf_templates[cf_default_template].data;
                                 let inUrl = tr.find('.keywordInput[data-target="inurl"]').html().trim();
                                 let id = tr.data('id');
                                 if (kw != '') {
-                                    if(inTitle == "" || inUrl == "") {
+                                    if (inTitle == "" || inUrl == "") {
                                         ids.push(id);
                                         keywords.push(kw);
                                     }
                                 }
                             }
                         });
-                    } else  {
+                    } else {
                         $('.keyword-selection').each(function () {
                             let tr = $(this).parents('tr');
                             if (tr.data('queued') != 1) {
@@ -4527,12 +4543,14 @@ let cf_template = cf_templates[cf_default_template].data;
             let competition_cost = keywords.length * actions.allowances.cost.comp;
             competition_cost = competition_cost.toFixed(2);
 
-            let current_scraping_credits = parseFloat(actions.allowances.xags_allowance.find('.value').html()) + parseFloat(actions.allowances.xags.find('.value').html());
+            let current_scraping_credits = parseFloat(actions.allowances.xags_allowance.find('.value').html()) +
+                                           parseFloat(actions.allowances.xags.find('.value').html());
             current_scraping_credits = current_scraping_credits.toFixed(2);
             let credits_left = current_scraping_credits - competition_cost;
             credits_left = credits_left.toFixed(2);
             let total_percent = current_scraping_credits * 100 / current_scraping_credits;
-            let deduct_percent = (actions.allowances.xags_total - (current_scraping_credits - competition_cost)) * 100 / actions.allowances.xags_total;
+            let deduct_percent = (actions.allowances.xags_total - (current_scraping_credits - competition_cost)) * 100 /
+                                 actions.allowances.xags_total;
             let diff = (total_percent - deduct_percent) * 100 / total_percent;
 
             if (total_percent < 15) total_percent = 15;
@@ -4558,7 +4576,8 @@ let cf_template = cf_templates[cf_default_template].data;
             if (vol_left_per < 25) progress_color = '#fd1f36';
 
             competition_modal.find('.keyword_competition_cost').html(competition_cost);
-            competition_modal.find('.progress-keywords-scrape').css('width', total_percent + '%').html(`<span>${credits_left}</span><span>-${competition_cost}</span>`);
+            competition_modal.find('.progress-keywords-scrape').css('width', total_percent +
+                                                                             '%').html(`<span>${credits_left}</span><span>-${competition_cost}</span>`);
             competition_modal.find('.progress-keywords-scrape').css('background', `linear-gradient(to right, ${progress_color} ${diff}%, #fd1f36 0%)`);
             competition_modal.find('.progress-keywords-scrape').next().find('span').html(current_scraping_credits);
 
@@ -4566,7 +4585,7 @@ let cf_template = cf_templates[cf_default_template].data;
         },
 
         /*CF Templates*/
-        loadCfTemplates              : function () {
+        loadCfTemplates : function () {
             $.post(xagio_data.wp_post, 'action=xagio_getCfTemplates', function (d) {
                 if (d.status == 'success') {
                     cf_templates = $.extend(cf_templates, d.data)
@@ -4597,7 +4616,7 @@ let cf_template = cf_templates[cf_default_template].data;
             }, 'json');
 
         },
-        changeCfTemplate             : function () {
+        changeCfTemplate: function () {
             $("#cf-templates").change(function () {
                 let templateName = $(this).val();
 
@@ -4608,7 +4627,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        saveCfTemplate               : function () {
+        saveCfTemplate  : function () {
             $(document).on('click', '#saveCfTemplate', function (e) {
                 // Disable button to prevent multiple sending
                 let btn = $(this);
@@ -4631,7 +4650,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
-        addCfTemplate: function() {
+        addCfTemplate   : function () {
             $(document).on('click', '#addCfTemplate', function (e) {
                 let btn = $(this);
                 btn.attr('disabled', true);
@@ -4651,7 +4670,7 @@ let cf_template = cf_templates[cf_default_template].data;
                         }
 
                         $.post(xagio_data.wp_post, 'action=xagio_createCfTemplate&' + data + '&name=' +
-                            new_name, function (d) {
+                                                   new_name, function (d) {
 
                             btn.attr('disabled', false);
                             $('#applyCfTemplate').attr('disabled', false);
@@ -4671,7 +4690,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 });
             })
         },
-        applyCfTemplate              : function () {
+        applyCfTemplate : function () {
             $(document).on('click', '#applyCfTemplate', function (e) {
 
                 e.preventDefault();
@@ -4690,7 +4709,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 }, 'json');
             })
         },
-        deleteCfTemplate             : function () {
+        deleteCfTemplate: function () {
             $(document).on('click', '#deleteCfTemplate', function (e) {
                 e.preventDefault();
                 let btn = $(this);
@@ -4706,7 +4725,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 xagioModal("Are you sure?", "Are you sure that you want to delete selected template?", function (yes) {
                     if (yes) {
                         $.post(xagio_data.wp_post, 'action=xagio_deleteCfTemplate&templateName=' +
-                            template_name, function (d) {
+                                                   template_name, function (d) {
                             xagioNotify(d.status, d.message);
                             // When saving is done, enable button again
                             btn.disable();
@@ -4719,7 +4738,7 @@ let cf_template = cf_templates[cf_default_template].data;
             })
 
         },
-        cfValidation                 : function () {
+        cfValidation    : function () {
             let inputs = [
                 'volume',
                 'cpc'
@@ -4816,7 +4835,8 @@ let cf_template = cf_templates[cf_default_template].data;
                     return;
                 }
 
-                $.post(xagio_data.wp_post, 'action=xagio_addKeyword&group_id=' + keywordGroupID + '&keywords=' + encodeURIComponent(keywords), function (d) {
+                $.post(xagio_data.wp_post, 'action=xagio_addKeyword&group_id=' + keywordGroupID + '&keywords=' +
+                                           encodeURIComponent(keywords), function (d) {
 
                     $("#addKeywords")[0].close();
                     xagioNotify("success", "Successfully added keywords.");
@@ -5260,7 +5280,7 @@ let cf_template = cf_templates[cf_default_template].data;
                         if (!allNull) keywords.push(keyword);
                     });
 
-                    if(keywords.length > 1) {
+                    if (keywords.length > 1) {
                         let data = [
                             {
                                 name : 'action',
@@ -5275,9 +5295,9 @@ let cf_template = cf_templates[cf_default_template].data;
                         keywords.forEach((keyword, index) => {
                             Object.keys(keyword).forEach(key => {
                                 data.push({
-                                    name : `keywords[${index}][${key}]`,
-                                    value: keyword[key]
-                                });
+                                              name : `keywords[${index}][${key}]`,
+                                              value: keyword[key]
+                                          });
                             });
                         });
 
@@ -5321,7 +5341,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 $(this).removeClass('on');
             });
         },
-        initSliders: function () {
+        initSliders      : function () {
             const rangeContainers = document.querySelectorAll(".hunter-range-container");
             rangeContainers.forEach(container => {
 
@@ -5427,13 +5447,13 @@ let cf_template = cf_templates[cf_default_template].data;
                 modal.find('.editProjectName').val(0);
             });
         },
-        manageProjects: function(){
-            $(document).on('change', '.select-all-projects', function(e){
+        manageProjects   : function () {
+            $(document).on('change', '.select-all-projects', function (e) {
                 e.preventDefault();
                 let checked = $(this).prop('checked');
                 $('.select-project').prop('checked', checked).trigger('change');
             });
-            $(document).on('change', '.select-project', function(e){
+            $(document).on('change', '.select-project', function (e) {
                 e.preventDefault();
                 let any_checked = $('.select-project:checked').length > 0;
                 if (any_checked) {
@@ -5442,10 +5462,10 @@ let cf_template = cf_templates[cf_default_template].data;
                     $('.delete-projects').addClass('xagio-hidden');
                 }
             });
-            $(document).on('click', '.delete-projects', function(e){
+            $(document).on('click', '.delete-projects', function (e) {
                 e.preventDefault();
                 let ids = [];
-                $('.select-project:checked').each(function(){
+                $('.select-project:checked').each(function () {
                     ids.push($(this).attr('data-id'));
                 });
                 ids = ids.join(',');
@@ -5569,42 +5589,42 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
             kw_data.multisortable({
-                items: "tr",
-                selectedClass: "selected",
-                stop: function (e) {
-                    if ($(e.target).find('tr').length < 1) {
-                        $(e.target).html('<tr><td colspan="11"><div class="empty-keywords"><i class="xagio-icon xagio-icon-warning"></i> No added keywords yet... <button type="button" class="xagio-button xagio-button-primary addKeyword"><i class="xagio-icon xagio-icon-plus"></i>Add Keyword(s)</button></div></td></tr>');
-                    }
+                                      items        : "tr",
+                                      selectedClass: "selected",
+                                      stop         : function (e) {
+                                          if ($(e.target).find('tr').length < 1) {
+                                              $(e.target).html('<tr><td colspan="11"><div class="empty-keywords"><i class="xagio-icon xagio-icon-warning"></i> No added keywords yet... <button type="button" class="xagio-button xagio-button-primary addKeyword"><i class="xagio-icon xagio-icon-plus"></i>Add Keyword(s)</button></div></td></tr>');
+                                          }
 
-                    $('.xagio-group .jqcloud').each(function (index) {
-                        let jscloud = $(this);
+                                          $('.xagio-group .jqcloud').each(function (index) {
+                                              let jscloud = $(this);
 
-                        let current_cloud_keywords = jscloud.parents('.xagio-group').find('.keywords-data tr').find('div.keywordInput[data-target="keyword"]');
+                                              let current_cloud_keywords = jscloud.parents('.xagio-group').find('.keywords-data tr').find('div.keywordInput[data-target="keyword"]');
 
-                        let keywords = [];
-                        current_cloud_keywords.each(function () {
-                            keywords.push($(this).text());
-                        });
-                        jscloud.jQCloud('update', actions.calculateAndTrim(keywords));
-                        jscloud.css("display", "block").resize();
+                                              let keywords = [];
+                                              current_cloud_keywords.each(function () {
+                                                  keywords.push($(this).text());
+                                              });
+                                              jscloud.jQCloud('update', actions.calculateAndTrim(keywords));
+                                              jscloud.css("display", "block").resize();
 
 
-                    });
-                }
-            });
+                                          });
+                                      }
+                                  });
 
             // Drag and Drop
             kw_data.sortable({
-                connectWith: ".uk-sortable",
-                cancel     : "input,textarea,button,select,option,[contenteditable]",
-                placeholder: "drop-placeholder",
-                cursorAt   : {left: 20},
-                opacity    : 0.8,
-                stop: function () {
-                    // Update tablesorter on both source and target tables
-                    $(".keywords").trigger("update");
-                }
-            }).on("sortreceive", function (event, ui) {
+                                 connectWith: ".uk-sortable",
+                                 cancel     : "input,textarea,button,select,option,[contenteditable]",
+                                 placeholder: "drop-placeholder",
+                                 cursorAt   : {left: 20},
+                                 opacity    : 0.8,
+                                 stop       : function () {
+                                     // Update tablesorter on both source and target tables
+                                     $(".keywords").trigger("update");
+                                 }
+                             }).on("sortreceive", function (event, ui) {
 
                 let target = $(this);
                 let original_group = $(ui.sender).parents('.xagio-group').find('[name="group_id"]').val();
@@ -6520,7 +6540,8 @@ let cf_template = cf_templates[cf_default_template].data;
             let project_dashboard = $('.project-dashboard');
 
             $.post(xagio_data.wp_post, 'action=xagio_get_project_info&project_id=' + currentProjectID, function (d) {
-                project_dashboard.find('.project-name').html("<i class='xagio-icon xagio-icon-file'></i> #" + d.data.id +
+                project_dashboard.find('.project-name').html("<i class='xagio-icon xagio-icon-file'></i> #" +
+                                                             d.data.id +
                                                              ": " + d.data.name);
             });
 
@@ -6718,29 +6739,30 @@ let cf_template = cf_templates[cf_default_template].data;
                         template.find('[data-target="h1tag"]').text(row.h1 != null ? row.h1 : '');
 
                         // Calculate Counting
-                        let count_seo_title, count_seo_title_mobile, count_seo_description, count_seo_description_mobile = 0;
+                        let count_seo_title, count_seo_title_mobile, count_seo_description,
+                            count_seo_description_mobile = 0;
 
-                        if(row.title != null) {
+                        if (row.title != null) {
                             count_seo_title = row.title.length;
                             count_seo_title_mobile = row.title.length;
                         }
 
-                        if(count_seo_title > 70) {
+                        if (count_seo_title > 70) {
                             count_seo_title = `<span class="xagio-seo-count-danger">${count_seo_title}</span>`;
                         }
-                        if(count_seo_title_mobile > 78) {
+                        if (count_seo_title_mobile > 78) {
                             count_seo_title_mobile = `<span class="xagio-seo-count-danger">${count_seo_title_mobile}</span>`;
                         }
 
-                        if(row.description != null) {
+                        if (row.description != null) {
                             count_seo_description = row.description.length;
                             count_seo_description_mobile = row.description.length;
                         }
 
-                        if(count_seo_description > 300) {
+                        if (count_seo_description > 300) {
                             count_seo_description = `<span class="xagio-seo-count-danger">${count_seo_description}</span>`;
                         }
-                        if(count_seo_description_mobile > 120) {
+                        if (count_seo_description_mobile > 120) {
                             count_seo_description_mobile = `<span class="xagio-seo-count-danger">${count_seo_description_mobile}</span>`;
                         }
 
@@ -6985,13 +7007,15 @@ let cf_template = cf_templates[cf_default_template].data;
                                             }
                                             rank_title += obj.engine + ' : ' + obj.rank + '<br>';
                                         } else {
-                                            rank_title += obj.engine + ' : <i class=\'xagio-icon xagio-icon-ban\'></i><br>';
+                                            rank_title += obj.engine +
+                                                          ' : <i class=\'xagio-icon xagio-icon-ban\'></i><br>';
                                         }
 
                                     }
 
                                     if (max == 501) {
-                                        rank_cell = '<a href="https://app.xagio.net/rank_tracker?domain=' + xagio_data.domain +
+                                        rank_cell = '<a href="https://app.xagio.net/rank_tracker?domain=' +
+                                                    xagio_data.domain +
                                                     '&keyword=' + encodeURIComponent(keyword.keyword) +
                                                     '" target="_blank" data-xagio-tooltip data-xagio-title="' +
                                                     rank_title +
@@ -7000,7 +7024,8 @@ let cf_template = cf_templates[cf_default_template].data;
                                         if ($.isNumeric(rank)) {
                                             rank_cell = max;
                                         } else {
-                                            rank_cell = '<a href="https://app.xagio.net/rank_tracker?domain=' + xagio_data.domain +
+                                            rank_cell = '<a href="https://app.xagio.net/rank_tracker?domain=' +
+                                                        xagio_data.domain +
                                                         '&keyword=' + encodeURIComponent(keyword.keyword) +
                                                         '" target="_blank" data-xagio-tooltip data-xagio-title="' +
                                                         rank_title + '">' + max + '</a>';
@@ -7036,13 +7061,29 @@ let cf_template = cf_templates[cf_default_template].data;
                         if (actions.getUrlParameters('gid')) {
                             let view_group_id = actions.getUrlParameters('gid');
                             var target = $(`input[name="group_id"][value="${view_group_id}"]`).parents('.xagio-group');
-                            if (target.length)
-                            {
+                            if (target.length) {
                                 var top = target.offset().top - 120;
                                 $('html,body').animate({scrollTop: top}, 1000);
                             }
                         }
                     }, 500);
+                });
+
+            });
+        },
+        runAgent            : function () {
+            $(document).on('click', '.run_agent', function (e) {
+                e.preventDefault();
+
+                let ProjectID = $(this).data('id');
+                let ProjectName = encodeURIComponent($(this).data('name'));
+
+                xagioModal('Agent X', 'This will redirect you to Agent X and preselect this project for Agent X to process. Continue?', function (yes) {
+
+                    if (yes) {
+                        document.location.href = xagio_data.wp_admin + `admin.php?page=xagio-ocw&project_id=${ProjectID}&project_name=${ProjectName}`;
+                    }
+
                 });
 
             });
@@ -7087,7 +7128,7 @@ let cf_template = cf_templates[cf_default_template].data;
             $(document).on('click', '.closeProject', function (e) {
 
                 let currentUrl = window.location.href;
-                let newUrl = currentUrl.replace(/(\?|&)(pid=\d+|gid=\d+)(&|$)/g, function(match, p1, p2, p3) {
+                let newUrl = currentUrl.replace(/(\?|&)(pid=\d+|gid=\d+)(&|$)/g, function (match, p1, p2, p3) {
                     if (p1 === '?' && p3 === '&') {
                         return '?';
                     } else if (p1 === '&' && p3 === '&') {
@@ -7200,7 +7241,8 @@ let cf_template = cf_templates[cf_default_template].data;
                                                                    "bSortable": true,
                                                                    "mData"    : "id",
                                                                    "mRender"  : function (data, type, row) {
-                                                                       return '<input data-id="' + data + '" type="checkbox" class="select-project"/>';
+                                                                       return '<input data-id="' + data +
+                                                                              '" type="checkbox" class="select-project"/>';
                                                                    }
                                                                },
                                                                {
@@ -7293,6 +7335,10 @@ let cf_template = cf_templates[cf_default_template].data;
                                                                                       row.project_name +
                                                                                       '" data-id="' + row.id +
                                                                                       '" data-xagio-tooltip data-xagio-title="Load this project" type="button" class="xagio-button xagio-button-primary xagio-button-mini load_project"><i class="xagio-icon xagio-icon-folder-open"></i></button> ';
+                                                                           buttons += '<button data-name="' +
+                                                                                      row.project_name +
+                                                                                      '" data-id="' + row.id +
+                                                                                      '" data-xagio-tooltip data-xagio-title="Run Agent X for this project" type="button" class="xagio-button xagio-button-primary xagio-button-mini run_agent"><i class="xagio-icon xagio-icon-ai"></i></button> ';
                                                                            buttons += `<button data-name="${row.project_name}" data-id="${row.id}" data-xagio-tooltip data-xagio-title="Duplicate this project" type="button" class="xagio-button xagio-button-primary xagio-button-mini duplicate_project"><i class="xagio-icon xagio-icon-copy"></i></button> `;
                                                                            buttons += '<button data-id="' + row.id +
                                                                                       '" data-xagio-tooltip data-xagio-title="Export this project" type="button" class="xagio-button xagio-button-primary xagio-button-mini export_project"><i class="xagio-icon xagio-icon-download"></i></button> ';
@@ -7326,7 +7372,8 @@ let cf_template = cf_templates[cf_default_template].data;
         exportAllProjects: function () {
             $(document).on('click', '.export-all-projects', function (e) {
                 e.preventDefault();
-                window.location = xagio_data.wp_post + '?action=xagio_export_projects' + '&_xagio_nonce=' + xagio_data.nonce;
+                window.location = xagio_data.wp_post + '?action=xagio_export_projects' + '&_xagio_nonce=' +
+                                  xagio_data.nonce;
             })
         },
         /*Export Selected Groups*/
@@ -7345,7 +7392,8 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 ids = ids.join(",");
 
-                window.location = xagio_data.wp_post + '?action=xagio_export_groups&group_ids=' + ids + '&_xagio_nonce=' + xagio_data.nonce;
+                window.location = xagio_data.wp_post + '?action=xagio_export_groups&group_ids=' + ids +
+                                  '&_xagio_nonce=' + xagio_data.nonce;
             })
         },
         /*Export Selected Keywords*/
@@ -7363,14 +7411,16 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 keywordIds = keywordIds.join(",");
 
-                window.location = xagio_data.wp_post + '?action=xagio_export_keywords&keyword_ids=' + keywordIds + '&_xagio_nonce=' + xagio_data.nonce;
+                window.location = xagio_data.wp_post + '?action=xagio_export_keywords&keyword_ids=' + keywordIds +
+                                  '&_xagio_nonce=' + xagio_data.nonce;
             })
         },
         /*Export Import Projects*/
         exportProject         : function () {
             $(document).on('click', '.export_project', function () {
                 let project_id = $(this).attr('data-id');
-                window.location = xagio_data.wp_post + '?action=xagio_export_project&project_id=' + project_id + '&_xagio_nonce=' + xagio_data.nonce;
+                window.location = xagio_data.wp_post + '?action=xagio_export_project&project_id=' + project_id +
+                                  '&_xagio_nonce=' + xagio_data.nonce;
             })
         },
         importProject         : function () {
@@ -7390,7 +7440,8 @@ let cf_template = cf_templates[cf_default_template].data;
             });
         },
         importKeywordPlanner  : function () {
-            $('#importKeywordPlanner').xagio_uploader('xagio_import_keyword_planner&project=' + currentProjectID, actions.loadProjectManually);
+            $('#importKeywordPlanner').xagio_uploader('xagio_import_keyword_planner&project=' +
+                                                      currentProjectID, actions.loadProjectManually);
         },
         createPagePostMulti   : function () {
             $(document).on('click', '.createPagesPosts', function (e) {
@@ -7692,7 +7743,8 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 let wordCount = $(this).html().replace(/\&nbsp\;/g, ' ').replace(/\s+/g, ' ').trim().length;
                 if (wordCount > 70) {
-                    $(this).parents('.group-seo').find('.count-seo-title').html('<span class="xagio-seo-count-danger">' + wordCount +
+                    $(this).parents('.group-seo').find('.count-seo-title').html('<span class="xagio-seo-count-danger">' +
+                                                                                wordCount +
                                                                                 '</span>');
                 } else {
                     $(this).parents('.group-seo').find('.count-seo-title').html(wordCount);
@@ -8358,11 +8410,11 @@ let cf_template = cf_templates[cf_default_template].data;
                 let auditModal = $('#auditWebsiteModal');
 
                 $('#auditWebsite_lang').select2({
-                    matcher       : matcher,
-                    dropdownParent: auditModal,
-                    width: '100%',
-                    placeholder   : "Select Location"
-                });
+                                                    matcher       : matcher,
+                                                    dropdownParent: auditModal,
+                                                    width         : '100%',
+                                                    placeholder   : "Select Location"
+                                                });
 
                 // set also hidden input field value
                 $("#auditWebsite_langCode_internal").val(locationCode);
@@ -8373,11 +8425,11 @@ let cf_template = cf_templates[cf_default_template].data;
                 let auditModalInternal = $('#auditWebsiteModalInternal');
 
                 $('#auditWebsite_lang_internal').select2({
-                    matcher       : matcher,
-                    dropdownParent: auditModalInternal,
-                    width: '100%',
-                    placeholder   : "Select Location"
-                });
+                                                             matcher       : matcher,
+                                                             dropdownParent: auditModalInternal,
+                                                             width         : '100%',
+                                                             placeholder   : "Select Location"
+                                                         });
             }
         },
 

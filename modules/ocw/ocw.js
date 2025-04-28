@@ -9,6 +9,7 @@
         generateAiSchemaCost : null
     };
     var selectedGroups = [];
+    let selected_project = $('#selected_project').length > 0 ? $('#selected_project').val() : false;
     let elementorVersion = 'free';
     let lastSeedGroupId = null;
     let selected_seed_keywords = [];
@@ -121,6 +122,10 @@
 
         },
         wizardEvents                             : function () {
+            $(document).on('click', '.reload-wizard', function (e) {
+                e.preventDefault();
+                document.location.reload();
+            });
             $(document).on('click', '.next-templates', function (e) {
                 e.preventDefault();
 
@@ -191,11 +196,39 @@
                         }
                     });
                 } else {
-                    let step_templates = $('.ocw-step-templates');
-                    let step_1 = $('.ocw-step-1');
-                    step_templates.fadeOut(function () {
-                        step_1.fadeIn();
-                    });
+
+                    if (selected_project == false) {
+
+                        let step_templates = $('.ocw-step-templates');
+                        let step_1 = $('.ocw-step-1');
+                        step_templates.fadeOut(function () {
+                            step_1.fadeIn();
+                        });
+
+                    } else {
+
+                        currentProjectID = selected_project;
+
+                        let language = $('#getCompetition_languageCode').val();
+                        let location = $('#getCompetition_locationCode').val();
+
+                        $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=project_created&project_id=${currentProjectID}&language=${language}&location=${location}`);
+
+                        let step_templates = $('.ocw-step-templates');
+                        let step_3 = $('.ocw-step-3');
+
+                        step_templates.fadeOut(function () {
+                            actions.loadProjectManually();
+                            actions.getSavedKeywordSettingsLanguageAndCountry();
+                            actions.setDefaultAiWizardSearchEngine();
+                            actions.setDefaultAiWizardLocation();
+
+                            step_3.fadeIn(function () {
+                                actions.updateGrid();
+                            });
+                        });
+
+                    }
                 }
             });
 
@@ -254,7 +287,8 @@
                 let search_engine_param = search_engine.map(e => `rank_tracker_search_engine[]=${encodeURIComponent(e)}`).join('&');
                 let search_country = $('#search_country').val();
                 let search_location = $('#search_location').val();
-                let loc_name = $('#search_location').val() == '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
+                let loc_name = $('#search_location').val() ==
+                               '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
 
                 $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=running_wizard&progress=1&delete_groups=${ids}&language=${language}&location=${location}&rank_tracker_search_country=${search_country}&rank_tracker_search_location=${search_location}&locname=${loc_name}&${search_engine_param}`, function () {
 
@@ -427,8 +461,8 @@
 
             $(document).on('keyup paste', '#top-ten-location-text, #top-ten-keyword', function () {
 
-                let location = $('#top-ten-location-text').val().trim();
-                let keyword = $('#top-ten-keyword').val().trim();
+                let location = $('#top-ten-location-text').val().toLowerCase().trim();
+                let keyword = $('#top-ten-keyword').val().toLowerCase().trim();
 
                 if (isOriginalOrder) {
                     keyword = keyword + " " + location;
@@ -436,14 +470,14 @@
                     keyword = location + " " + keyword;
                 }
 
-                $('.main-keyword').val(keyword.trim());
-                $('.keyword-example').html(keyword.trim());
+                $('.main-keyword').val(keyword.toLowerCase().trim());
+                $('.keyword-example').html(keyword.toLowerCase().trim());
             });
 
             $(document).on('click', '#swap-words', function () {
 
-                let location = $('#top-ten-location-text').val().trim();
-                let keyword = $('#top-ten-keyword').val().trim();
+                let location = $('#top-ten-location-text').val().toLowerCase().trim();
+                let keyword = $('#top-ten-keyword').val().toLowerCase().trim();
                 let mainKeyword;
 
                 if (isOriginalOrder) {
@@ -453,7 +487,7 @@
                 }
 
                 $('.keyword-example').html(mainKeyword);
-                $('.main-keyword').val(mainKeyword.trim());
+                $('.main-keyword').val(mainKeyword.toLowerCase().trim());
 
                 isOriginalOrder = !isOriginalOrder;
             });
@@ -477,23 +511,55 @@
                     return;
                 }
 
-                // Collect all selected domains
-                let domains = selected_websites.map(function () {
-                    return $(this).val();
-                }).get(); // Assuming you want to send the domains as a comma-separated string
+                if (selected_websites.length > 1 && $('#keyword_contain').val() == 0) {
 
-                // Hide elements during processing
-                $(".top-ten-pagination-container").hide();
-                $('.top-ten-results-info').slideUp();
+                    xagioModal('Warning', 'Selecting more than one website while having "Filter results to only contain keyword below" checked off may produce a lot of non relevant keywords and groups to your selected keyword. Do you want to continue?', function (yes) {
 
-                // Show a loading message
-                $('.top-ten-results').html(`
+                        if (yes) {
+
+                            // Collect all selected domains
+                            let domains = selected_websites.map(function () {
+                                return $(this).val();
+                            }).get(); // Assuming you want to send the domains as a comma-separated string
+
+                            // Hide elements during processing
+                            $(".top-ten-pagination-container").hide();
+                            $('.top-ten-results-info').slideUp();
+
+                            // Show a loading message
+                            $('.top-ten-results').html(`
         <div class="lds-facebook"><div></div><div></div><div></div></div>
         <p class="xagio-text-center generating-project-loading">Finding & Clustering Your Keywords for you... (Please do not close, refresh or leave this page) <br> Once completed you will be redirected to your project.</p>
     `);
 
-                // Call the auditWebsite function with the collected domains
-                actions.auditWebsite('Wizard', domains);
+                            // Call the auditWebsite function with the collected domains
+                            actions.auditWebsite('Wizard', domains);
+
+                        }
+
+                    });
+
+
+                } else {
+
+                    // Collect all selected domains
+                    let domains = selected_websites.map(function () {
+                        return $(this).val();
+                    }).get(); // Assuming you want to send the domains as a comma-separated string
+
+                    // Hide elements during processing
+                    $(".top-ten-pagination-container").hide();
+                    $('.top-ten-results-info').slideUp();
+
+                    // Show a loading message
+                    $('.top-ten-results').html(`
+        <div class="lds-facebook"><div></div><div></div><div></div></div>
+        <p class="xagio-text-center generating-project-loading">Finding & Clustering Your Keywords for you... (Please do not close, refresh or leave this page) <br> Once completed you will be redirected to your project.</p>
+    `);
+
+                    // Call the auditWebsite function with the collected domains
+                    actions.auditWebsite('Wizard', domains);
+                }
             });
 
             $(document).on('click', '.search-top-ten', function (e) {
@@ -502,7 +568,7 @@
                 let btn = $(this);
 
                 let websites_holder = $('.top-ten-results');
-                let main_keyword = $('.main-keyword').val();
+                let main_keyword = $('.main-keyword').val().toLowerCase();
                 let keyword = $('.top-websites-keyword').val().toLowerCase();
                 let location = $('#top-ten-location-text').val().toLowerCase();
                 let search_engine = $('#top_ten_search_engine').val();
@@ -686,11 +752,15 @@
             $(document).on('click', '.reset-wizard', function (e) {
                 e.preventDefault();
 
-                xagioModal('Reset Wizard', 'This will reset wizard and let you go back to the first step? Are you sure you want to do this?', function () {
+                xagioModal('Reset Wizard', 'This will reset wizard and let you go back to the first step? Are you sure you want to do this?', function (yes) {
 
-                    $.post(xagio_data.wp_post, 'action=xagio_ocw_reset_wizard', function () {
-                        document.location.reload();
-                    });
+                    if (yes) {
+
+                        $.post(xagio_data.wp_post, 'action=xagio_ocw_reset_wizard', function () {
+                            document.location.reload();
+                        });
+
+                    }
 
                 });
             });
@@ -1573,7 +1643,7 @@
                     GLOBAL_PRICING_DATA.competitionCost = parseFloat(d.data.xags_cost.comp);
 
                     let template_credits_el = $('.template-credits-holder');
-                    if(d.data.template_bonus != 999) {
+                    if (d.data.template_bonus != 999) {
                         // Show template credits
                         template_credits_el.html(`<button class="credits monthly" data-xagio-tooltip data-xagio-title="This is the number of monthly Templates you have left on your account. These claims expire and are refreshed with a new number of claims each month, depending on your account type.">
                                     <span class="credits-value">${d.data.template_monthly}</span> Monthly Claims
@@ -2046,6 +2116,12 @@
             $('.xagio-keyword-cloud').removeClass('generated');
             // $('.xagio-group-button').removeClass('open');
 
+            let project_groups = $('.project-groups');
+            let project_empty = $('.project-empty');
+            let data = project_groups.find('.data');
+
+            data.empty();
+            data.append('<div class="loading-project">Loading Project... Please wait...</div>');
 
             let project_dashboard = $('.project-dashboard');
 
@@ -2080,11 +2156,6 @@
 
                     return aa.localeCompare(bb);
                 });
-
-
-                let projects_table = $('.projects-table');
-                let project_groups = $('.project-groups');
-                let project_empty = $('.project-empty');
 
 
                 if (d.length > 0) {
@@ -2534,7 +2605,7 @@
                                          .attr('data-id', template.id)
                                          .attr('data-claimed', template.claimed)
                                          .html(template.claimed ? "Select" : "Claim")
-                                    .addClass(template.claimed ? "btn-blue download-template" : "btn-orange claim-template");
+                                         .addClass(template.claimed ? "btn-blue download-template" : "btn-orange claim-template");
                                 templates_holder.append(box_clone);
                             });
                         }
@@ -2745,13 +2816,15 @@
                     let step_4 = $('.ocw-step-4');
                     let step_5 = $('.ocw-step-finish');
 
-                    step_4.fadeOut(function () {
-                        step_5.fadeIn();
-                    });
-
-                    step_1.fadeOut(function () {
-                        step_5.fadeIn();
-                    });
+                    if (step_1.is(':visible')) {
+                        step_1.fadeOut(function () {
+                            step_5.fadeIn();
+                        });
+                    } else {
+                        step_4.fadeOut(function () {
+                            step_5.fadeIn();
+                        });
+                    }
 
                 }
             });
@@ -2803,8 +2876,8 @@
             let lang_code = step_2.find('#top-ten-language').val();
             let lang = step_2.find('#top-ten-language-select option:selected').val();
 
-            let keyword_contain = '1';
-            let keyword_contain_text = $('#top-ten-location-text').val();
+            let keyword_contain = $('#keyword_contain').val();
+            let keyword_contain_text = $('.main_keyword_contain').val();
             let is_relative = '0';
 
             let requestsRemaining = domains.length; // Counter for remaining requests
@@ -2831,7 +2904,7 @@
                             }, 5000);
                         } else {
                             if (d.hasOwnProperty('project_id')) {
-                                generating_el.html(`Processing... ${domain}...`);
+                                generating_el.html(`Processing... <br><span class="processing-domain">${domain}</span>`);
                                 actions.processProject(d.project_id);
                             }
                         }
@@ -2863,10 +2936,37 @@
         finalProcessing                          : function () {
             if (domains_length > 1) {
                 if (project_ids.length < 1) {
-                    let generating_el = $('.generating-project-loading');
-                    generating_el.html(`No keywords found for any of selected websites.`);
+                    const generatingEl = $('.top-ten-results');
+                    generatingEl.html(`
+        <div class="no-keywords-results">
+            <h2>No Keywords Found — You have not been charged any credits.</h2>
+            <p>This likely happened for one (or both) of the following reasons:</p>
+            <ol>
+                <li>
+                    <strong>Location Matching:</strong>
+                    Agent X only displays keywords that include your entered location to ensure strong local SEO.
+                    Competitors aren’t ranking for any keywords that include your location — likely because the location is too small.
+                </li>
+                <li>
+                    <strong>Niche Size:</strong>
+                    Some niches are so specific or rare that even in large cities there isn’t enough search demand to find usable keywords — for example, “Roofers” has high demand, but “Clay Tile Roofers” might be too narrow.
+                </li>
+            </ol>
+            <p><strong>Next Steps:</strong> Restart the wizard and try a bigger area or a broader niche.</p>
+            <p>
+                <strong>Optional:</strong>
+                If you want to proceed anyway, we suggest using the <em>AI Wizard</em> for a less restrictive approach
+                and launching Agent X from the Project Planner.
+            </p>
+        </div>
+    `);
+                    $('.prev-step-2')
+                        .html('<i class="xagio-icon xagio-icon-refresh"></i> Reload Wizard')
+                        .removeClass('prev-step-2')
+                        .addClass('reload-wizard');
                     return;
                 }
+
                 $.ajaxq('ProjectQueue', {
                     type   : 'POST',
                     url    : xagio_data.wp_post,
@@ -2913,8 +3013,7 @@
             let language = $('#getCompetition_languageCode').val();
             let location = $('#getCompetition_locationCode').val();
 
-            $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=project_created&project_id=${currentProjectID}&language=${language}&location=${location}`, function () {
-            });
+            $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=project_created&project_id=${currentProjectID}&language=${language}&location=${location}`);
         },
         copyTextToClipboard                      : function (text) {
             if (!navigator.clipboard) {
@@ -3024,9 +3123,37 @@
                    })
                    .done(function () {
                        elementor_output.append('<p><i class="xagio-icon xagio-icon-check"></i>  Elementor kit import process complete.</p>');
-                       $('.ocw-step-elementor').fadeOut(function () {
-                           $('.ocw-step-1').fadeIn();
-                       });
+
+                       if (selected_project == false) {
+
+                           $('.ocw-step-elementor').fadeOut(function () {
+                               $('.ocw-step-1').fadeIn();
+                           });
+
+                       } else {
+
+                           currentProjectID = selected_project;
+
+                           let language = $('#getCompetition_languageCode').val();
+                           let location = $('#getCompetition_locationCode').val();
+
+                           $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=project_created&project_id=${currentProjectID}&language=${language}&location=${location}`);
+
+                           let step_elementor = $('.ocw-step-elementor');
+                           let step_3 = $('.ocw-step-3');
+
+                           step_elementor.fadeOut(function () {
+                               actions.loadProjectManually();
+                               actions.getSavedKeywordSettingsLanguageAndCountry();
+                               actions.setDefaultAiWizardSearchEngine();
+                               actions.setDefaultAiWizardLocation();
+
+                               step_3.fadeIn(function () {
+                                   actions.updateGrid();
+                               });
+                           });
+
+                       }
                    })
                    .fail(function (error) {
                        elementor_output.append('<p style="color:red;">Error: ' + JSON.stringify(error) + '</p>');
@@ -3205,12 +3332,13 @@
                 $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
                     if (d.status == 'success') {
 
-                        $.each(d.data, function(index, city) {
+                        $.each(d.data, function (index, city) {
                             let default_city = $('#search_location').attr('data-default');
                             let selected = default_city == city.loc_id ? 'selected' : '';
-                            if(city.loc_type !== 'Country' && city.loc_type !== 'Postal Code')
-                            {
-                                $("#search_location").append('<option value="'+ city.loc_id +'" data-locname="'+city.loc_name+'" '+ selected +'>'+ city.loc_name_canonical +'</option>');
+                            if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
+                                $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
+                                                             city.loc_name + '" ' + selected + '>' +
+                                                             city.loc_name_canonical + '</option>');
                             }
                         });
                     }

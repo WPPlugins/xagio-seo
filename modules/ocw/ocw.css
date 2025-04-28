@@ -279,6 +279,7 @@ label:has(.xagio-input-checkbox) {
     padding-block: 30px;
     justify-content: space-between;
     z-index: 101;
+    padding-bottom: 0;
 }
 
 .ai-wizard-buttons.ai-wizard-one-button {
@@ -1341,7 +1342,6 @@ form#seedPanelForm {
     background: #f2f4f8;
     border-radius: 10px;
     padding: 4px 10px;
-    font-family: Arial, sans-serif;
     font-weight: bold;
     color: #111;
     gap: 10px;
@@ -1363,4 +1363,31 @@ form#seedPanelForm {
 
 .xags-icon {
     width: 21px;
+}
+
+span.no-keywords-results {
+    display: block;
+    font-size: 15px;
+    text-align: center;
+}
+
+.no-keywords-results-icon {
+    font-size: 65px;
+    display: block;
+    margin: 20px auto;
+    color: red;
+}
+
+.xagio-slider-container.xagio-slider-with-grid {
+    display: grid;
+    grid-template-columns: 1fr 6fr;
+}
+
+.loading-project {
+    font-size: 25px;
+}
+
+span.processing-domain {
+    font-size: 17px;
+    font-weight: 700;
 }

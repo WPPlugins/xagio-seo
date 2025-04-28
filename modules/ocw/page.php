@@ -89,6 +89,17 @@ $admin_email = get_option('admin_email');
 
                 <div class="step-body">
 
+                    <?php if (isset($_GET['project_id'], $_GET['project_name'])): ?>
+
+                        <h3 class="xagio-margin-top-medium"><b>Project</b>: <?php echo wp_kses_post(sanitize_text_field(wp_unslash($_GET['project_name']))); ?></h3>
+                        <input type="hidden" name="selected_project" id="selected_project" value="<?php echo wp_kses_post(absint(wp_unslash($_GET['project_id']))); ?>"/>
+
+                        <div class="xagio-alert xagio-alert-primary">
+                            <i class="xagio-icon xagio-icon-info"></i> This project is pre-selected from your Project Planner. If you wish to cancel this selection, simply navigate again to <b>Agent X</b> in your WordPress sidebar.
+                        </div>
+
+                    <?php endif; ?>
+
                     <div class="xagio-slider-container xagio-margin-top-medium">
                         <input type="hidden" name="XAGIO_REMOVE_PAGES" id="XAGIO_REMOVE_PAGES" value="0"/>
                         <div class="xagio-slider-frame">
@@ -112,7 +123,6 @@ $admin_email = get_option('admin_email');
                             </div>
                             <p class="xagio-slider-label">Use <b>Templates</b></p>
                         </div>
-
 
                         <div class="template-credits-holder">
 
@@ -1511,84 +1521,118 @@ $admin_email = get_option('admin_email');
                         to create, and we are Audit and pull their ranking keywords
                     </div>
 
-                    <div style="display: none">
-                        <p class="slider-label">Location</p>
-                        <input type="hidden" name="lang_code" id="top-ten-language" value="US"/>
-                        <select id="top-ten-language-select" name="lang">
-                            <option value="fr" data-lang="fr" data-lang-code="DZ">Algeria (fr)</option>
-                            <option value="es" data-lang="es" data-lang-code="AR">Argentina (es)</option>
-                            <option value="en" data-lang="en" data-lang-code="AU">Australia (en)</option>
-                            <option value="de" data-lang="de" data-lang-code="AT">Austria (de)</option>
-                            <option value="bn" data-lang="bn" data-lang-code="BD">Bangladesh (bn)</option>
-                            <option value="fr" data-lang="fr" data-lang-code="BE">Belgium (fr)</option>
-                            <option value="nl" data-lang="nl" data-lang-code="BE">Belgium (nl)</option>
-                            <option value="es" data-lang="es" data-lang-code="BO">Bolivia (es)</option>
-                            <option value="pt" data-lang="pt" data-lang-code="BR">Brazil (pt)</option>
-                            <option value="bg" data-lang="bg" data-lang-code="BG">Bulgaria (bg)</option>
-                            <option value="en" data-lang="en" data-lang-code="CA">Canada (en)</option>
-                            <option value="es" data-lang="es" data-lang-code="CL">Chile (es)</option>
-                            <option value="es" data-lang="es" data-lang-code="CO">Colombia (es)</option>
-                            <option value="es" data-lang="es" data-lang-code="CR">Costa Rica (es)</option>
-                            <option value="hr" data-lang="hr" data-lang-code="HR">Croatia (hr)</option>
-                            <option value="cs" data-lang="cs" data-lang-code="CZ">Czechia (cs)</option>
-                            <option value="da" data-lang="da" data-lang-code="DK">Denmark (da)</option>
-                            <option value="es" data-lang="es" data-lang-code="EC">Ecuador (es)</option>
-                            <option value="ar" data-lang="ar" data-lang-code="EG">Egypt (ar)</option>
-                            <option value="es" data-lang="es" data-lang-code="SV">El Salvador (es)</option>
-                            <option value="et" data-lang="et" data-lang-code="EE">Estonia (et)</option>
-                            <option value="fi" data-lang="fi" data-lang-code="FI">Finland (fi)</option>
-                            <option value="fr" data-lang="fr" data-lang-code="FR">France (fr)</option>
-                            <option value="de" data-lang="de" data-lang-code="DE">Germany (de)</option>
-                            <option value="el" data-lang="el" data-lang-code="GR">Greece (el)</option>
-                            <option value="es" data-lang="es" data-lang-code="GT">Guatemala (es)</option>
-                            <option value="zh_tw" data-lang="zh_tw" data-lang-code="HK">Hong Kong (zh_tw)</option>
-                            <option value="hu" data-lang="hu" data-lang-code="HU">Hungary (hu)</option>
-                            <option value="en" data-lang="en" data-lang-code="IN">India (en)</option>
-                            <option value="id" data-lang="id" data-lang-code="ID">Indonesia (id)</option>
-                            <option value="en" data-lang="en" data-lang-code="IE">Ireland (en)</option>
-                            <option value="iw" data-lang="iw" data-lang-code="IL">Israel (iw)</option>
-                            <option value="ar" data-lang="ar" data-lang-code="IL">Israel (ar)</option>
-                            <option value="it" data-lang="it" data-lang-code="IT">Italy (it)</option>
-                            <option value="ja" data-lang="ja" data-lang-code="JP">Japan (ja)</option>
-                            <option value="ms" data-lang="ms" data-lang-code="MY">Malaysia (ms)</option>
-                            <option value="en" data-lang="en" data-lang-code="MT">Malta (en)</option>
-                            <option value="es" data-lang="es" data-lang-code="MX">Mexico (es)</option>
-                            <option value="nl" data-lang="nl" data-lang-code="NL">Netherlands (nl)</option>
-                            <option value="en" data-lang="en" data-lang-code="NZ">New Zealand (en)</option>
-                            <option value="es" data-lang="es" data-lang-code="NI">Nicaragua (es)</option>
-                            <option value="no" data-lang="no" data-lang-code="NO">Norway (no)</option>
-                            <option value="es" data-lang="es" data-lang-code="PY">Paraguay (es)</option>
-                            <option value="es" data-lang="es" data-lang-code="PE">Peru (es)</option>
-                            <option value="pl" data-lang="pl" data-lang-code="PL">Poland (pl)</option>
-                            <option value="pt" data-lang="pt" data-lang-code="PT">Portugal (pt)</option>
-                            <option value="ro" data-lang="ro" data-lang-code="RO">Romania (ro)</option>
-                            <option value="ru" data-lang="ru" data-lang-code="RU">Russia (ru)</option>
-                            <option value="ar" data-lang="ar" data-lang-code="SA">Saudi Arabia (ar)</option>
-                            <option value="sr" data-lang="sr" data-lang-code="RS">Serbia (sr)</option>
-                            <option value="en" data-lang="en" data-lang-code="SG">Singapore (en)</option>
-                            <option value="sk" data-lang="sk" data-lang-code="SK">Slovakia (sk)</option>
-                            <option value="sl" data-lang="sl" data-lang-code="SI">Slovenia (sl)</option>
-                            <option value="en" data-lang="en" data-lang-code="ZA">South Africa (en)</option>
-                            <option value="es" data-lang="es" data-lang-code="ES">Spain (es)</option>
-                            <option value="en" data-lang="en" data-lang-code="LK">Sri Lanka (en)</option>
-                            <option value="sv" data-lang="sv" data-lang-code="SE">Sweden (sv)</option>
-                            <option value="fr" data-lang="fr" data-lang-code="CH">Switzerland (fr)</option>
-                            <option value="de" data-lang="de" data-lang-code="CH">Switzerland (de)</option>
-                            <option value="zh_tw" data-lang="zh_tw" data-lang-code="TW">Taiwan (zh_tw)</option>
-                            <option value="th" data-lang="th" data-lang-code="TH">Thailand (th)</option>
-                            <option value="ar" data-lang="ar" data-lang-code="TN">Tunisia (ar)</option>
-                            <option value="tr" data-lang="tr" data-lang-code="TR">Turkey (tr)</option>
-                            <option value="uk" data-lang="uk" data-lang-code="UA">Ukraine (uk)</option>
-                            <option value="ru" data-lang="ru" data-lang-code="UA">Ukraine (ru)</option>
-                            <option value="en" data-lang="en" data-lang-code="AE">United Arab Emirates (en)</option>
-                            <option value="ar" data-lang="ar" data-lang-code="AE">United Arab Emirates (ar)</option>
-                            <option value="en" data-lang="en" data-lang-code="GB">United Kingdom (en)</option>
-                            <option value="en" data-lang="en" data-lang-code="US" selected="">United States (en)
-                            </option>
-                            <option value="es" data-lang="es" data-lang-code="UY">Uruguay (es)</option>
-                            <option value="es" data-lang="es" data-lang-code="VE">Venezuela (es)</option>
-                            <option value="vi" data-lang="vi" data-lang-code="VN">Vietnam (vi)</option>
-                        </select>
+                    <div class="xagio-margin-top-medium" style="display: none">
+
+                        <div class="xagio-flex-even-columns xagio-flex-gap-medium">
+
+                            <div>
+
+                                <p class="slider-label">Filter results to only contain keyword below</p>
+                                <div class="xagio-slider-container xagio-slider-with-grid">
+                                    <input type="hidden" name="keyword_contain" id="keyword_contain" value="1"/>
+                                    <div class="xagio-slider-frame">
+                                        <span class="xagio-slider-button on" data-element="keyword_contain"></span>
+                                    </div>
+                                    <input type="text" class="xagio-input-text-mini main_keyword_contain" value="">
+                                </div>
+
+                            </div>
+                            <div>
+                                <div>
+                                    <p class="slider-label">Location</p>
+                                    <input type="hidden" name="lang_code" id="top-ten-language" value="US"/>
+                                    <select id="top-ten-language-select" name="lang">
+                                        <option value="fr" data-lang="fr" data-lang-code="DZ">Algeria (fr)</option>
+                                        <option value="es" data-lang="es" data-lang-code="AR">Argentina (es)</option>
+                                        <option value="en" data-lang="en" data-lang-code="AU">Australia (en)</option>
+                                        <option value="de" data-lang="de" data-lang-code="AT">Austria (de)</option>
+                                        <option value="bn" data-lang="bn" data-lang-code="BD">Bangladesh (bn)</option>
+                                        <option value="fr" data-lang="fr" data-lang-code="BE">Belgium (fr)</option>
+                                        <option value="nl" data-lang="nl" data-lang-code="BE">Belgium (nl)</option>
+                                        <option value="es" data-lang="es" data-lang-code="BO">Bolivia (es)</option>
+                                        <option value="pt" data-lang="pt" data-lang-code="BR">Brazil (pt)</option>
+                                        <option value="bg" data-lang="bg" data-lang-code="BG">Bulgaria (bg)</option>
+                                        <option value="en" data-lang="en" data-lang-code="CA">Canada (en)</option>
+                                        <option value="es" data-lang="es" data-lang-code="CL">Chile (es)</option>
+                                        <option value="es" data-lang="es" data-lang-code="CO">Colombia (es)</option>
+                                        <option value="es" data-lang="es" data-lang-code="CR">Costa Rica (es)</option>
+                                        <option value="hr" data-lang="hr" data-lang-code="HR">Croatia (hr)</option>
+                                        <option value="cs" data-lang="cs" data-lang-code="CZ">Czechia (cs)</option>
+                                        <option value="da" data-lang="da" data-lang-code="DK">Denmark (da)</option>
+                                        <option value="es" data-lang="es" data-lang-code="EC">Ecuador (es)</option>
+                                        <option value="ar" data-lang="ar" data-lang-code="EG">Egypt (ar)</option>
+                                        <option value="es" data-lang="es" data-lang-code="SV">El Salvador (es)</option>
+                                        <option value="et" data-lang="et" data-lang-code="EE">Estonia (et)</option>
+                                        <option value="fi" data-lang="fi" data-lang-code="FI">Finland (fi)</option>
+                                        <option value="fr" data-lang="fr" data-lang-code="FR">France (fr)</option>
+                                        <option value="de" data-lang="de" data-lang-code="DE">Germany (de)</option>
+                                        <option value="el" data-lang="el" data-lang-code="GR">Greece (el)</option>
+                                        <option value="es" data-lang="es" data-lang-code="GT">Guatemala (es)</option>
+                                        <option value="zh_tw" data-lang="zh_tw" data-lang-code="HK">Hong Kong (zh_tw)
+                                        </option>
+                                        <option value="hu" data-lang="hu" data-lang-code="HU">Hungary (hu)</option>
+                                        <option value="en" data-lang="en" data-lang-code="IN">India (en)</option>
+                                        <option value="id" data-lang="id" data-lang-code="ID">Indonesia (id)</option>
+                                        <option value="en" data-lang="en" data-lang-code="IE">Ireland (en)</option>
+                                        <option value="iw" data-lang="iw" data-lang-code="IL">Israel (iw)</option>
+                                        <option value="ar" data-lang="ar" data-lang-code="IL">Israel (ar)</option>
+                                        <option value="it" data-lang="it" data-lang-code="IT">Italy (it)</option>
+                                        <option value="ja" data-lang="ja" data-lang-code="JP">Japan (ja)</option>
+                                        <option value="ms" data-lang="ms" data-lang-code="MY">Malaysia (ms)</option>
+                                        <option value="en" data-lang="en" data-lang-code="MT">Malta (en)</option>
+                                        <option value="es" data-lang="es" data-lang-code="MX">Mexico (es)</option>
+                                        <option value="nl" data-lang="nl" data-lang-code="NL">Netherlands (nl)</option>
+                                        <option value="en" data-lang="en" data-lang-code="NZ">New Zealand (en)</option>
+                                        <option value="es" data-lang="es" data-lang-code="NI">Nicaragua (es)</option>
+                                        <option value="no" data-lang="no" data-lang-code="NO">Norway (no)</option>
+                                        <option value="es" data-lang="es" data-lang-code="PY">Paraguay (es)</option>
+                                        <option value="es" data-lang="es" data-lang-code="PE">Peru (es)</option>
+                                        <option value="pl" data-lang="pl" data-lang-code="PL">Poland (pl)</option>
+                                        <option value="pt" data-lang="pt" data-lang-code="PT">Portugal (pt)</option>
+                                        <option value="ro" data-lang="ro" data-lang-code="RO">Romania (ro)</option>
+                                        <option value="ru" data-lang="ru" data-lang-code="RU">Russia (ru)</option>
+                                        <option value="ar" data-lang="ar" data-lang-code="SA">Saudi Arabia (ar)</option>
+                                        <option value="sr" data-lang="sr" data-lang-code="RS">Serbia (sr)</option>
+                                        <option value="en" data-lang="en" data-lang-code="SG">Singapore (en)</option>
+                                        <option value="sk" data-lang="sk" data-lang-code="SK">Slovakia (sk)</option>
+                                        <option value="sl" data-lang="sl" data-lang-code="SI">Slovenia (sl)</option>
+                                        <option value="en" data-lang="en" data-lang-code="ZA">South Africa (en)</option>
+                                        <option value="es" data-lang="es" data-lang-code="ES">Spain (es)</option>
+                                        <option value="en" data-lang="en" data-lang-code="LK">Sri Lanka (en)</option>
+                                        <option value="sv" data-lang="sv" data-lang-code="SE">Sweden (sv)</option>
+                                        <option value="fr" data-lang="fr" data-lang-code="CH">Switzerland (fr)</option>
+                                        <option value="de" data-lang="de" data-lang-code="CH">Switzerland (de)</option>
+                                        <option value="zh_tw" data-lang="zh_tw" data-lang-code="TW">Taiwan (zh_tw)
+                                        </option>
+                                        <option value="th" data-lang="th" data-lang-code="TH">Thailand (th)</option>
+                                        <option value="ar" data-lang="ar" data-lang-code="TN">Tunisia (ar)</option>
+                                        <option value="tr" data-lang="tr" data-lang-code="TR">Turkey (tr)</option>
+                                        <option value="uk" data-lang="uk" data-lang-code="UA">Ukraine (uk)</option>
+                                        <option value="ru" data-lang="ru" data-lang-code="UA">Ukraine (ru)</option>
+                                        <option value="en" data-lang="en" data-lang-code="AE">United Arab Emirates (en)
+                                        </option>
+                                        <option value="ar" data-lang="ar" data-lang-code="AE">United Arab Emirates (ar)
+                                        </option>
+                                        <option value="en" data-lang="en" data-lang-code="GB">United Kingdom (en)
+                                        </option>
+                                        <option value="en" data-lang="en" data-lang-code="US" selected="">United States
+                                            (en)
+                                        </option>
+                                        <option value="es" data-lang="es" data-lang-code="UY">Uruguay (es)</option>
+                                        <option value="es" data-lang="es" data-lang-code="VE">Venezuela (es)</option>
+                                        <option value="vi" data-lang="vi" data-lang-code="VN">Vietnam (vi)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <br>
+
+                        <span class="small-info">
+                            <i class="xagio-icon xagio-icon-info"></i> Unchecking the toggle above may result in Agent producing a lot of keywords and groups unrelated to your specific keyword.
+                        </span>
+
                     </div>
 
                     <div class="top-ten-results xagio-margin-top-large"></div>

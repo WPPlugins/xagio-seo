@@ -6,6 +6,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
 
     class XAGIO_MODEL_OCW
     {
+        public static $timeout = 7200;
 
         public static function initialize()
         {
@@ -193,7 +194,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                             $ocw_steps['data']['wait_started'] = time();
                             update_option('XAGIO_OCW', $ocw_steps);
                         } else {
-                            if (time() - $ocw_steps['data']['wait_started'] >= 1800) {
+                            if (time() - $ocw_steps['data']['wait_started'] >= self::$timeout) {
                                 $ocw_steps['data']['error'] = 'Timeout waiting for Competition Data processing.';
                                 update_option('XAGIO_OCW', $ocw_steps);
                                 return;
@@ -347,7 +348,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                         update_option('XAGIO_OCW', $ocw_steps);
                     } else {
                         // Check if more than 30 minutes have passed.
-                        if (time() - $ocw_steps['data']['wait_started'] >= 1800) {
+                        if (time() - $ocw_steps['data']['wait_started'] >= self::$timeout) {
                             $ocw_steps['data']['error'] = 'Timeout waiting for SEO Suggestions.';
                             update_option('XAGIO_OCW', $ocw_steps);
                         }
@@ -542,7 +543,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                         $ocw_steps['data']['wait_started'] = time();
                         update_option('XAGIO_OCW', $ocw_steps);
                     } else {
-                        if (time() - $ocw_steps['data']['wait_started'] >= 1800) {
+                        if (time() - $ocw_steps['data']['wait_started'] >= self::$timeout) {
                             $ocw_steps['data']['error'] = 'Timeout waiting for Page Content generation.';
                             update_option('XAGIO_OCW', $ocw_steps);
                             return;
@@ -629,7 +630,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                         $ocw_steps['data']['wait_started'] = time();
                         update_option('XAGIO_OCW', $ocw_steps);
                     } else {
-                        if (time() - $ocw_steps['data']['wait_started'] >= 1800) {
+                        if (time() - $ocw_steps['data']['wait_started'] >= self::$timeout) {
                             $ocw_steps['data']['error'] = 'Timeout waiting for Schema generation.';
                             update_option('XAGIO_OCW', $ocw_steps);
                             return;
