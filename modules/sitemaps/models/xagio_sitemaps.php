@@ -49,19 +49,17 @@ if (!class_exists('XAGIO_MODEL_SITEMAPS')) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            if (!isset($_POST['XAGIO_ENABLE_SITEMAPS'], $_POST['XAGIO_SITEMAP_COMPRESSION'], $_POST['XAGIO_CACHE_SITEMAPS'], $_POST['XAGIO_DONT_INDEX_SUBPAGES'])) {
+            if (!isset($_POST['XAGIO_ENABLE_SITEMAPS'], $_POST['XAGIO_SITEMAP_COMPRESSION'], $_POST['XAGIO_CACHE_SITEMAPS'])) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
             $XAGIO_ENABLE_SITEMAPS     = intval($_POST['XAGIO_ENABLE_SITEMAPS']);
             $XAGIO_SITEMAP_COMPRESSION = intval($_POST['XAGIO_SITEMAP_COMPRESSION']);
             $XAGIO_CACHE_SITEMAPS      = intval($_POST['XAGIO_CACHE_SITEMAPS']);
-            $XAGIO_DONT_INDEX_SUBPAGES = intval($_POST['XAGIO_DONT_INDEX_SUBPAGES']);
 
             update_option('XAGIO_ENABLE_SITEMAPS', $XAGIO_ENABLE_SITEMAPS);
             update_option('XAGIO_SITEMAP_COMPRESSION', $XAGIO_SITEMAP_COMPRESSION);
             update_option('XAGIO_CACHE_SITEMAPS', $XAGIO_CACHE_SITEMAPS);
-            update_option('XAGIO_DONT_INDEX_SUBPAGES', $XAGIO_DONT_INDEX_SUBPAGES);
 
             if ($XAGIO_ENABLE_SITEMAPS) {
                 $db_values = get_option("XAGIO_SITEMAP_CONTENT_SETTINGS");
