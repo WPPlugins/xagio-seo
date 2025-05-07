@@ -1587,7 +1587,10 @@ let cf_template = cf_templates[cf_default_template].data;
                         }
                     });
 
-                    $('.ai-wizard-cost-value').html(count_checked * actions.allowances.cost.wizards);
+                    let aiWizardCost = count_checked * actions.allowances.cost.wizards;
+
+                    let output = actions.xagsCostOutput(aiWizardCost);
+                    $('.ai-wizard-cost-label').find('#xagsCost').html(`This action will cost you ${output}`);
 
                     let parsed = actions.parseUrl($(this).val());
                     let path = parsed.prop('pathname');
@@ -2096,6 +2099,23 @@ let cf_template = cf_templates[cf_default_template].data;
             }, 5000);
         },
 
+        initGlobalCloud: function () {
+            let btn = $('.global-wordCloud');
+            $('.xagio-keyword-cloud-global').removeClass('generated').empty();
+            $('.seed-keywords-global').hide();
+            btn.removeClass('open');
+            btn.attr('data-xagio-title', 'Open Global Word Cloud');
+            btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud');
+            $('.xagio-tooltip').remove();
+
+            $('.keywords-action-button').html('Keywords <i class="xagio-icon xagio-icon-arrow-down"></i>');
+            $('.seedKeyword').html('Seed Keywords');
+            selected_seed_keywords = [];
+            $('.seed-keywords-inputs').empty();
+            $('.seed-keywords-panel-start').show();
+            $('.seed-keywords-panel-select').hide();
+        },
+
         wordCountCloud         : function () {
 
             $(document).on('click', '.global-wordCloud', function (e) {
@@ -2115,15 +2135,22 @@ let cf_template = cf_templates[cf_default_template].data;
                         btn.find('i').removeClass().addClass('xagio-icon xagio-icon-cloud');
                         $('.xagio-tooltip').remove();
 
-
                         $('.keywords-action-button').html('Keywords <i class="xagio-icon xagio-icon-arrow-down"></i>');
                         $('.seedKeyword').html('Seed Keywords');
-                        for (let m = 0; m < 15; m++) {
-                            // Remove b tag from keywords
-                            $('.xagio-group').find('.updateKeywords').find('.keywordInput[data-target="keyword"]').each(function () {
-                                $(this).html($(this).html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
-                            });
-                        }
+                        // Remove b tag from keywords
+                        $('.xagio-group').find('.updateKeywords').find('.keywordInput[data-target="keyword"]').each(function () {
+                            $(this).html($(this).html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
+                        });
+                        // remove selected from the table
+                        $('.xagio-group').find('tr.selected').each(function () {
+                            $(this).removeClass('selected');
+                            $(this).find("input.keyword-selection").prop('checked', false);
+                        });
+                        $('.seed-keywords-inputs').empty();
+                        selected_seed_keywords = [];
+
+                        $('.seed-keywords-panel-start').show();
+                        $('.seed-keywords-panel-select').hide();
                         cloudKeyword.toggle();
 
                         setTimeout(function () {
@@ -2802,7 +2829,12 @@ let cf_template = cf_templates[cf_default_template].data;
                     return false;
                 }
 
+                let rank_insert_cost = parseFloat(keywords.length * actions.allowances.cost.rank_insert).toFixed(2);
+                let output = actions.xagsCostOutput(rank_insert_cost);
+
                 let ranking_modal = $('#rankTrackingModal');
+
+                ranking_modal.find('#xagsCost').html(`This action will cost you ${output}`);
 
                 ranking_modal[0].showModal();
 
@@ -3863,6 +3895,25 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
+
+        xagsCostOutput: function (cost) {
+            let xReview = parseFloat(actions.allowances.xags_allowance.find('.value').html().trim());
+            let xBank = parseFloat(actions.allowances.xags.find('.value').html().trim());
+
+            let output = "";
+            if (cost <= xReview) {
+                output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xRenew.png" alt="xRenew"/><span>${cost}</span></div>`;
+            } else if (xReview == 0) {
+                output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xBanks.png" alt="xBanks"/><span>${cost}</span></div>`;
+            } else if (xBank > cost) {
+                let remaining_cost = parseFloat(cost - xReview).toFixed(2);
+
+                output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xRenew.png" alt="xRenew"/><span>${xReview}</span></div> and <div><img class="xags" src="${siteUrl}/assets/img/logos/xBanks.png" alt="xBanks"/><span>${remaining_cost}</span></div>`;
+            }
+
+            return output;
+        },
+
         refreshXags                 : function () {
             $.post(xagio_data.wp_post, 'action=xagio_refreshXags', function (d) {
                 if (d.status == 'error') {
@@ -3879,12 +3930,16 @@ let cf_template = cf_templates[cf_default_template].data;
                     } else {
                         actions.allowances.xags.find('.value').html(0);
                         actions.allowances.xags.hide();
+                        $('.xags-divider').hide();
+
                     }
                     actions.allowances.cost = d.data.xags_cost;
                     actions.allowances.xags_total = d.data.xags_total;
 
-                    $("#auditWebsiteInternalForm").find("#auditCostImport").text(actions.allowances.cost.audits);
-                    $("#auditWebsiteForm").find("#auditCost").text(actions.allowances.cost.audits);
+                    let output = actions.xagsCostOutput(actions.allowances.cost.audits);
+
+                    $("#auditWebsiteInternalForm").find("#xagsCost").html(`This action will cost you ${output}`);
+                    $("#auditWebsiteForm").find("#xagsCost").html(`This action will cost you ${output}`);
                 }
             });
         },
@@ -4088,41 +4143,9 @@ let cf_template = cf_templates[cf_default_template].data;
             vol_cpc_modal.find('.keyword_competition_cost_text').hide();
             vol_cpc_modal.find('.keyword_volume_cost').html(vol_cpc_cost);
 
-            let current_volume_credits = parseFloat(actions.allowances.xags_allowance.find('.value').html()) +
-                                         parseFloat(actions.allowances.xags.find('.value').html());
-
-            let credits_left = (current_volume_credits - vol_cpc_cost).toFixed(2);
-            let total_percent = current_volume_credits * 100 / current_volume_credits;
-            let deduct_percent = (actions.allowances.xags_total - (current_volume_credits - vol_cpc_cost)) * 100 /
-                                 actions.allowances.xags_total;
-            let diff = (total_percent - deduct_percent) * 100 / total_percent;
-
-            if (total_percent < 23) total_percent = 23;
-
-            let max = 74;
-            if (vol_cpc_cost < 10) {
-                max = 88;
-            } else if (vol_cpc_cost < 100) {
-                max = 85;
-            }
-
-            if (diff < 22) diff = 22;
-            if (diff > max) diff = max;
-
-            if (credits_left <= 0) {
-                credits_left = '< 0';
-                diff = 0;
-            }
-
-            let vol_left_per = credits_left * 100 / current_volume_credits;
-            let progress_color = '#1dbf6a';
-            if (vol_left_per < 50) progress_color = '#fcb963';
-            if (vol_left_per < 25) progress_color = '#fb1f36';
-
-            vol_cpc_modal.find('.progress-keywords-volume').css('width', total_percent +
-                                                                         '%').html(`<span>${credits_left}</span><span>-${vol_cpc_cost}</span>`);
-            vol_cpc_modal.find('.progress-keywords-volume').css('background', `linear-gradient(to right, ${progress_color} ${diff}%, #fb1f36 0%)`);
-            vol_cpc_modal.find('.progress-keywords-volume').next().find('span').html(current_volume_credits);
+            let output = actions.xagsCostOutput(vol_cpc_cost);
+            // Apply price on Modal
+            vol_cpc_modal.find('#xagsCost').html(`This action will cost you ${output}`);
 
             vol_cpc_modal[0].showModal();
         },
@@ -4543,43 +4566,9 @@ let cf_template = cf_templates[cf_default_template].data;
             let competition_cost = keywords.length * actions.allowances.cost.comp;
             competition_cost = competition_cost.toFixed(2);
 
-            let current_scraping_credits = parseFloat(actions.allowances.xags_allowance.find('.value').html()) +
-                                           parseFloat(actions.allowances.xags.find('.value').html());
-            current_scraping_credits = current_scraping_credits.toFixed(2);
-            let credits_left = current_scraping_credits - competition_cost;
-            credits_left = credits_left.toFixed(2);
-            let total_percent = current_scraping_credits * 100 / current_scraping_credits;
-            let deduct_percent = (actions.allowances.xags_total - (current_scraping_credits - competition_cost)) * 100 /
-                                 actions.allowances.xags_total;
-            let diff = (total_percent - deduct_percent) * 100 / total_percent;
-
-            if (total_percent < 15) total_percent = 15;
-
-            let max = 92;
-            if (competition_cost < 10) {
-                max = 95;
-            } else if (competition_cost < 100) {
-                max = 94;
-            }
-
-            if (diff < 6) diff = 6;
-            if (diff > max) diff = max;
-
-            if (credits_left <= 0) {
-                credits_left = '< 0';
-                diff = 0;
-            }
-
-            let vol_left_per = credits_left * 100 / actions.allowances.xags_total;
-            let progress_color = '#1acb87';
-            if (vol_left_per < 50) progress_color = '#f28e36';
-            if (vol_left_per < 25) progress_color = '#fd1f36';
-
-            competition_modal.find('.keyword_competition_cost').html(competition_cost);
-            competition_modal.find('.progress-keywords-scrape').css('width', total_percent +
-                                                                             '%').html(`<span>${credits_left}</span><span>-${competition_cost}</span>`);
-            competition_modal.find('.progress-keywords-scrape').css('background', `linear-gradient(to right, ${progress_color} ${diff}%, #fd1f36 0%)`);
-            competition_modal.find('.progress-keywords-scrape').next().find('span').html(current_scraping_credits);
+            let output = actions.xagsCostOutput(competition_cost);
+            // Apply price on Modal
+            competition_modal.find('#xagsCost').html(`This action will cost you ${output}`);
 
             competition_modal[0].showModal();
         },
@@ -7103,6 +7092,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 $('.logo-paragraph.uk-block-xagio').slideUp();
                 actions.importKeywordPlanner();
                 actions.loadProjectManually(button);
+                actions.initGlobalCloud();
             });
         },
         duplicateProject    : function () {
@@ -7617,8 +7607,10 @@ let cf_template = cf_templates[cf_default_template].data;
                                     );
                                     $kwElem.html(newHtml);
                                     const tr = $kwElem.closest(".ui-sortable-handle");
-                                    tr.find("input.keyword-selection").prop('checked', false);
-                                    tr.removeClass("selected");
+                                    if($kwElem.find('b').length < 1) {
+                                        tr.find("input.keyword-selection").prop('checked', false);
+                                        tr.removeClass("selected");
+                                    }
                                 });
 
                                 // If the clicked word is now highlighted, add highlighting and update seed form containers

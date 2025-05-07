@@ -16,22 +16,30 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 ?>
+
+<script>
+    let siteUrl = '<?php echo esc_url(XAGIO_URL); ?>';
+</script>
+
 <div class="xagio-main-header xagio-main-header-big-gaps">
     <img class="logo-image repo-xagio" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logo-xagio.webp"/>
     <h2 class="logo-title logo-title-big">
         Niche Hunter
     </h2>
     <div class="xagio-header-actions-in-project">
-        <div class="xagio-credits">
-            <ul>
-                <li id="xags-allowance" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
-                    <img class="xags" src="<?php echo esc_url(plugins_url('xagio-seo/assets/img/xrenew_white.png')); ?>"/> <span class="value"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i></span>
-                </li>
-                <li id="xags" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
-                    <img class="xags" src="<?php echo esc_url(plugins_url('xagio-seo/assets/img/xbank_white.png')); ?>"/> <span class="value"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i></span>
-                </li>
-            </ul>
 
+        <div class="xags-container">
+            <div class="xags-item xrenew" id="xags-allowance" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
+                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
+                     class="xags-icon">
+                <span class="value">0</span>
+            </div>
+            <span class="xags-divider"></span>
+            <div class="xags-item xbanks" id="xags" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
+                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
+                     class="xags-icon">
+                <span class="value">0</span>
+            </div>
         </div>
 
         <?php if(XAGIO_CONNECTED) { ?>

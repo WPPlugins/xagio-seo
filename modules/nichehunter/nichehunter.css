@@ -182,27 +182,6 @@ span.history-date {
 .xagio-header-actions-in-project {
     display: flex;
     gap: var(--xagio-gap-small);
-    align-items: center;
-}
-.xagio-credits > ul {
-    padding: 0;
-    display: flex;
-    gap: var(--xagio-gap-small);
-    margin: 0;
-}
-.xagio-credits > ul > li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-    background: #383ee2;
-    color: white;
-    padding: 10px 23px;
-    border-radius: 100vh;
-    font-weight: bold;
-}
-.xagio-credits {
-    margin-right: 10px;
 }
 .loading-niche-keywords {
     text-align: center;
@@ -361,4 +340,24 @@ a.xagio-button.xagio-button-warning:hover {
 
 .niche-tlds-settings span.select2.select2-container.select2-container--default {
     padding: 6px 25px !important;
+}
+
+.niche_hunter_cost_modal .modal-label {
+    margin: 0;
+    display: flex !important;
+    align-items: center;
+    gap: 4px;
+    color: #000000;
+}
+
+.niche_hunter_cost_modal .modal-label div {
+    background: rgba(25, 68, 118, 0.07);
+    border-radius: 5px;
+    padding: 3px 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.niche_hunter_cost_modal .modal-label div span {
+    font-weight: 600;
 }

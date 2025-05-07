@@ -447,22 +447,6 @@ input.select-website {
     color: #bbbbbb;
 }
 
-.ai-wizard-cost-label {
-    background: var(--color-xagio-blue-gradient);
-    color: white;
-    padding: 12px 30px;
-    border-radius: 10px;
-    font-size: 15px;
-}
-
-.ai-wizard-cost-label {
-    background: var(--color-xagio-blue-gradient);
-    color: white;
-    padding: 12px 30px;
-    border-radius: 10px;
-    font-size: 15px;
-}
-
 .top-ten-result input.select-website:before {
     width: 26px !important;
     height: 26px !important;
@@ -1334,35 +1318,6 @@ form#seedPanelForm {
 .xags-container-heading {
     display: flex;
     gap: 15px;
-}
-
-.xags-container {
-    display: flex;
-    align-items: center;
-    background: #f2f4f8;
-    border-radius: 10px;
-    padding: 4px 10px;
-    font-weight: bold;
-    color: #111;
-    gap: 10px;
-}
-
-.xags-item {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-    font-size: 15px;
-}
-
-.xags-divider {
-    color: #999;
-    border-left: 1px solid #babec1;
-    width: 0;
-    height: 25px;
-}
-
-.xags-icon {
-    width: 21px;
 }
 
 span.no-keywords-results {

@@ -917,6 +917,8 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             self::clearElementorCache();
 
             if ($status) {
+                // Ensure Hello Elementor theme is installed and activated
+                self::ensureHelloElementorTheme();
                 // Elementor is already installed—return its status.
                 xagio_json('success', 'Elementor is already installed.', [
                     'installed' => true,
@@ -959,11 +961,43 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 xagio_json('error', 'Elementor activation failed: ' . $activate->get_error_message());
             }
 
+            // Ensure Hello Elementor theme is installed and activated
+            self::ensureHelloElementorTheme();
+
             // Return success response.
             xagio_json('success', 'Elementor installed and activated successfully.', [
                 'installed' => true,
                 'version'   => 'free',
             ]);
+        }
+
+        private static function ensureHelloElementorTheme()
+        {
+            $theme_slug = 'hello-elementor';
+
+            // Check if theme is already installed
+            if (!wp_get_theme($theme_slug)->exists()) {
+                include_once ABSPATH . 'wp-admin/includes/theme-install.php';
+                include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+                $api = themes_api('theme_information', ['slug' => $theme_slug, 'fields' => ['sections' => false]]);
+                if (is_wp_error($api)) {
+                    xagio_json('error', 'Failed to retrieve Hello Elementor theme info.');
+                }
+
+                $skin     = new Xagio_Silent_Upgrader_Skin();
+                $upgrader = new Theme_Upgrader($skin);
+                $result   = $upgrader->install($api->download_link);
+
+                if (is_wp_error($result)) {
+                    xagio_json('error', 'Hello Elementor theme installation failed: ' . $result->get_error_message());
+                }
+            }
+
+            // Activate theme if not already active
+            if (get_stylesheet() !== $theme_slug) {
+                switch_theme($theme_slug);
+            }
         }
 
         // Function to extract specified fields into a flat array.

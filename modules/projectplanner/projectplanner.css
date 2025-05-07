@@ -3784,27 +3784,6 @@ button.xagio-button.xagio-button-primary.xagio-action-button.uk-form-select {
 .xagio-header-actions-in-project {
     display: flex;
     gap: var(--xagio-gap-small);
-    align-items: center;
-}
-.xagio-credits > ul {
-    padding: 0;
-    display: flex;
-    gap: var(--xagio-gap-small);
-    margin: 0;
-}
-.xagio-credits > ul > li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
-    background: #383ee2;
-    color: white;
-    padding: 10px 23px;
-    border-radius: 100vh;
-    font-weight: bold;
-}
-.xagio-credits {
-    margin-right: 10px;
 }
 h1.project-name {
     font-size: 23px;
@@ -4258,23 +4237,8 @@ ul.migration-list {
     margin-left: 20px;
 }
 
-.ai-wizard-cost-label {
-    background: var(--color-xagio-blue-gradient);
-    color: white;
-    padding: 12px 30px;
-    border-radius: 10px;
-    font-size: 15px;
-}
-
-.modal-audit-cost {
-    color: #545454;
-    font-size: var(--xagio-main-info-font-size);
-    display: flex;
-    align-items: center;
-}
-.modal-audit-cost p {
-    margin: 0;
-    font-size: var(--xagio-main-info-font-size);
+.ai-wizard-cost-label #xagsCost div {
+    padding: 6px 8px;
 }
 
 .cf-actions-holder h2 {

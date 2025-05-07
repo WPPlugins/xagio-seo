@@ -32,6 +32,10 @@ $ocw_steps = get_option('XAGIO_OCW', [
 $admin_email = get_option('admin_email');
 ?>
 
+<script>
+    let siteUrl = '<?php echo esc_url(XAGIO_URL); ?>';
+</script>
+
 <div class="ocw">
 
     <div class="ocw-start">
@@ -1644,8 +1648,15 @@ $admin_email = get_option('admin_email');
                 </div>
 
                 <div class="ai-wizard-buttons ai-wizard-sticky-buttons">
-                    <div class="ai-wizard-cost-label" style="display: none;">Cost: <span
-                                class="ai-wizard-cost-value">0</span> XAGS
+                    <div class="ai-wizard-cost-label" style="display: none;">
+                        <div class="xag-cost-container xagio-flex-gap-small">
+                            <i class="xagio-icon xagio-icon-info"></i>
+                            <div id="xagsCost">This action will cost you
+                                <div>
+                                    <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR" class="xags-icon"><span>0</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="xagio-flex xagio-flex-gap-medium">
                         <a href="#" class="xagio-button xagio-button-outline prev-step-2"><i

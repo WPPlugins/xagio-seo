@@ -556,6 +556,7 @@ let NICHE_HUNTER_COST = "";
                         actions.allowances.xags.find('.value').html(parseFloat(d.data['xags']).toFixed(2));
                     } else {
                         actions.allowances.xags.hide();
+                        $('.xags-divider').hide();
                     }
 
                     actions.allowances.xags_total = d.data['xags_total'];
@@ -668,7 +669,21 @@ let NICHE_HUNTER_COST = "";
 
                 btn.disable();
 
-                xagioModal("Are you sure?", `This action will cost you ${NICHE_HUNTER_COST} XAGS`, function (yes) {
+                let xReview = parseFloat(actions.allowances.xags_allowance.find('.value').html().trim());
+                let xBank = parseFloat(actions.allowances.xags.find('.value').html().trim());
+
+                let output = "";
+                if (NICHE_HUNTER_COST <= xReview) {
+                    output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xRenew.png" alt="xRenew"/><span>${NICHE_HUNTER_COST}</span></div>`;
+                } else if (xReview == 0) {
+                    output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xBanks.png" alt="xBanks"/><span>${NICHE_HUNTER_COST}</span></div>`;
+                } else if (xBank > NICHE_HUNTER_COST) {
+                    let remaining_cost = parseFloat(NICHE_HUNTER_COST - xReview).toFixed(2);
+
+                    output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xRenew.png" alt="xRenew"/><span>${xReview}</span></div> and <div><img class="xags" src="${siteUrl}/assets/img/logos/xBanks.png" alt="xBanks"/><span>${remaining_cost}</span></div>`;
+                }
+
+                xagioModal("Are you sure?", `<i class="xagio-icon xagio-icon-info"></i> This action will cost you ${output}. Do you want to continue?`, function (yes) {
                     if (yes) {
                         $.post(xagio_data.wp_post, `${data}&filters[language]=${language}`, function (d) {
 
@@ -692,7 +707,7 @@ let NICHE_HUNTER_COST = "";
                     } else {
                         btn.disable();
                     }
-                })
+                }, 'niche_hunter_cost_modal')
             });
         },
         loadTable           : function (data, language) {

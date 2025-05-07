@@ -298,6 +298,23 @@
 
             }
         },
+        xagsCostOutput: function (cost) {
+            let xReview = parseFloat(actions.allowances.xags_allowance.find('.value').html().trim());
+            let xBank = parseFloat(actions.allowances.xags.find('.value').html().trim());
+
+            let output = "";
+            if (cost <= xReview) {
+                output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xRenew.png" alt="xRenew"/><span>${cost}</span></div>`;
+            } else if (xReview == 0) {
+                output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xBanks.png" alt="xBanks"/><span>${cost}</span></div>`;
+            } else if (xBank > cost) {
+                let remaining_cost = parseFloat(cost - xReview).toFixed(2);
+
+                output = `<div><img class="xags" src="${siteUrl}/assets/img/logos/xRenew.png" alt="xRenew"/><span>${xReview}</span></div> and <div><img class="xags" src="${siteUrl}/assets/img/logos/xBanks.png" alt="xBanks"/><span>${remaining_cost}</span></div>`;
+            }
+
+            return output;
+        },
         loadProjectEvents                        : function () {
             // init Masonry
             $grid = $('.data').masonry({
@@ -403,7 +420,10 @@
                     }
                 });
 
-                $('.ai-wizard-cost-value').html(count_checked * actions.allowances.cost.wizards);
+                let aiWizardCost = count_checked * actions.allowances.cost.wizards;
+
+                let output = actions.xagsCostOutput(aiWizardCost);
+                $('.ai-wizard-cost-label').find('#xagsCost').html(`This action will cost you ${output}`);
 
                 let parsed = actions.parseUrl($(this).val());
                 let path = parsed.prop('pathname');
@@ -669,7 +689,10 @@
                         html += website_row.html();
                     }
 
-                    $('.ai-wizard-cost-value').html(count_checked * actions.allowances.cost.wizards);
+                    let aiWizardCost = count_checked * actions.allowances.cost.wizards;
+
+                    let output = actions.xagsCostOutput(aiWizardCost);
+                    $('.ai-wizard-cost-label').find('#xagsCost').html(`This action will cost you ${output}`);
 
                     let pagination = '<div class="top-ten-pagination">';
                     for (let i = 0; i < pages.length; i++) {

@@ -9,8 +9,8 @@ function xagioConnectModal() {
     });
 }
 
-function xagioModal(title = "Confirm", message, callback = false) {
-    let dialog = jQuery('<dialog class="xagio-modal">');
+function xagioModal(title = "Confirm", message, callback = false, additionalClass = "") {
+    let dialog = jQuery(`<dialog class="xagio-modal ${additionalClass}">`);
 
 
     dialog.html(`<div class="xagio-modal-header">

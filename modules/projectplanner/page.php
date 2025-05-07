@@ -23,23 +23,31 @@ $ai_wizard_location = get_option('XAGIO_LOCATION_DEFAULT_AI_LOCATION');
 $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 ?>
 
+<script>
+    let siteUrl = '<?php echo esc_url(XAGIO_URL); ?>';
+</script>
+
 <div class="xagio-main-header">
     <img class="logo-image repo-xagio" src="<?php echo  esc_url(XAGIO_URL); ?>assets/img/logo-xagio.webp"/>
     <h2 class="logo-title logo-title-big">
         Project Planner
     </h2>
     <div class="xagio-header-actions-in-project" style="display: none">
-        <div class="xagio-credits">
-            <ul>
-                <li id="xags-allowance" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
-                    <img class="xags" src="<?php echo esc_url(plugins_url('xagio-seo/assets/img/xrenew_white.png')); ?>"/> <span class="value"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i></span>
-                </li>
-                <li id="xags" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
-                    <img class="xags" src="<?php echo esc_url(plugins_url('xagio-seo/assets/img/xbank_white.png')); ?>"/> <span class="value"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i></span>
-                </li>
-            </ul>
 
+        <div class="xags-container">
+            <div class="xags-item xrenew" id="xags-allowance" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
+                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
+                     class="xags-icon">
+                <span class="value">0</span>
+            </div>
+            <span class="xags-divider"></span>
+            <div class="xags-item xbanks" id="xags" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
+                <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
+                     class="xags-icon">
+                <span class="value">0</span>
+            </div>
         </div>
+
         <?php if(XAGIO_CONNECTED) { ?>
             <a href="https://xagio.com/store/" target="_blank" class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i> Buy XAGS</a>
         <?php } else { ?>
@@ -1829,7 +1837,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                     </div>
                 </div>
 
-                <div class="xagio-flex xagio-flex-gap-large xagio-flex-align-top xagio-flex-wrap xagio-margin-top-medium">
+                <div class="xagio-2-column-30-70-grid xagio-flex-gap-large xagio-flex-align-top xagio-flex-wrap xagio-margin-top-medium">
                     <div>
                         <label class="modal-label">Exact Match URL <i class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip data-xagio-title="If this option is enabled we will pull keywords only from exact match URL"></i></label>
                         <div class="xagio-slider-container">
@@ -1895,11 +1903,11 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                     <input type="checkbox" name="ignore_local" class="xagio-input-checkbox" value="on" id="auditWebsite_ignoreLocal"/>
                 </div>
 
-                <div class="xagio-flex-space-between xagio-flex-gap-medium xagio-margin-top-medium">
+                <div class="xagio-flex-space-between xagio-flex-gap-medium xagio-margin-top-medium xagio-flex-even-columns">
                     <div class="modal-audit-cost xagio-flex-gap-small">
-                        <i class="xagio-icon xagio-icon-info"></i> <p>This action will cost you <span id="auditCost"></span> XAGS</p>
+                        <i class="xagio-icon xagio-icon-info"></i> <div id="xagsCost"></div>
                     </div>
-                    <div class="xagio-flex-row xagio-flex-gap-medium">
+                    <div class="xagio-flex-right xagio-flex-gap-medium">
                         <button class="xagio-button xagio-button-outline" type="button" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
                         <button class="xagio-button xagio-button-primary auditWebsiteBtn" type="submit" ><i class="xagio-icon xagio-icon-magnifying-glass-chart"></i> Run Audit</button>
                     </div>
@@ -2031,11 +2039,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                 </div>
             </div>
 
-            <div class="xagio-flex-space-between xagio-flex-gap-medium xagio-margin-top-medium">
+            <div class="xagio-flex-space-between xagio-flex-gap-medium xagio-margin-top-medium xagio-flex-even-columns">
                 <div class="modal-audit-cost xagio-flex-gap-small">
-                    <i class="xagio-icon xagio-icon-info"></i> <p>This action will cost you <span id="auditCostImport"></span> XAGS</p>
+                    <i class="xagio-icon xagio-icon-info"></i>
+                    <div id="xagsCost"></div>
                 </div>
-                <div class="xagio-flex-row xagio-flex-gap-medium">
+                <div class="xagio-flex-right xagio-flex-gap-medium">
                     <button class="xagio-button xagio-button-outline" type="button" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
                     <button class="xagio-button xagio-button-primary auditWebsiteBtn" type="submit"><i class="xagio-icon xagio-icon-magnifying-glass-chart"></i> Import</button>
                 </div>
@@ -2386,15 +2395,9 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                 </div>
             </div>
 
-            <div class="xagio-alert xagio-alert-primary xagio-margin-top-medium">
-                <p class="keyword_competition_cost_text"><i class="xagio-icon xagio-icon-info"></i> XAGS: <span class="keyword_competition_cost">-</span></p>
-                <div class="progress">
-                    <div class="progress-bar progress-keywords-scrape" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
-                    <div class="progress-value"><span>∞ / ∞</span></div>
-                </div>
-            </div>
-
-            <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-large">
+            <div class="xag-cost-container xagio-flex-gap-small xagio-margin-top-medium">
+                <i class="xagio-icon xagio-icon-info"></i>
+                <div id="xagsCost"></div>
             </div>
 
             <div class="xagio-flex-space-between xagio-flex-gap-medium xagio-margin-top-large">
@@ -2732,12 +2735,9 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                 </div>
             </div>
 
-            <div class="xagio-alert xagio-alert-primary xagio-margin-top-medium">
-                <p class="keyword_volume_cost_text"><i class="xagio-icon xagio-icon-info"></i> XAGS: <span class="keyword_volume_cost">-</span></p>
-                <div class="progress">
-                    <div class="progress-bar progress-keywords-volume" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
-                    <div class="progress-value"><span>∞ / ∞</span></div>
-                </div>
+            <div class="xag-cost-container xagio-flex-gap-small xagio-margin-top-medium">
+                <i class="xagio-icon xagio-icon-info"></i>
+                <div id="xagsCost"></div>
             </div>
 
             <div class="xagio-flex-space-between xagio-flex-gap-medium xagio-margin-top-large">
@@ -2769,7 +2769,6 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         <form id="rankTrackingForm">
             <input type="hidden" name="keywords" id="keywords">
 
-            <div class="xagio-flex-even-columns xagio-flex-gap-medium">
                 <div class="rank-tracking-modal-se">
                     <label class="modal-label" for="search_engine">Select Engine</label>
                     <select id="search_engine" class="xagio-input-select xagio-input-select-gray" multiple="" name="search_engine[]">
@@ -3765,6 +3764,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         <option value="371">google.co.zw (Zimbabwe/Zulu)</option>
                     </select>
                 </div>
+            <div class="xagio-flex-even-columns xagio-flex-gap-medium xagio-margin-top-medium">
                 <div>
                     <label class="modal-label" for="search_country">Country</label>
                     <select id="search_country" class="xagio-input-select xagio-input-select-gray" name="search_country">
@@ -3909,7 +3909,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         <option value="2499" data-countrycode="ME">Montenegro</option>
                         <option value="2500" data-countrycode="MS">Montserrat</option>
                         <option value="2504" data-countrycode="MA">Morocco</option>
-                        <option value="2508" data-countrycode="MZ">Mozambique</option> 
+                        <option value="2508" data-countrycode="MZ">Mozambique</option>
                         <option value="2512" data-countrycode="OM">Oman</option>
                         <option value="2516" data-countrycode="NA">Namibia</option>
                         <option value="2520" data-countrycode="NR">Nauru</option>
@@ -4009,6 +4009,8 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         <option value="2887" data-countrycode="YE">Yemen</option>
                         <option value="2894" data-countrycode="ZM">Zambia</option>
                     </select>
+                </div>
+                <div>
                     <label class="modal-label" for="search_location">Location <i class="xagio-icon xagio-icon-sync xagio-icon-spin" id="loading_cities" style="display:none;"></i></label>
                     <select id="search_location" class="xagio-input-select xagio-input-select-gray" name="search_location" data-default="<?php echo esc_html(get_option('XAGIO_LOCATION_DEFAULT_CITY')); ?>">
                         <option value=""> Select a City</option>
@@ -4016,10 +4018,18 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                 </div>
             </div>
 
-            <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-large">
-                <button class="xagio-button xagio-button-outline" data-xagio-close-modal type="button"><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
-                <button class="xagio-button xagio-button-primary submitKeywords" type="submit"><i class="xagio-icon xagio-icon-check"></i> Submit Keywords to Rank Tracker</button>
+            <div class="xagio-flex-row xagio-margin-top-large">
+                <div class="xag-cost-container xagio-flex-gap-small">
+                    <i class="xagio-icon xagio-icon-info"></i>
+                    <div id="xagsCost"></div>
+                </div>
+
+                <div class="xagio-flex-right xagio-flex-gap-medium">
+                    <button class="xagio-button xagio-button-outline" data-xagio-close-modal type="button"><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+                    <button class="xagio-button xagio-button-primary submitKeywords" type="submit"><i class="xagio-icon xagio-icon-check"></i> Submit Keywords to Rank Tracker</button>
+                </div>
             </div>
+
         </form>
     </div>
 
@@ -5612,7 +5622,16 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                 </div>
 
                                 <div class="ai-wizard-buttons ai-wizard-sticky-buttons">
-                                    <div class="ai-wizard-cost-label" style="display: none;">Cost: <span class="ai-wizard-cost-value">0</span> XAGS</div>
+                                    <div class="ai-wizard-cost-label" style="display: none;">
+                                        <div class="xag-cost-container xagio-flex-gap-small">
+                                            <i class="xagio-icon xagio-icon-info"></i>
+                                            <div id="xagsCost">This action will cost you
+                                                <div>
+                                                    <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR" class="xags-icon"><span>0</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div class="xagio-flex xagio-flex-gap-medium">
                                         <a href="#" class="xagio-button xagio-button-outline prev-step"><i class="xagio-icon xagio-icon-close"></i> Cancel</a>
                                         <a href="#" class="xagio-button xagio-button-primary finish"><i class="xagio-icon xagio-icon-check"></i> Finish</a>
