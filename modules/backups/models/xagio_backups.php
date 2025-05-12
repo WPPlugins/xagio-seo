@@ -1114,6 +1114,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $backupFolder = XAGIO_PATH . "/backups";
             if (!$wp_filesystem->is_dir($backupFolder)) {
                 $wp_filesystem->mkdir($backupFolder);
+                xagio_file_put_contents($backupFolder . '/index.html', 'Access Denied');
             }
 
             // Create Backup Name (both folder and file name)
@@ -2190,6 +2191,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             if (!file_exists($backupFolder)) {
                 xagio_mkdir($backupFolder);
+                xagio_file_put_contents($backupFolder . '/index.html', 'Access Denied');
             }
 
             // WordPress Directory
@@ -2314,6 +2316,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $backupFolder = XAGIO_PATH . "/backups";
                 if (!file_exists($backupFolder)) {
                     xagio_mkdir($backupFolder);
+                    xagio_file_put_contents($backupFolder . '/index.html', 'Access Denied');
                 }
 
                 // WordPress Directory and Backup Names
