@@ -201,13 +201,13 @@ $admin_email = get_option('admin_email');
                     <div class="xags-container-heading">
 
                         <div class="xags-container">
-                            <div class="xags-item xrenew">
+                            <div class="xags-item xrenew" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
                                      class="xags-icon">
                                 <span class="value">0</span>
                             </div>
                             <span class="xags-divider"></span>
-                            <div class="xags-item xbanks">
+                            <div class="xags-item xbanks" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
                                      class="xags-icon">
                                 <span class="value">0</span>
@@ -224,17 +224,20 @@ $admin_email = get_option('admin_email');
 
                 <div class="step-body">
 
-                    <div class="step-text">
-                        In what <b class="with-underscore">City</b> is your Business located at?
-                    </div>
+                    <div class="keyword-research-local">
+                        <div class="step-text">
+                            In what <b class="with-underscore">City</b> is your Business located at?
+                        </div>
 
-                    <input type="hidden" name="main-keyword" class="main-keyword" value="">
-                    <div class="step-input">
-                        <input class="xagio-input-text-mini" id="top-ten-location-text" type="text"
-                               placeholder="e.g. austin" name="location" value="">
+                        <input type="hidden" name="main-keyword" class="main-keyword" value="">
+                        <input type="hidden" id="aiwizard-type" value="local">
+                        <div class="step-input">
+                            <input class="xagio-input-text-mini" id="top-ten-location-text" type="text"
+                                   placeholder="e.g. austin" name="location" value="">
+                        </div>
+                        <p class="help">You can leave this empty, however, it is always recommended to include City for your
+                            Businesses.</p>
                     </div>
-                    <p class="help">You can leave this empty, however, it is always recommended to include City for your
-                        Businesses.</p>
 
                     <div class="step-text xagio-margin-top-medium">
                         Enter a <b class="with-underscore">Keyword</b> that best describes your Business
@@ -1497,13 +1500,13 @@ $admin_email = get_option('admin_email');
                     <div class="xags-container-heading">
 
                         <div class="xags-container">
-                            <div class="xags-item xrenew">
+                            <div class="xags-item xrenew" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
                                      class="xags-icon">
                                 <span class="value">0</span>
                             </div>
                             <span class="xags-divider"></span>
-                            <div class="xags-item xbanks">
+                            <div class="xags-item xbanks" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
                                      class="xags-icon">
                                 <span class="value">0</span>
@@ -1685,13 +1688,13 @@ $admin_email = get_option('admin_email');
                     <div class="xags-container-heading">
 
                         <div class="xags-container">
-                            <div class="xags-item xrenew">
+                            <div class="xags-item xrenew" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xRenew)">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xRenew.png" alt="xR"
                                      class="xags-icon">
                                 <span class="value">0</span>
                             </div>
                             <span class="xags-divider"></span>
-                            <div class="xags-item xbanks">
+                            <div class="xags-item xbanks" data-xagio-tooltip data-xagio-tooltip-position="bottom" data-xagio-title="These are your current XAGS (xBank)">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logos/xBanks.png" alt="xB"
                                      class="xags-icon">
                                 <span class="value">0</span>

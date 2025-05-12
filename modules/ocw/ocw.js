@@ -8,6 +8,8 @@
         generateAiContentCost: null,
         generateAiSchemaCost : null
     };
+
+    let requestsRemaining = 0;
     var selectedGroups = [];
     let selected_project = $('#selected_project').length > 0 ? $('#selected_project').val() : false;
     let elementorVersion = 'free';
@@ -531,7 +533,7 @@
                     return;
                 }
 
-                if (selected_websites.length > 1 && $('#keyword_contain').val() == 0) {
+                if (selected_websites.length > 1 && $('#keyword_contain').val() == 0 && $('#aiwizard-type').val() === 'local') {
 
                     xagioModal('Warning', 'Selecting more than one website while having "Filter results to only contain keyword below" checked off may produce a lot of non relevant keywords and groups to your selected keyword. Do you want to continue?', function (yes) {
 
@@ -666,6 +668,13 @@
                         website_row.find('.g-title').html(website['title']).attr('for', for_id);
                         website_row.find('.g-desc').html(website['snippet']);
 
+
+                        if (i % 10 === 0) {
+                            pages.push((i / 10) + 1);
+                            page = (i / 10) + 1;
+                        }
+
+
                         if (website['recommended'] === true) {
                             if (page === 1) {
                                 count_checked++;
@@ -675,13 +684,6 @@
 
                         if (website['listing'] === true) {
                             website_row.find('.top-ten-result').addClass('not-recommended');
-                            //website_row.find('.select-website').remove();
-                        }
-
-
-                        if (i % 10 === 0) {
-                            pages.push((i / 10) + 1);
-                            page = (i / 10) + 1;
                         }
 
                         website_row.find('.top-ten-result').addClass(`page-${page}`);
@@ -714,7 +716,20 @@
                 let option = $(this).attr('data-type');
                 $('#aiwizard-type').val(option);
 
+                let keyword_step = $('.ocw-step-1');
+                let top_ten_step = $('.ocw-step-2');
+
                 // In future, determine type and change stuff accordingly if necessary
+
+                if(option === 'global') {
+                    keyword_step.find('.keyword-research-local').hide();
+                    keyword_step.find('#top-ten-keyword').attr('placeholder', 'e.g. weight loss, dedicated hosting...');
+                    top_ten_step.find('#keyword_contain').val(0);
+                } else {
+                    keyword_step.find('.keyword-research-local').show();
+                    keyword_step.find('#top-ten-keyword').attr('placeholder', 'e.g. pool cleaning');
+                    top_ten_step.find('#keyword_contain').val(1);
+                }
 
                 $('.ocw-start').fadeOut(function () {
                     $('.ocw-step-templates').fadeIn();
@@ -2903,7 +2918,7 @@
             let keyword_contain_text = $('.main_keyword_contain').val();
             let is_relative = '0';
 
-            let requestsRemaining = domains.length; // Counter for remaining requests
+            requestsRemaining = domains.length * 2; // Counter for remaining requests
             domains_length = domains.length;
 
             generating_el.html(`Finding & Clustering Your Keywords...`);
@@ -2913,7 +2928,7 @@
                 $.ajaxq('ProjectQueue', {
                     type    : 'POST',
                     url     : xagio_data.wp_post,
-                    data    : `action=xagio_generate_audit&name=Website Wizard&type=${type}&website=${domain}&lang_code=${lang_code}&lang=${lang}&keyword_contain=${keyword_contain}&keyword_contain_text=${keyword_contain_text}&is_relative=${is_relative}`,
+                    data    : `action=xagio_generate_audit&name=Agent X&type=${type}&website=${domain}&lang_code=${lang_code}&lang=${lang}&keyword_contain=${keyword_contain}&keyword_contain_text=${keyword_contain_text}&is_relative=${is_relative}`,
                     success : function (d) {
 
                         console.log('finish ' + domain);
@@ -2932,16 +2947,7 @@
                             }
                         }
                     },
-                    complete: function () {
-                        requestsRemaining--; // Decrement the counter on each completion
-                        if (requestsRemaining === 0) {
-                            console.log('finished all');
-                            // If all requests are completed, redirect
-                            setTimeout(function () {
-                                actions.finalProcessing();
-                            }, 15000);
-                        }
-                    }
+                    complete: actions.completeRequests
                 });
             });
         },
@@ -2953,11 +2959,27 @@
                 success: function (dd) {
                     project_id = dd.project_id;
                     project_ids.push(project_id);
-                }
+                    console.log('processProject: ' + project_id);
+                    console.log(project_ids);
+                },
+                complete: actions.completeRequests
             });
+        },
+        completeRequests : function () {
+            requestsRemaining--; // Decrement the counter on each completion
+            console.log('complete:');
+            console.log(requestsRemaining);
+            if (requestsRemaining === 0) {
+                console.log('finished all');
+                // If all requests are completed, redirect
+                setTimeout(function () {
+                    actions.finalProcessing();
+                }, 15000);
+            }
         },
         finalProcessing                          : function () {
             if (domains_length > 1) {
+                console.log(`finalProcessing ${project_ids}`);
                 if (project_ids.length < 1) {
                     const generatingEl = $('.top-ten-results');
                     generatingEl.html(`

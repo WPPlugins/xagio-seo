@@ -1028,7 +1028,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 foreach ($data as $key => $value) {
 
                     // If the current key is one of our target fields, store its value.
-                    if (in_array($key, $fields)) {
+                    if (is_string($key) && in_array($key, $fields)) {
 
                         // If the value is a string and appears to contain HTML,
                         // remove all attributes from the HTML tags.
@@ -1110,8 +1110,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             if (is_array($data)) {
                 foreach ($data as $key => &$value) {
                     // If key matches one of our target fields, replace its value using the current index.
-                    if (in_array($key, $fields)) {
-
+                    if (is_string($key) && in_array($key, $fields)) {
 
                         if(empty($value)) continue;
 

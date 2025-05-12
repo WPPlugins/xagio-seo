@@ -267,6 +267,38 @@ foreach ($all_posts as $post) {
     </div>
 </dialog>
 
+<!-- Add Redirect To Modal -->
+<dialog id="addRedirectToModal" class="xagio-modal">
+    <div class="xagio-modal-header">
+        <h3 class="xagio-modal-title"><i class="xagio-icon xagio-icon-info"></i> Confirm New URL:</h3>
+        <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
+    </div>
+
+    <div class="xagio-modal-body">
+        <label for="redirect-to-select" class="modal-label">Select a page/post from the dropdown: </label>
+        <select id="redirect-to-select">
+            <option></option>
+            <?php foreach ($grouped_posts as $post_type => $posts) { ?>
+                <optgroup label="<?php echo esc_html(ucfirst($post_type)) ?>">
+                    <?php foreach ($posts as $post) { ?>
+                        <option value="<?php echo esc_attr($post->post_name); ?>"><?php echo esc_html($post->post_title); ?></option>
+                    <?php } ?>
+                </optgroup>
+            <?php } ?>
+        </select>
+
+        <div class="xagio-margin-top-small">
+            <label for="redirect-to-input" class="modal-label">or edit url manually (use the /oldurl/ format)</label>
+            <input type="text" class="xagio-input-text-mini" id="redirect-to-input" placeholder="e.g. oldurl ">
+        </div>
+
+        <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
+            <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+            <button type="button" class="xagio-button xagio-button-primary submit-redirect"><i class="xagio-icon xagio-icon-check"></i> Continue</button>
+        </div>
+    </div>
+</dialog>
+
 <!-- Edit Redirect Modal -->
 <dialog id="editRedirectModal" class="xagio-modal">
     <div class="xagio-modal-header">
@@ -295,6 +327,38 @@ foreach ($all_posts as $post) {
         <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
             <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
             <button type="button" class="xagio-button xagio-button-primary edit-redirect-next-step"><i class="xagio-icon xagio-icon-check"></i> Continue</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Redirect To Modal -->
+<dialog id="redirectToModal" class="xagio-modal">
+    <div class="xagio-modal-header">
+        <h3 class="xagio-modal-title"><i class="xagio-icon xagio-icon-info"></i> Confirm Editing URL: <span></span></h3>
+        <button class="xagio-modal-close"><i class="xagio-icon xagio-icon-close"></i></button>
+    </div>
+
+    <div class="xagio-modal-body">
+        <label for="editing-new-url" class="modal-label">Select a page/post from the dropdown: </label>
+        <select id="editing-new-url">
+            <option></option>
+            <?php foreach ($grouped_posts as $post_type => $posts) { ?>
+                <optgroup label="<?php echo esc_html(ucfirst($post_type)) ?>">
+                    <?php foreach ($posts as $post) { ?>
+                        <option value="<?php echo esc_attr($post->post_name); ?>"><?php echo esc_html($post->post_title); ?></option>
+                    <?php } ?>
+                </optgroup>
+            <?php } ?>
+        </select>
+
+        <div class="xagio-margin-top-small">
+            <label for="edit_new_url" class="modal-label">or edit url manually</label>
+            <input type="text" class="xagio-input-text-mini" id="edit_new_url" placeholder="e.g. oldurl ">
+        </div>
+
+        <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-top-medium">
+            <button type="button" class="xagio-button xagio-button-outline" data-xagio-close-modal><i class="xagio-icon xagio-icon-close"></i> Cancel</button>
+            <button type="button" class="xagio-button xagio-button-primary submit-edit-url"><i class="xagio-icon xagio-icon-check"></i> Continue</button>
         </div>
     </div>
 </dialog>

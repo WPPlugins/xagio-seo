@@ -24,9 +24,11 @@ let selected_logs = [];
 
         link.loadRedirects();
         link.addNewRedirect();
-        link.editNewRedirect();
+        link.editRedirect();
         link.redirectNextStep();
         link.editRedirectNextStep();
+        link.submitRedirect();
+        link.submitEditUrl();
         link.redirectSelect();
         link.deleteRedirect();
         link.selectAllRedirects();
@@ -53,6 +55,18 @@ let selected_logs = [];
             placeholder: "Select page/post",
             width: '100%',
             dropdownParent    : $('#editRedirectModal')
+        });
+
+        $("#editing-new-url").select2({
+            placeholder: "Select page/post",
+            width: '100%',
+            dropdownParent    : $('#redirectToModal')
+        });
+
+        $("#redirect-to-select").select2({
+            placeholder: "Select page/post",
+            width: '100%',
+            dropdownParent    : $('#addRedirectToModal')
         });
 
         $('#addRedirectModal').on('close', function () {
@@ -276,7 +290,7 @@ let selected_logs = [];
                 $("#addRedirectModal")[0].showModal();
             });
         },
-        editNewRedirect       : function () {
+        editRedirect       : function () {
             $(document).on('click', '.edit-redirect', function (e) {
                 e.preventDefault();
 
@@ -309,91 +323,121 @@ let selected_logs = [];
 
                 $("#editRedirectModal").find('#edit_old_url').val(value);
             })
+
+            $(document).on('change', '#editing-new-url', function (e) {
+                let value = $(this).val();
+
+                $("#redirectToModal").find('#edit_new_url').val(value);
+            })
+
+            $(document).on('change', '#redirect-to-select', function (e) {
+                let value = $(this).val();
+
+                $("#addRedirectToModal").find('#redirect-to-input').val(`/${value}/`);
+            })
         },
         redirectNextStep:   function () {
             $(document).on('click', '.redirect-next-step', function () {
                 let select = $('#redirect_select');
-                let value = select.val();
                 let modal = $("#addRedirectModal");
-                let input = modal.find('#old_url').val();
+                let old_url = modal.find('#old_url').val();
 
-                if (value === '' && input === '') {
-                    xagioNotify('danger', 'Please select a page/post or enter a URL manually!');
+                if (old_url === '') {
+                    xagioNotify('danger', 'Input field cannot be empty. Please select a page/post or enter a URL manually!');
                     return;
                 }
-
-                let old_url = input;
 
                 modal[0].close();
                 select.val(null).trigger('change');
                 $('#old_url').val('');
 
-                xagioPromptModal("Confirm", "Redirect to URL (use the /newurl/ format) (DANGER: Creating invalid redirects may result in breaking of your website):", function (result) {
-                    if (result) {
-                        $.post(xagio_data.wp_post, 'action=xagio_add_redirect&oldURL=' + encodeURIComponent(old_url) + '&newURL=' + encodeURIComponent(result), function (d) {
-                            link.loadRedirects();
+                let secondModal = $("#addRedirectToModal");
+                secondModal.find('.submit-redirect').attr('data-old-url', old_url);
 
-                            xagioNotify("success", "New redirect created.");
-                        });
-                    }
-                });
+                //open second modal
+                secondModal[0].showModal();
             });
         },
-        editRedirectNextStep : function () {
-            $(document).on('click', '.edit-redirect-next-step', function () {
-                let select = $('#edit_redirect_select');
-                let value = select.val();
-                let modal = $("#editRedirectModal");
-                let input = modal.find('#edit_old_url').val();
 
-                if (value == null && input == '') {
-                    xagioNotify('danger', 'Please select a page/post or enter a URL manually!');
+        submitRedirect: function () {
+            $(document).on("click", ".submit-redirect", function () {
+                let button = $(this);
+                let select = $('#redirect-to-select');
+                let modal = $("#addRedirectToModal");
+                let input = modal.find('#redirect-to-input').val();
+                let oldURL = button.attr('data-old-url');
+
+                if (input === '') {
+                    xagioNotify('danger', 'Input field cannot be empty. Please select a page/post or enter a URL manually!');
                     return;
                 }
 
-                var button = $(this);
+                button.disable("Saving...");
 
-                var coldURL = button.data('old-url');
-                var cnewURL = button.data('new-url');
-                var redirect_id = button.data('id');
+                $.post(xagio_data.wp_post, 'action=xagio_add_redirect&oldURL=' + encodeURIComponent(oldURL) + '&newURL=' + encodeURIComponent(input), function (d) {
+                    link.loadRedirects();
+                    button.disable();
 
-                let oldURL = null;
-                let newURL = null;
+                    select.val(null).trigger('change');
+                    modal.find('#redirect-to-input').val('');
+
+                    modal[0].close();
+                    xagioNotify("success", "Redirect updated.");
+                });
+            });
+        },
+
+        editRedirectNextStep : function () {
+            $(document).on('click', '.edit-redirect-next-step', function (e) {
+                e.preventDefault();
+
+                let modal = $("#editRedirectModal");
+                //first modal input
+                let input = modal.find('#edit_old_url').val();
+
+                if (input === '') {
+                    xagioNotify('danger', 'Input field cannot be empty. Please select a page/post or enter a URL manually!');
+                    return;
+                }
+
+                let button = $(this);
+                let cnewURL = button.attr('data-new-url').replace(/^\/|\/$/g, "");
+                let redirect_id = button.data('id');
 
                 modal[0].close();
 
-                if (input == '') {
-                    oldURL = coldURL;
-                } else {
-                    oldURL = input;
+                let secondModal = $("#redirectToModal");
+                secondModal.find('.xagio-modal-title span').text(cnewURL);
+                secondModal.find('#editing-new-url').val(cnewURL).trigger('change');
+                secondModal.find('#edit_new_url').val(cnewURL);
+                secondModal.find('.submit-edit-url').attr('data-old-url', input).attr('data-id', redirect_id);
+
+                //open second modal
+                secondModal[0].showModal();
+            });
+        },
+
+        submitEditUrl: function () {
+            $(document).on('click', '.submit-edit-url', function () {
+                let button = $(this);
+                let modal = $("#redirectToModal");
+                let newURL = modal.find('#edit_new_url').val();
+                let redirect_id = button.attr('data-id');
+                let oldURL = button.attr('data-old-url');
+
+                if (newURL === '') {
+                    xagioNotify('danger', 'Input field cannot be empty. Please select a page/post or enter a URL manually!');
+                    return;
                 }
 
-                xagioPromptModal("Confirm", `Editing New URL: ${cnewURL}`, function (res) {
-                    if (res === false) return false;
+                button.disable("Saving...");
 
-                    if (res) {
-                        let url = res;
+                $.post(xagio_data.wp_post, 'action=xagio_edit_redirect&id=' + redirect_id + '&newURL=' + newURL + '&oldURL=' + oldURL, function () {
+                    link.loadRedirects();
+                    button.disable();
 
-                        if (url == '') {
-                            newURL = cnewURL;
-                        } else {
-                            newURL = url;
-                        }
-
-                        if (oldURL != null && newURL != null) {
-
-                            button.disable('Saving...');
-
-                            $.post(xagio_data.wp_post, 'action=xagio_edit_redirect&id=' + redirect_id + '&newURL=' + newURL + '&oldURL=' + oldURL, function (d) {
-                                button.disable();
-                                link.loadRedirects();
-
-                                xagioNotify("success", "Redirect updated.");
-                            });
-                        }
-                    } else {
-                        xagioNotify("error", "Input field cannot be empty.");
-                    }
+                    modal[0].close();
+                    xagioNotify("success", "Redirect updated.");
                 });
             });
         },

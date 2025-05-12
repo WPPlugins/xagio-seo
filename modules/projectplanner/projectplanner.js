@@ -1,3 +1,4 @@
+let requestsRemaining = 0;
 let currentSiloGroups = [];
 let siloInitialized = false;
 let currentProjectID = 0;
@@ -1433,7 +1434,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 let keyword_contain_text = top_ten_options.find('.main_keyword_contain').val();
                 let is_relative = top_ten_options.find('#is_relative').val();
 
-                let requestsRemaining = domains.length; // Counter for remaining requests
+                requestsRemaining = domains.length * 2; // Counter for remaining requests
                 domains_length = domains.length;
 
                 generating_el.html(`Finding & Clustering Your Keywords...`);
@@ -1462,18 +1463,20 @@ let cf_template = cf_templates[cf_default_template].data;
                                 }
                             }
                         },
-                        complete: function () {
-                            requestsRemaining--; // Decrement the counter on each completion
-                            if (requestsRemaining === 0) {
-                                console.log('finished all');
-                                // If all requests are completed, redirect
-                                setTimeout(function () {
-                                    finalProcessing();
-                                }, 15000);
-                            }
-                        }
+                        complete: completeRequests
                     });
                 });
+            }
+
+            function completeRequests() {
+                requestsRemaining--; // Decrement the counter on each completion
+                if (requestsRemaining === 0) {
+                    console.log('finished all');
+                    // If all requests are completed, redirect
+                    setTimeout(function () {
+                        finalProcessing();
+                    }, 15000);
+                }
             }
 
             function processProject(project_id) {
@@ -1484,7 +1487,8 @@ let cf_template = cf_templates[cf_default_template].data;
                     success: function (dd) {
                         project_id = dd.project_id;
                         project_ids.push(project_id);
-                    }
+                    },
+                    complete: completeRequests
                 });
             }
 
