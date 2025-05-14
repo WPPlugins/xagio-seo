@@ -2944,6 +2944,9 @@
                             if (d.hasOwnProperty('project_id')) {
                                 generating_el.html(`Processing... <br><span class="processing-domain">${domain}</span>`);
                                 actions.processProject(d.project_id);
+                            } else {
+                                generating_el.html(`No keywords found for... <br><span class="processing-domain">${domain}</span>`);
+                                requestsRemaining--; // Decrement the counter on each completion
                             }
                         }
                     },

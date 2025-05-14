@@ -354,7 +354,7 @@ if (!$redirect_mask) $redirect_mask = 'xredirect';
             <div class="xagio-2-column-75-25-grid xagio-margin-top-medium">
                 <div>
                     <div class="modal-label">Shortcode <i class="xagio-icon xagio-icon-info" data-xagio-tooltip data-xagio-title="Format should be (my_shortcode)"></i></div>
-                    <input pattern="[a-zA-Z0-9_]{3,}" type="text" id="shortcode" name="shortcode" class="xagio-input-text-mini" placeholder="eg. my_shortcode_name" required>
+                    <input type="text" id="shortcode" name="shortcode" class="xagio-input-text-mini" placeholder="eg. my_shortcode_name" required>
                 </div>
                 <div>
                     <div class="modal-label">No Follow Link</div>
