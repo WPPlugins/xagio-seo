@@ -982,3 +982,50 @@ if (!function_exists('xagio_create_post')) {
     }
 
 }
+
+if (!function_exists('xagio_get_countries')) {
+    function xagio_get_countries()
+    {
+        $json_file = plugin_dir_path(__FILE__) . 'assets/countries.json';
+        if (!file_exists($json_file)) {
+            return false;
+        }
+
+        $json_data = file_get_contents($json_file);
+        $countries = json_decode($json_data, true);
+
+        return $countries;
+    }
+}
+
+if (!function_exists('xagio_get_country_by_code')) {
+    function xagio_get_country_by_code($country_code)
+    {
+        $countries = xagio_get_countries();
+        $result    = '';
+        foreach ($countries as $country) {
+            if ($country['location_code'] == $country_code) {
+                $result = $country['country_iso_code'];
+            }
+        }
+
+        return $result;
+    }
+}
+
+if (!function_exists('xagio_get_cities')) {
+    function xagio_get_cities($country)
+    {
+        $country_iso_code = xagio_get_country_by_code($country);
+        $result           = XAGIO_API::apiRequest($endpoint = 'get_cities', $method = 'POST', [
+            'url'     => site_url(),
+            'country' => $country_iso_code,
+        ], $http_code);
+
+        if ($http_code == 200) {
+            return $result['cities'];
+        } else {
+            return array();
+        }
+    }
+}

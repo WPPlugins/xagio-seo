@@ -1688,14 +1688,14 @@ if (!class_exists('XAGIO_MODEL_KEYWORDS')) {
                 ]);
             }
 
-            // Check if Search engine is set
+            // Check if location is set
             if (!isset($_POST['locname'])) {
                 wp_send_json([
                     'status'  => 'error',
                     'message' => "<i class='uk-icon-exclamation'></i> Please enter location name!"
                 ]);
             }
-            $search_location = isset($_POST['search_location']) !=='' ? sanitize_text_field(wp_unslash($_POST['search_location'])) : sanitize_text_field(wp_unslash($_POST['search_country']));
+            $search_location = isset($_POST['search_location']) ? sanitize_text_field(wp_unslash($_POST['search_location'])) : sanitize_text_field(wp_unslash($_POST['search_country']));
 
             // Store keywords
             $keywords = explode(',', sanitize_text_field(wp_unslash($_POST['keywords'])));

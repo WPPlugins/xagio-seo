@@ -662,6 +662,11 @@ let NICHE_HUNTER_COST = "";
             $(document).on('submit', '.filters', function (e) {
                 e.preventDefault();
 
+                if (!xagio_data.connected) {
+                    xagioConnectModal();
+                    return;
+                }
+
                 let data = $(this).serialize();
                 let btn = $(this).find('button[type="submit"]');
 
@@ -688,11 +693,6 @@ let NICHE_HUNTER_COST = "";
                         $.post(xagio_data.wp_post, `${data}&filters[language]=${language}`, function (d) {
 
                             btn.disable();
-
-                            if(d == false) {
-                                xagioNotify('danger', 'It seems that account is not connected, please conntect with panel and try again');
-                                return false;
-                            }
 
                             if (!d.hasOwnProperty('message')) {
                                 $('.results-table').find('tbody').html(loading_keywords_tr);

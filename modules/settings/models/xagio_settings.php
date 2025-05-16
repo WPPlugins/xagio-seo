@@ -273,6 +273,7 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
             if (!empty($data)) {
                 update_option('XAGIO_LOCATION_DEFAULT_COUNTRY', $data);
+                update_option('XAGIO_LOCATION_DEFAULT_CITY', '');
                 xagio_json('success', 'Default Country changed.', $data);
             }
         }

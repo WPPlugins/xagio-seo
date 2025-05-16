@@ -360,46 +360,6 @@ let cf_template = cf_templates[cf_default_template].data;
                 }
             }
         });
-        $.post(xagio_data.wp_post, 'action=xagio_get_default_country', function (d) {
-            if (d.status == 'success') {
-
-                let id = d.data;
-                let country_code = '';
-                $('#loading_cities').show();
-                $('#search_location').prop("disabled", true);
-                $("#search_location").empty();
-                $("#search_location").append('<option value="">Select a City</option>');
-
-                if ($('#search_country').find("option[value='" + id + "']").length) {
-                    $("#search_country").find("option[value=" + id + "]").attr('selected', true);
-                    country_code = $("#search_country").find("option[value=" + id + "]").data('countrycode');
-                } else {
-                    country_code = 'US';
-                }
-
-
-                //get cities
-                $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
-                    if (d.status == 'success') {
-
-                        $.each(d.data, function (index, city) {
-                            let default_city = $('#search_location').attr('data-default');
-                            let selected = default_city == city.loc_id ? 'selected' : '';
-                            if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
-                                $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
-                                                             city.loc_name + '" ' + selected + '>' +
-                                                             city.loc_name_canonical + '</option>');
-                            }
-                        });
-                    }
-
-                    $('#search_location').prop("disabled", false);
-                    $("#loading_cities").hide();
-                });
-
-
-            }
-        });
 
         /* Get Alert Project ID*/
         $.post(xagio_data.wp_post, 'action=xagio_get_alert_project_id', function (d) {
@@ -2764,9 +2724,9 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 let form_data = $(this).serialize();
                 // add location name
-                let loc_name = $('#search_location').val() ==
-                               '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
+                let loc_name = $('#search_location').val() ? $('#search_location option:selected').data('locname') : $('#search_country option:selected').text();
                 let loc_name_query = '&locname=' + loc_name;
+                
                 $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + form_data +
                                            loc_name_query, function (d) {
                     btn.attr('disabled', false);
@@ -2868,7 +2828,8 @@ let cf_template = cf_templates[cf_default_template].data;
                 ranking_modal.find('#search_location').select2({
                                                                    dropdownParent: ranking_modal,
                                                                    placeholder   : "Select a City",
-                                                                   width         : '100%'
+                                                                   width         : '100%',
+                                                                   allowClear: true,
                                                                });
 
             });
@@ -2990,29 +2951,14 @@ let cf_template = cf_templates[cf_default_template].data;
                 if (country.length >= 1) {
                     changeDefaultCountryModal.find('#search_country_data').val(country);
                     changeDefaultCountryModal.find('#search_country_code').val(country_code);
-
-                    $('#loading_cities').show();
-                    $('#search_location').prop("disabled", true);
                     $("#search_location").empty();
-                    $("#search_location").append('<option value="">Select a City</option>');
-                    //get cities
-                    $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
-                        if (d.status == 'success') {
-
-                            $.each(d.data, function (index, city) {
-                                if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
-                                    $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
-                                                                 city.loc_name + '">' + city.loc_name_canonical +
-                                                                 '</option>');
-                                }
-                            });
-                        }
-
-                        $('#search_location').prop("disabled", false);
-                        $("#loading_cities").hide();
-                    });
-
                     changeDefaultCountryModal[0].showModal();
+                }
+            });
+            $('#search_location').on('select2:open', function () {
+                if($('#search_location option').length === 0) {
+                    let country = $("#search_country").val();
+                    actions.getCities(country);
                 }
             });
 
@@ -8447,6 +8393,36 @@ let cf_template = cf_templates[cf_default_template].data;
                 $('#top_ten_search_location option').removeAttr('selected');
                 $(`#top_ten_search_location option[value=${value}]`).attr('selected', true);
             }
+        },
+
+        getCities: function (country) {
+            let country_code = '';
+
+            if ($('#search_country').find("option[value='" + country + "']").length) {
+                $("#search_country").find("option[value=" + country + "]").attr('selected', true);
+                country_code = $("#search_country").find("option[value=" + country + "]").data('countrycode');
+            } else {
+                country_code = 'US';
+            }
+
+            $('#loading_cities').show();
+            $('#search_location').prop("disabled", true);
+            $("#search_location").empty();
+            //get cities
+            $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
+                let default_city = $('#search_location').attr('data-default');
+                if (d.status == 'success') {
+                    $.each(d.data, function (index, city) {
+                        if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
+                            let selected = city.loc_id == default_city ? 'selected' : '';
+                            $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
+                                                         city.loc_name + '" '+ selected +'>' + city.loc_name_canonical + '</option>');
+                        }
+                    });
+                }
+                $('#search_location').prop("disabled", false);
+                $("#loading_cities").hide();
+            });
         }
 
     };
