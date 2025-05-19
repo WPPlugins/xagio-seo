@@ -186,7 +186,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     // Check if batch ID has been processed.
                     $batch_id = $ocw_steps['data']['batch_id'];
                     // Use the column "id" (as per your current schema) to check.
-                    $batch = $wpdb->get_row($wpdb->prepare("SELECT id FROM xag_batches WHERE id = %s", $batch_id), ARRAY_A);
+                    $batch = $wpdb->get_row($wpdb->prepare("SELECT `id` FROM xag_batches WHERE `batch_id` = %d", $batch_id), ARRAY_A);
 
                     // If waiting is active, check for timeout.
                     if (!empty($ocw_steps['data']['wait']) && $ocw_steps['data']['wait'] === true) {
@@ -769,7 +769,13 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            xagio_json('success', 'Steps data retrieved!', get_option('XAGIO_OCW'));
+            if (isset($_POST['run_wizard'])) {
+                XAGIO_MODEL_OCW::runWizard();
+                xagio_json('success', 'Wizard ran successfully.', get_option('XAGIO_OCW'));
+            } else {
+                xagio_json('success', 'Steps data retrieved!', get_option('XAGIO_OCW'));
+            }
+
         }
 
         public static function saveStep()

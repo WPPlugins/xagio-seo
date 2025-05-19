@@ -2839,8 +2839,12 @@
                 templates = d.data;
             });
         },
-        loadSteps                                : function () {
-            $.post(xagio_data.wp_post, 'action=xagio_ocw_get_steps', function (d) {
+        loadSteps                                : function (run_wizard =  false) {
+            let additional_arg = '';
+            if (run_wizard) {
+                additional_arg += '&run_wizard=1'
+            }
+            $.post(xagio_data.wp_post, 'action=xagio_ocw_get_steps' + additional_arg, function (d) {
                 let steps = d.data;
 
                 if (steps.data.hasOwnProperty('homepage_group')) {
@@ -2898,9 +2902,9 @@
 
                     setTimeout(function () {
 
-                        actions.loadSteps();
+                        actions.loadSteps(true);
 
-                    }, 5000);
+                    }, 10000);
 
                 } else if (steps.step == 'wizard_finished') {
 

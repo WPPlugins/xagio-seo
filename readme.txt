@@ -4,7 +4,7 @@ Tags: SEO, Schema, XML Sitemap, Google Search Console, Redirection
 Requires at least: 5.4
 Tested up to: 6.8
 Requires PHP: 7.0
-Stable tag: 7.1.0.8
+Stable tag: 7.1.0.9
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -323,6 +323,9 @@ Xagio AI **eliminates complexity**, giving you the **fastest, easiest way to ran
 * Additional bug fixing
 
 = 7.1.0.8 =
+* Additional bug fixing
+
+= 7.1.0.9 =
 * Additional bug fixing
 
 == Upgrade Notice ==

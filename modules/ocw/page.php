@@ -3416,9 +3416,12 @@ $admin_email = get_option('admin_email');
                 </h5>
 
                 <div class="ocw-info">
-                    You can navigate away from this page until the wizard is completed. You will be notified by e-mail
-                    "<?php echo wp_kses_post($admin_email); ?>" once the wizard is completed.
+                    For the fastest completion of Agent X, it’s recommended to stay on this page.<br><br>
+                    However, you may still leave this page and let the process run in the background —
+                    just note that in most cases, this will result in slower performance.
+                    <br><br>You will be notified by e-mail "<?php echo wp_kses_post($admin_email); ?>" once the wizard is completed.
                 </div>
+
 
                 <?php if (isset($ocw_steps['data']['error'])): ?>
                     <div class="xagio-alert xagio-alert-danger">
