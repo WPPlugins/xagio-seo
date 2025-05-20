@@ -32,7 +32,18 @@ define('XAGIO_DOMAIN', str_replace('www.', '', wp_parse_url(get_site_url(), PHP_
 /**
  * Include helpers
  */
-require_once 'helpers.php';
+
+if (file_exists(XAGIO_PATH . '/helpers.php')) {
+    require_once XAGIO_PATH . '/helpers.php';
+} else {
+    add_action('admin_notices', function () {
+        echo '<div class="notice notice-error is-dismissible">';
+        echo '<p><strong>Xagio Notice:</strong> Some core system files appear to be missing or corrupted. Please reinstall Xagio to restore full functionality.</p>';
+        echo '</div>';
+    });
+
+    return;
+}
 
 // Check for Permissions
 define('XAGIO_HAS_ADMIN_PERMISSIONS', xagio_current_user_can('manage_options'));

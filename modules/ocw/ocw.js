@@ -2880,6 +2880,10 @@
 
                 } else if (steps.step == 'running_wizard') {
 
+                    if (steps.data.progress == 1) {
+                        $.post(xagio_data.wp_post, `action=xagio_checkBatchCron`);
+                    }
+
                     let step_1 = $('.ocw-start');
                     let step_4 = $('.ocw-step-4');
 
