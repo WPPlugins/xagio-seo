@@ -387,11 +387,22 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $website      = $wp_parse_url['host'];
             $website      = str_replace("www.", "", $website);
             $path         = $wp_parse_url['path'] ?? '/';
+            $agent_type   = sanitize_text_field(wp_unslash($_POST['agent_type']));
 
             $filters = [
                 'keyword_contain' => $keyword_contain,
                 'keyword'         => $keyword_contain_text
             ];
+
+
+            $limit = 1000;
+            if($agent_type === 'global') {
+                $filters['search_volume'] = [
+                    100,
+                    'agent'
+                ];
+                $limit = 100;
+            }
 
             if ($path !== '/') {
                 $filters['is_relative'] = 1;
@@ -424,7 +435,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'domain'    => $domain,
                 'lang'      => $lang,
                 'lang_code' => $lang_code,
-                'limit'     => 1000,
+                'limit'     => $limit,
                 'filters'   => $filters,
                 'type'      => $type
             ], $http_code

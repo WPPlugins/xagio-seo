@@ -57,13 +57,13 @@ $admin_email = get_option('admin_email');
                 </p>
 
                 <div class="aiwizard-type">
-                    <div class="option-picker disabled" data-type="global">
+                    <div class="option-picker" data-type="global">
                         <div class="ai-image-column">
                             <i class="xagio-icon xagio-icon-globe"></i>
                         </div>
                         <h3>Global</h3>
                         <div>Use for any sites where you promote a product or service</div>
-                        <u>COMING SOON</u>
+                        <u>GET STARTED</u>
                     </div>
                     <div class="option-picker" data-type="local">
                         <div class="ai-image-column">
@@ -1528,7 +1528,7 @@ $admin_email = get_option('admin_email');
                         to create, and we are Audit and pull their ranking keywords
                     </div>
 
-                    <div class="xagio-margin-top-medium" style="display: none">
+                    <div class="xagio-margin-top-medium xagio-agent-type">
 
                         <div class="xagio-flex-even-columns xagio-flex-gap-medium">
 

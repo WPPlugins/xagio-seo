@@ -555,6 +555,8 @@
         <p class="xagio-text-center generating-project-loading">Finding & Clustering Your Keywords for you... (Please do not close, refresh or leave this page) <br> Once completed you will be redirected to your project.</p>
     `);
 
+
+                            $('.xagio-agent-type').hide();
                             // Call the auditWebsite function with the collected domains
                             actions.auditWebsite('Wizard', domains);
 
@@ -580,6 +582,7 @@
         <p class="xagio-text-center generating-project-loading">Finding & Clustering Your Keywords for you... (Please do not close, refresh or leave this page) <br> Once completed you will be redirected to your project.</p>
     `);
 
+                    $('.xagio-agent-type').hide();
                     // Call the auditWebsite function with the collected domains
                     actions.auditWebsite('Wizard', domains);
                 }
@@ -710,6 +713,20 @@
                     websites_holder.html(html);
                     $('.top-ten-options').slideDown();
                     $('.recommended.page-1').find('.select-website').prop('checked', true);
+
+
+                    if($('#aiwizard-type').val() === 'global') {
+                        let words = main_keyword.trim().split(/\s+/); // handles multiple spaces
+                        if (words[0]) {
+                            $('.main_keyword_contain').val(words[0]);
+                        }
+
+                        $('.xagio-agent-type').show();
+                        step_2.find('#keyword_contain').val(1);
+                    } else {
+                        $('.xagio-agent-type').hide();
+                        step_2.find('#keyword_contain').val(0);
+                    }
                 });
             });
 
@@ -2979,6 +2996,7 @@
             let keyword_contain = $('#keyword_contain').val();
             let keyword_contain_text = $('.main_keyword_contain').val();
             let is_relative = '0';
+            let agent_type = $('#aiwizard-type').val();
 
             requestsRemaining = domains.length * 2; // Counter for remaining requests
             domains_length = domains.length;
@@ -2990,7 +3008,7 @@
                 $.ajaxq('ProjectQueue', {
                     type    : 'POST',
                     url     : xagio_data.wp_post,
-                    data    : `action=xagio_generate_audit&name=Agent X&type=${type}&website=${domain}&lang_code=${lang_code}&lang=${lang}&keyword_contain=${keyword_contain}&keyword_contain_text=${keyword_contain_text}&is_relative=${is_relative}`,
+                    data    : `action=xagio_generate_audit&name=Agent X&type=${type}&website=${domain}&lang_code=${lang_code}&lang=${lang}&keyword_contain=${keyword_contain}&keyword_contain_text=${keyword_contain_text}&is_relative=${is_relative}&agent_type=${agent_type}`,
                     success : function (d) {
 
                         console.log('finish ' + domain);
