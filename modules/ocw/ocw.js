@@ -722,10 +722,8 @@
                         }
 
                         $('.xagio-agent-type').show();
-                        step_2.find('#keyword_contain').val(1);
                     } else {
                         $('.xagio-agent-type').hide();
-                        step_2.find('#keyword_contain').val(0);
                     }
                 });
             });
@@ -742,11 +740,9 @@
                 if (option === 'global') {
                     keyword_step.find('.keyword-research-local').hide();
                     keyword_step.find('#top-ten-keyword').attr('placeholder', 'e.g. weight loss, dedicated hosting...');
-                    top_ten_step.find('#keyword_contain').val(0);
                 } else {
                     keyword_step.find('.keyword-research-local').show();
                     keyword_step.find('#top-ten-keyword').attr('placeholder', 'e.g. pool cleaning');
-                    top_ten_step.find('#keyword_contain').val(1);
                 }
 
                 $('.ocw-start').fadeOut(function () {

@@ -901,8 +901,8 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
 
         public static function checkElementorStatus()
         {
-            if (defined('ELEMENTOR_VERSION')) {
-                if (defined('ELEMENTOR_PRO_VERSION')) {
+            if (is_plugin_active('elementor/elementor.php')) {
+                if (is_plugin_active('elementor-pro/elementor-pro.php')) {
                     return 'pro';
                 }
                 return 'free';
@@ -917,21 +917,6 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 xagio_json('error', 'Insufficient permissions to install plugins.');
             }
 
-            // Check if Elementor is already installed.
-            $status = self::checkElementorStatus();
-
-            self::clearElementorCache();
-
-            if ($status) {
-                // Ensure Hello Elementor theme is installed and activated
-                self::ensureHelloElementorTheme();
-                // Elementor is already installed—return its status.
-                xagio_json('success', 'Elementor is already installed.', [
-                    'installed' => true,
-                    'version'   => $status
-                ]);
-            }
-
             // Include necessary upgrade files.
             require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
             require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
@@ -939,41 +924,63 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             require_once ABSPATH . 'wp-admin/includes/misc.php';
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
 
-            $plugin_slug = 'elementor';
-            // Get plugin information from WordPress.org.
-            $api = plugins_api('plugin_information', array(
-                'slug'   => $plugin_slug,
-                'fields' => array(
-                    'sections' => false,
-                ),
-            ));
-            if (is_wp_error($api)) {
-                xagio_json('error', 'Failed to retrieve Elementor plugin info.');
+            self::clearElementorCache();
+
+            // First install Elementor Free
+            if (!defined('ELEMENTOR_VERSION')) {
+                $plugin_slug = 'elementor';
+
+                $api = plugins_api('plugin_information', array(
+                    'slug'   => $plugin_slug,
+                    'fields' => array('sections' => false),
+                ));
+
+                if (is_wp_error($api)) {
+                    xagio_json('error', 'Failed to retrieve Elementor plugin info.');
+                }
+
+                $skin     = new Xagio_Silent_Upgrader_Skin();
+                $upgrader = new Plugin_Upgrader($skin);
+                $result   = $upgrader->install($api->download_link);
+
+                if (is_wp_error($result)) {
+                    xagio_json('error', 'Elementor free installation failed: ' . $result->get_error_message());
+                }
+
+                $activate = activate_plugin('elementor/elementor.php');
+                if (is_wp_error($activate)) {
+                    xagio_json('error', 'Elementor free activation failed: ' . $activate->get_error_message());
+                }
             }
 
+            // Then install Elementor Pro if not present
+            if (!defined('ELEMENTOR_PRO_VERSION')) {
+                $pro_url = 'https://cdn.xagio.net/elementor-pro.zip';
 
-            // Install the Elementor plugin.
-            $skin     = new Xagio_Silent_Upgrader_Skin();
-            $upgrader = new Plugin_Upgrader($skin);
-            $result   = $upgrader->install($api->download_link);
+                $skin     = new Xagio_Silent_Upgrader_Skin();
+                $upgrader = new Plugin_Upgrader($skin);
+                $result   = $upgrader->install($pro_url);
 
-            if (is_wp_error($result)) {
-                xagio_json('error', 'Elementor installation failed: ' . $result->get_error_message());
-            }
+                if (is_wp_error($result)) {
+                    xagio_json('error', 'Elementor Pro installation failed: ' . $result->get_error_message());
+                }
 
-            // Activate the plugin.
-            $activate = activate_plugin('elementor/elementor.php');
-            if (is_wp_error($activate)) {
-                xagio_json('error', 'Elementor activation failed: ' . $activate->get_error_message());
+                $activate = activate_plugin('elementor-pro/elementor-pro.php');
+
+                if (is_wp_error($activate)) {
+                    xagio_json('error', 'Elementor Pro activation failed: ' . $activate->get_error_message());
+                }
             }
 
             // Ensure Hello Elementor theme is installed and activated
             self::ensureHelloElementorTheme();
 
-            // Return success response.
-            xagio_json('success', 'Elementor installed and activated successfully.', [
+            // Return success response
+            $status = self::checkElementorStatus();
+
+            xagio_json('success', 'Elementor Free and Pro installed and activated successfully.', [
                 'installed' => true,
-                'version'   => 'free',
+                'version'   => $status,
             ]);
         }
 
