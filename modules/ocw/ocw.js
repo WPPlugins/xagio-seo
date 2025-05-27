@@ -237,17 +237,36 @@
             $(document).on('click', '.start-wizard', function (e) {
                 e.preventDefault();
 
-                let isHomeSet = $('.setHome.xagio-group-button-orange').length > 0;
+                let selectedGroups = $('.data .groupSelect:checked').length;
+                if (selectedGroups < 1) {
+                    xagioNotify('error', 'Please set select some groups first!');
+                    return;
+                }
 
-                if (!isHomeSet) {
-                    xagioModal('Homepage Group is not set!', 'You did not set a Homepage based of a group. This is optional but recommended if you are using Xagio Templates. Click on the button <button type="button" class="xagio-group-button"><i class="xagio-icon xagio-icon-home"></i></button> next to a group to set up a Homepage.', function (yes) {
-                        if (yes) {
+                let isHomeSet = $('.setHome.xagio-group-button-orange').length > 0;
+                let homepageName = '';
+                if (isHomeSet) {
+                    let getHomepageName = $('.setHome.xagio-group-button-orange').parents('.group-action-buttons').find('.groupInput').val();
+                    homepageName = `, with ${getHomepageName} set as the home page`;
+                }
+
+                let costXags = $('.calculated-wizard-cost').text().trim();
+
+                xagioModal('Run Agent X', `You are about to run Agent X and build ${selectedGroups} pages${homepageName}. This will consume ${costXags} xBanks/xRenew. Are you sure?`, function (yes) {
+                    if (yes) {
+
+                        if (!isHomeSet) {
+                            xagioModal('Homepage Group is not set!', 'You did not set a Homepage based of a group. This is optional but recommended if you are using Xagio Templates. Click on the button <button type="button" class="xagio-group-button"><i class="xagio-icon xagio-icon-home"></i></button> next to a group to set up a Homepage.', function (yes) {
+                                if (yes) {
+                                    processWizard();
+                                }
+                            });
+                        } else {
                             processWizard();
                         }
-                    });
-                } else {
-                    processWizard();
-                }
+
+                    }
+                });
 
             });
 
@@ -804,7 +823,7 @@
             $(document).on('click', '.reset-wizard', function (e) {
                 e.preventDefault();
 
-                xagioModal('Reset Wizard', 'This will reset wizard and let you go back to the first step? Are you sure you want to do this?', function (yes) {
+                xagioModal('Reset Agent X', 'This will reset Agent X and let you go back to the first step? Are you sure you want to do this?', function (yes) {
 
                     if (yes) {
 

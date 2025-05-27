@@ -1474,7 +1474,7 @@ $admin_email = get_option('admin_email');
 
                     <div class="ai-wizard-buttons">
                         <a href="#" class="xagio-button xagio-button-outline reset-wizard"><i
-                                    class="xagio-icon xagio-icon-refresh"></i> Stop & Reset Wizard</a>
+                                    class="xagio-icon xagio-icon-refresh"></i> Stop & Reset Agent X</a>
                         <a href="#" class="xagio-button xagio-button-primary search-top-ten"><i
                                     class="xagio-icon xagio-icon-arrow-right"></i> Continue</a>
                     </div>
@@ -3391,10 +3391,10 @@ $admin_email = get_option('admin_email');
 
                 <div class="ai-wizard-buttons ai-wizard-sticky-buttons">
                     <a href="#" class="xagio-button xagio-button-outline reset-wizard"><i
-                                class="xagio-icon xagio-icon-refresh"></i> Reset Wizard</a>
+                                class="xagio-icon xagio-icon-refresh"></i> Reset Agent X</a>
                     <div class="calculated-prices"></div>
                     <a href="#" class="xagio-button xagio-button-primary start-wizard"><i
-                                class="xagio-icon xagio-icon-arrow-right"></i> Run the Wizard</a>
+                                class="xagio-icon xagio-icon-arrow-right"></i> Run Agent X</a>
                 </div>
 
             </div>
@@ -3504,7 +3504,7 @@ $admin_email = get_option('admin_email');
 
                 <div class="ai-wizard-buttons">
                     <a href="#" class="xagio-button xagio-button-outline reset-wizard"><i
-                                class="xagio-icon xagio-icon-refresh"></i> Stop & Reset Wizard</a>
+                                class="xagio-icon xagio-icon-refresh"></i> Stop & Reset Agent X</a>
                 </div>
 
             </div>
@@ -3540,7 +3540,7 @@ $admin_email = get_option('admin_email');
                     <br>
 
                     <a href="#" class="reset-wizard"><i
-                                class="xagio-icon xagio-icon-refresh"></i> Reset Wizard & Start Over</a>
+                                class="xagio-icon xagio-icon-refresh"></i> Reset Agent X & Start Over</a>
 
                 </div>
 

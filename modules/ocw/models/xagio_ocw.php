@@ -675,7 +675,13 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 // Set email headers for HTML email.
                 $headers = ['Content-Type: text/html; charset=UTF-8'];
 
-                // Mark the email as sent and flag the wizard as finished to prevent resending.
+                // Log
+                XAGIO_API::apiRequest(
+                    'log', 'POST', [
+                        'action' => 'Agent X - Finished',
+                        'data'   => json_encode($ocw_steps, JSON_PRETTY_PRINT)
+                    ]
+                );
 
                 update_option('XAGIO_OCW', [
                     'step' => 'wizard_finished',
@@ -867,6 +873,13 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     }
                 }
 
+                // Log
+                XAGIO_API::apiRequest(
+                    'log', 'POST', [
+                        'action' => 'Agent X - Start',
+                        'data'   => json_encode($ocw_steps, JSON_PRETTY_PRINT)
+                    ]
+                );
             }
 
             update_option('XAGIO_OCW', $ocw_steps);
