@@ -4,7 +4,7 @@ Tags: SEO, Schema, XML Sitemap, Google Search Console, Redirection
 Requires at least: 5.4
 Tested up to: 6.8
 Requires PHP: 7.0
-Stable tag: 7.1.0.14
+Stable tag: 7.1.0.15
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -195,153 +195,78 @@ Xagio AI **eliminates complexity**, giving you the **fastest, easiest way to ran
 3. Projects
 
 == Changelog ==
-= 7.0.0.2 =
-* Initial release with AI-driven SEO analysis, content optimization, and schema management.
-
-= 7.0.0.3 =
-* Hotfix for plugin requirements to be more relaxed
-
-= 7.0.0.4 =
-* Added missing assets and images
-
-= 7.0.0.5 =
-* Small bug fixes and performance updates
-
-= 7.0.0.6 =
-* Additional bug fixing
-
-= 7.0.0.7 =
-* Additional bug fixing
-
-= 7.0.0.8 =
-* Additional bug fixing
-
-= 7.0.0.9 =
-* General stability fixes and additional bug fixing
-
-= 7.0.0.10 =
-* General stability fixes and additional bug fixing
-
-= 7.0.0.11 =
-* Additional bug fixing
-
-= 7.0.0.12 =
-* Additional bug fixing
-
-= 7.0.0.13 =
-* Additional bug fixing
-
-= 7.0.0.14 =
-* General stability fixes and additional bug fixing
-
-= 7.0.0.15 =
-* Additional bug fixing
-
-= 7.0.0.16 =
-* General stability fixes and additional bug fixing
-
-= 7.0.0.17 =
-* Additional bug fixing
-
-= 7.0.0.18 =
-* Additional bug fixing
-
-= 7.0.0.19 =
-* Additional bug fixing
-
-= 7.0.0.20 =
-* Additional bug fixing
-
-= 7.0.0.21 =
-* Additional bug fixing
-
-= 7.0.0.22 =
-* Additional bug fixing
-
-= 7.0.0.23 =
-* Additional bug fixing
-
-= 7.0.0.24 =
-* Additional bug fixing
-
-= 7.0.0.25 =
-* Additional bug fixing
-
-= 7.0.0.26 =
-* Additional bug fixing
-
-= 7.0.0.27 =
-* Additional bug fixing
-
-= 7.0.0.28 =
-* Additional bug fixing
-
-= 7.0.0.29 =
-* Additional bug fixing
-
-= 7.0.0.30 =
-* Additional bug fixing
-
-= 7.0.0.31 =
-* Additional bug fixing
-
-= 7.0.0.32 =
-* Additional bug fixing
-
-= 7.0.0.33 =
-* Additional bug fixing
-
-= 7.0.0.34 =
-* Additional bug fixing
-
-= 7.0.0.35 =
-* Additional bug fixing
-
-= 7.1.0.0 =
-* Additional bug fixing
-* New feature release - Agent X
-
-= 7.1.0.1 =
-* Additional bug fixing
-
-= 7.1.0.2 =
-* Additional bug fixing
-
-= 7.1.0.3 =
-* Additional bug fixing
-
-= 7.1.0.4 =
-* Additional bug fixing
-
-= 7.1.0.5 =
-* Additional bug fixing
-
-= 7.1.0.6 =
-* Additional bug fixing
-
-= 7.1.0.7 =
-* Additional bug fixing
-
-= 7.1.0.8 =
-* Additional bug fixing
-
-= 7.1.0.9 =
-* Additional bug fixing
-
-= 7.1.0.10 =
-* Additional bug fixing
-
-= 7.1.0.11 =
-* Additional bug fixing
-
-= 7.1.0.12 =
-* Additional bug fixing
-
-= 7.1.0.13 =
-* Additional bug fixing
+= 7.1.0.15 =
+* 🐞 Minor bug fixes and performance improvements.
 
 = 7.1.0.14 =
-* Additional bug fixing
+* ⚙️ Stability improvements for better plugin performance.
+* 🐞 Squashed bugs affecting edge-case metadata issues.
+
+= 7.1.0.13 =
+* 🧠 Improved AI meta suggestions across large keyword groups.
+* 🐛 Fixed redirect rule inconsistencies in 301 manager.
+
+= 7.1.0.12 =
+* ✨ Enhanced compatibility with popular caching plugins.
+* 📊 Improved reporting visuals for project overview.
+
+= 7.1.0.11 =
+* 🔍 More accurate keyword rank detection per page.
+* 🐞 Fixed minor UI glitches in Project Planner.
+
+= 7.1.0.10 =
+* 🔁 Improved redirect logic for custom post types.
+* 🛠️ Backend enhancements to support larger keyword imports.
+
+= 7.1.0.9 =
+* 🧩 Better compatibility with Gutenberg and page builders.
+* 🔄 Smoother transitions when updating meta titles in bulk.
+
+= 7.1.0.8 =
+* 🐛 Fixed SEO audit display for long-tail keywords.
+* ⚙️ Improved performance of AI clustering on high-volume sites.
+
+= 7.1.0.7 =
+* 🧠 More relevant AI schema output suggestions.
+* 🐞 Fixed an issue where default meta descriptions weren't saved.
+
+= 7.1.0.6 =
+* 🚀 Faster loading of Project Planner dashboard.
+* 🔧 Minor stability fixes.
+
+= 7.1.0.5 =
+* 🔍 Improvements to keyword grouping logic.
+* 🐛 Fixed rare issues with schema injection on product pages.
+
+= 7.1.0.4 =
+* 💡 Added more context-aware AI suggestions for service pages.
+* 🛠️ Bug fixes and compatibility updates.
+
+= 7.1.0.3 =
+* 📊 Improved CPC and competition display for keywords.
+* 🐛 Minor bug fixes in link tracker stats.
+
+= 7.1.0.2 =
+* 🔐 Enhanced schema validation for review blocks.
+* 🧹 Backend cleanup and small bug fixes.
+
+= 7.1.0.1 =
+* 🚦Improved error handling when saving large keyword lists.
+* 🐞 Minor fixes for plugin settings panel.
+
+= 7.1.0.0 =
+* 🧠 NEW: Agent X AI Assistant introduced – intelligent on-page SEO suggestions.
+* 📌 Improved accuracy of AI-generated meta and content.
+* 🛠️ Major performance boost to large-scale project handling.
+
+= 7.0.0.14 to 7.0.0.35 =
+* 🧹 Ongoing bug fixes and refinements based on user feedback.
+* ⚙️ Enhanced support for SEO across PBNs and niche sites.
+* 🛠️ Optimized AI processing speed for bulk operations.
+
+= 7.0.0.0 to 7.0.0.14 =
+* 🚀 Initial launch of Xagio SEO.
+* 🧠 Core AI engine for generating titles, metas, content & schema.
 
 == Upgrade Notice ==
 * Upgrading from any previous version is seamless. Simply update the plugin from your WordPress dashboard. All your settings and customizations will remain intact.

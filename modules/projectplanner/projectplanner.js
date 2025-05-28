@@ -7015,12 +7015,15 @@ let cf_template = cf_templates[cf_default_template].data;
                 e.preventDefault();
 
                 let ProjectID = $(this).data('id');
-                let ProjectName = encodeURIComponent($(this).data('name'));
 
                 xagioModal('Agent X', 'This will redirect you to Agent X and preselect this project for Agent X to process. Continue?', function (yes) {
 
                     if (yes) {
-                        document.location.href = xagio_data.wp_admin + `admin.php?page=xagio-ocw&project_id=${ProjectID}&project_name=${ProjectName}`;
+
+                        $.post(xagio_data.wp_post, 'action=xagio_ocw_save_project_id&project_id=' + ProjectID, function (d) {
+                            document.location.href = xagio_data.wp_admin + `admin.php?page=xagio-ocw`;
+                        });
+
                     }
 
                 });

@@ -11,7 +11,6 @@
 
     let requestsRemaining = 0;
     var selectedGroups = [];
-    let selected_project = $('#selected_project').length > 0 ? $('#selected_project').val() : false;
     let elementorVersion = 'free';
     let lastSeedGroupId = null;
     let selected_seed_keywords = [];
@@ -120,9 +119,6 @@
             xags          : $('.xbanks'),
             cost          : []
         },
-        trackRankings                            : function () {
-
-        },
         wizardEvents                             : function () {
             $(document).on('click', '.reload-wizard', function (e) {
                 e.preventDefault();
@@ -199,38 +195,12 @@
                     });
                 } else {
 
-                    if (selected_project == false) {
+                    let step_templates = $('.ocw-step-templates');
+                    let step_1 = $('.ocw-step-1');
+                    step_templates.fadeOut(function () {
+                        step_1.fadeIn();
+                    });
 
-                        let step_templates = $('.ocw-step-templates');
-                        let step_1 = $('.ocw-step-1');
-                        step_templates.fadeOut(function () {
-                            step_1.fadeIn();
-                        });
-
-                    } else {
-
-                        currentProjectID = selected_project;
-
-                        let language = $('#getCompetition_languageCode').val();
-                        let location = $('#getCompetition_locationCode').val();
-
-                        $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=project_created&project_id=${currentProjectID}&language=${language}&location=${location}`);
-
-                        let step_templates = $('.ocw-step-templates');
-                        let step_3 = $('.ocw-step-3');
-
-                        step_templates.fadeOut(function () {
-                            actions.loadProjectManually();
-                            actions.getSavedKeywordSettingsLanguageAndCountry();
-                            actions.setDefaultAiWizardSearchEngine();
-                            actions.setDefaultAiWizardLocation();
-
-                            step_3.fadeIn(function () {
-                                actions.updateGrid();
-                            });
-                        });
-
-                    }
                 }
             });
 
@@ -734,7 +704,7 @@
                     $('.recommended.page-1').find('.select-website').prop('checked', true);
 
 
-                    if($('#aiwizard-type').val() === 'global') {
+                    if ($('#aiwizard-type').val() === 'global') {
                         let words = main_keyword.trim().split(/\s+/); // handles multiple spaces
                         if (words[0]) {
                             $('.main_keyword_contain').val(words[0]);
@@ -2871,7 +2841,7 @@
                 templates = d.data;
             });
         },
-        loadSteps                                : function (run_wizard =  false) {
+        loadSteps                                : function (run_wizard = false) {
             let additional_arg = '';
             if (run_wizard) {
                 additional_arg += '&run_wizard=1'
@@ -3267,36 +3237,10 @@
                    .done(function () {
                        elementor_output.append('<p><i class="xagio-icon xagio-icon-check"></i>  Elementor kit import process complete.</p>');
 
-                       if (selected_project == false) {
+                       $('.ocw-step-elementor').fadeOut(function () {
+                           $('.ocw-step-1').fadeIn();
+                       });
 
-                           $('.ocw-step-elementor').fadeOut(function () {
-                               $('.ocw-step-1').fadeIn();
-                           });
-
-                       } else {
-
-                           currentProjectID = selected_project;
-
-                           let language = $('#getCompetition_languageCode').val();
-                           let location = $('#getCompetition_locationCode').val();
-
-                           $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=project_created&project_id=${currentProjectID}&language=${language}&location=${location}`);
-
-                           let step_elementor = $('.ocw-step-elementor');
-                           let step_3 = $('.ocw-step-3');
-
-                           step_elementor.fadeOut(function () {
-                               actions.loadProjectManually();
-                               actions.getSavedKeywordSettingsLanguageAndCountry();
-                               actions.setDefaultAiWizardSearchEngine();
-                               actions.setDefaultAiWizardLocation();
-
-                               step_3.fadeIn(function () {
-                                   actions.updateGrid();
-                               });
-                           });
-
-                       }
                    })
                    .fail(function (error) {
                        elementor_output.append('<p style="color:red;">Error: ' + JSON.stringify(error) + '</p>');

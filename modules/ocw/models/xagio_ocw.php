@@ -17,16 +17,20 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
 
             // Add custom cron interval
             add_filter('cron_schedules', function ($schedules) {
-                $schedules['minute'] = [
+                $schedules['minute']      = [
                     'interval' => 60,
                     // 1 minute
                     'display'  => 'Every Minute'
+                ];
+                $schedules['ten_minutes'] = [
+                    'interval' => 600,
+                    'display'  => 'Every 10 Minutes'
                 ];
                 return $schedules;
             });
 
             if (!wp_next_scheduled('xagio_run_ocw_wizard')) {
-                wp_schedule_event(time(), 'minute', 'xagio_run_ocw_wizard');
+                wp_schedule_event(time(), 'ten_minutes', 'xagio_run_ocw_wizard');
             }
 
             if (!XAGIO_HAS_ADMIN_PERMISSIONS)
@@ -40,6 +44,11 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             add_action('admin_post_xagio_ocw_get_steps', [
                 'XAGIO_MODEL_OCW',
                 'getSteps'
+            ]);
+
+            add_action('admin_post_xagio_ocw_save_project_id', [
+                'XAGIO_MODEL_OCW',
+                'saveProjectId'
             ]);
 
             add_action('admin_post_xagio_ocw_get_post_titles', [
@@ -178,6 +187,11 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 return;
             }
 
+            // Only run if there are no errors
+            if (isset($ocw_steps['data']['error']) && !empty($ocw_steps['data']['error'])) {
+                return;
+            }
+
             // -----------------------------------------------------------
             // Competition Data (Progress 1)
             // -----------------------------------------------------------
@@ -222,13 +236,13 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     $location   = $ocw_steps['data']['competition_location'] ?? '';
 
                     // Rank Tracker
-                    $rank_tracker_search_engine = $ocw_steps['data']['rank_tracker']['search_engines'];
-                    $rank_tracker_search_country = $ocw_steps['data']['rank_tracker']['search_country'];
+                    $rank_tracker_search_engine   = $ocw_steps['data']['rank_tracker']['search_engines'];
+                    $rank_tracker_search_country  = $ocw_steps['data']['rank_tracker']['search_country'];
                     $rank_tracker_search_location = $ocw_steps['data']['rank_tracker']['search_location'];
-                    $rank_tracker_search_locname = $ocw_steps['data']['rank_tracker']['search_location_name'];
+                    $rank_tracker_search_locname  = $ocw_steps['data']['rank_tracker']['search_location_name'];
 
                     // If Location ID is present use it instead of country ID, otherwise use Country ID
-                    if($rank_tracker_search_location !== "") {
+                    if ($rank_tracker_search_location !== "") {
                         $rank_tracker_search_country = $rank_tracker_search_location;
                     }
 
@@ -295,11 +309,11 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                         $r_http_code = 0;
                         // Send Keywords to Rank Tracker
                         $result = XAGIO_API::apiRequest($endpoint = 'rank_tracker', $method = 'POST', [
-                            'url' => site_url(),
-                            'keywords' => $keyword_text,
-                            'search_engines' => $rank_tracker_search_engine,
+                            'url'             => site_url(),
+                            'keywords'        => $keyword_text,
+                            'search_engines'  => $rank_tracker_search_engine,
                             'search_location' => $rank_tracker_search_country,
-                            'location_name' => $rank_tracker_search_locname
+                            'location_name'   => $rank_tracker_search_locname
                         ], $r_http_code);
 
 
@@ -360,6 +374,10 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                         update_option('XAGIO_OCW', $ocw_steps);
                     }
                 } else {
+
+                    // Truncate all "completed" AI Requests
+                    $wpdb->query("DELETE FROM xag_ai WHERE `status` = 'completed'");
+
                     $output = XAGIO_MODEL_AI::getAiSuggestionsByGroups($group_ids);
                     if (isset($output['status']) && $output['status'] == 'error') {
                         $ocw_steps['data']['error'] = $output['message'];
@@ -390,11 +408,22 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 }
                 $input        = 'SEO_SUGGESTIONS_MAIN_KW';
                 $placeholders = implode(',', array_fill(0, count($group_ids), '%d'));
-                $ai_results   = $wpdb->get_results(
+
+                $ai_results = $wpdb->get_results(
                     $wpdb->prepare(
-                        "SELECT `output`, `target_id` FROM xag_ai WHERE `input` = %s AND `target_id` IN ($placeholders)", $input, ...$group_ids
+                        "
+    SELECT x1.output, x1.target_id
+    FROM xag_ai x1
+    INNER JOIN (
+        SELECT MAX(id) AS max_id
+        FROM xag_ai
+        WHERE input = %s AND target_id IN ($placeholders)
+        GROUP BY target_id
+    ) x2 ON x1.id = x2.max_id
+", $input, ...$group_ids
                     ), ARRAY_A
                 );
+
                 if (!$ai_results) {
                     $ocw_steps['data']['error'] = 'No AI results found.';
                     update_option('XAGIO_OCW', $ocw_steps);
@@ -420,65 +449,58 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
 
                     $post_id = 0;
 
-                    if (!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) {
-
-                        $page_type = 'Service';
-                        if (isset($ocw_steps['data']['homepage_group'])) {
-                            if ($ocw_steps['data']['homepage_group'] == $group_id) {
-                                $page_type = 'Home';
-                            }
+                    $page_type = 'Service';
+                    if (isset($ocw_steps['data']['homepage_group'])) {
+                        if ($ocw_steps['data']['homepage_group'] == $group_id) {
+                            $page_type = 'Home';
                         }
+                    }
 
-                        // Use WP_Query instead of deprecated get_page_by_title
-                        $query = new WP_Query([
-                            'post_type'      => 'page',
-                            'post_status'    => 'publish',
-                            'title'          => $page_type,
-                            'posts_per_page' => 1,
-                        ]);
+                    $template_page = self::getTemplatePage($page_type);
 
-                        if ($query->have_posts()) {
-                            $query->the_post();
-                            $service_page = get_post(get_the_ID());
-                            wp_reset_postdata();
+                    if ((!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) || $template_page !== false) {
 
-                            if ($service_page) {
-                                // Duplicate the "Service" page
-                                $post_data = [
-                                    'post_title'   => $data_item['h1'],
-                                    'post_content' => $service_page->post_content,
-                                    'post_status'  => 'publish',
-                                    'post_type'    => 'page',
-                                ];
-                                $post_id   = wp_insert_post($post_data);
+                        // Duplicate the "Service" page
+                        $post_data = [
+                            'post_title'   => $data_item['h1'],
+                            'post_content' => $template_page->post_content,
+                            'post_status'  => 'publish',
+                            'post_type'    => 'page',
+                        ];
+                        $post_id   = wp_insert_post($post_data);
 
-                                if ($post_id && !is_wp_error($post_id)) {
-                                    // Copy all post meta
-                                    $meta = get_post_meta($service_page->ID);
-                                    foreach ($meta as $key => $values) {
-                                        foreach ($values as $value) {
-                                            if ( '_elementor_data' === $key ) {
-                                                $wpdb->insert(
-                                                    $wpdb->postmeta,
-                                                    [
-                                                        'post_id'    => $post_id,
-                                                        'meta_key'   => '_elementor_data',
-                                                        'meta_value' => $value
-                                                    ],
-                                                    [ '%d', '%s', '%s' ]
-                                                );
-                                            } else {
-                                                add_post_meta($post_id, $key, maybe_unserialize($value));
-                                            }
-                                        }
+                        if ($post_id && !is_wp_error($post_id)) {
+                            // Copy all post meta
+                            $meta = get_post_meta($template_page->ID);
+                            foreach ($meta as $key => $values) {
+                                foreach ($values as $value) {
+                                    if ('_elementor_data' === $key) {
+                                        $wpdb->insert(
+                                            $wpdb->postmeta, [
+                                            'post_id'    => $post_id,
+                                            'meta_key'   => '_elementor_data',
+                                            'meta_value' => $value
+                                        ], [
+                                                '%d',
+                                                '%s',
+                                                '%s'
+                                            ]
+                                        );
+                                    } else {
+                                        add_post_meta($post_id, $key, maybe_unserialize($value));
                                     }
-
-                                    // Custom SEO fields
-                                    update_post_meta($post_id, 'XAGIO_SEO_TITLE', $data_item['title']);
-                                    update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $data_item['description']);
                                 }
                             }
+
+                            // Custom SEO fields
+                            update_post_meta($post_id, 'XAGIO_SEO_TITLE', $data_item['title']);
+                            update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $data_item['description']);
+                        } else {
+                            $ocw_steps['data']['error'] = 'Failed to create Elementor page with H1: ' . $data_item['h1'];
+                            update_option('XAGIO_OCW', $ocw_steps);
+                            return;
                         }
+
                     } else {
                         // Default logic
                         $post_id = xagio_create_post($data_item['h1'], $data_item['title'], $data_item['description']);
@@ -533,7 +555,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     return;
                 }
                 $input = 'PAGE_CONTENT';
-                if (!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) {
+                if ((!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) || self::getTemplatePage() !== false) {
                     $input = 'PAGE_CONTENT_TEMPLATE';
                 }
 
@@ -566,7 +588,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                         foreach ($ai_results as $result) {
                             $post_id = $result['target_id'];
 
-                            if (!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) {
+                            if ((!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) || self::getTemplatePage() !== false) {
 
                                 $elementorData = json_decode(get_post_meta($post_id, '_elementor_data', true), true);
 
@@ -598,7 +620,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
 
                     $output = null;
 
-                    if (!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) {
+                    if ((!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1) || self::getTemplatePage() !== false) {
                         $output = XAGIO_MODEL_AI::getAiContentByPostsTemplate($posts);
                     } else {
                         $output = XAGIO_MODEL_AI::getAiContentByPosts($posts);
@@ -659,18 +681,15 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             // Implement Design (Progress 6)
             // -----------------------------------------------------------
             if ($ocw_steps['data']['progress'] == 6) {
-                // Check if email has already been sent to avoid duplicates.
-                if (!empty($ocw_steps['data']['email_sent'])) {
-                    return;
-                }
 
                 // Define email recipient.
                 // You can replace this with a dynamic email address (e.g., the project owner's email) if needed.
                 $to = get_option('admin_email');
 
                 // Construct the email subject and message.
-                $subject = 'Xagio Agent X Completed Successfully';
-                $message = 'Hello,<br><br>' . 'Your Agent X has successfully completed all steps. ' . 'You can now review the generated posts and content on your site.<br><br>' . 'Best regards,<br>Xagio Plugin';
+                $subject  = 'Xagio Agent X Completed Successfully';
+                $site_url = get_site_url();
+                $message  = 'Hello,<br><br>' . "Your Agent X has successfully completed all steps on $site_url. " . 'You can now review the generated posts and content on your site.<br><br>' . 'Best regards,<br>Xagio Plugin';
 
                 // Set email headers for HTML email.
                 $headers = ['Content-Type: text/html; charset=UTF-8'];
@@ -683,17 +702,22 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     ]
                 );
 
-                update_option('XAGIO_OCW', [
-                    'step' => 'wizard_finished',
-                    'data' => []
-                ]);
+                $ocw_steps['step'] = 'wizard_finished';
 
                 // Send the email.
                 if (!wp_mail($to, $subject, $message, $headers)) {
-                    // Log the error if the email could not be sent.
                     $ocw_steps['data']['error'] = 'Failed to send completion email.';
-                    update_option('XAGIO_OCW', $ocw_steps);
                 }
+
+                if ((!empty($ocw_steps['data']['templates']) && $ocw_steps['data']['templates'] == 1)) {
+                    $pages = ['Service'];
+                    if (isset($ocw_steps['data']['homepage_group'])) {
+                        $pages[] = 'Home';
+                    }
+                    self::convertToDrafts($pages);
+                }
+
+                update_option('XAGIO_OCW', $ocw_steps);
             }
         }
 
@@ -771,6 +795,19 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             xagio_json('success', 'Post data retrieved!', $output);
         }
 
+        public static function saveProjectId()
+        {
+
+            $project_id = absint(wp_unslash($_POST['project_id']));
+
+            update_option('XAGIO_OCW', [
+                'step' => 'project_created',
+                'data' => [
+                    'project_id' => $project_id
+                ]
+            ]);
+        }
+
         public static function getSteps()
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
@@ -808,20 +845,16 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     $pages = get_posts([
                         'post_type'      => 'page',
                         'posts_per_page' => -1,
-                        'post_status'    => 'any', // To include drafts, trash, etc.
-                        'fields'         => 'ids', // Return only IDs
+                        'post_status'    => 'publish',
+                        'fields'         => 'ids',
                     ]);
 
-                    foreach ( $pages as $page_id ) {
-                        wp_delete_post( $page_id, true ); // true = force delete, skip trash
+                    foreach ($pages as $page_id) {
+                        wp_delete_post($page_id, true); // true = force delete, skip trash
+                        $wpdb->query($wpdb->prepare("UPDATE xag_groups SET id_page_post = 0 WHERE id_page_post = %d", $page_id));
                     }
 
-                    // Reset all connected groups
-                    $wpdb->query("UPDATE xag_groups SET id_page_post = 0");
-
-
                 }
-
 
                 $ocw_steps['data']['templates'] = absint(wp_unslash($_POST['templates']));
 
@@ -841,20 +874,20 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 $location = sanitize_text_field(wp_unslash($_POST['location']));
 
                 // Rank Tracker
-                $rank_tracker_search_engine = map_deep(wp_unslash($_POST['rank_tracker_search_engine']), 'absint');
-                $rank_tracker_search_country = sanitize_text_field(wp_unslash($_POST['rank_tracker_search_country']));
+                $rank_tracker_search_engine   = map_deep(wp_unslash($_POST['rank_tracker_search_engine']), 'absint');
+                $rank_tracker_search_country  = sanitize_text_field(wp_unslash($_POST['rank_tracker_search_country']));
                 $rank_tracker_search_location = sanitize_text_field(wp_unslash($_POST['rank_tracker_search_location']));
-                $rank_tracker_search_locname = sanitize_text_field(wp_unslash($_POST['locname']));
+                $rank_tracker_search_locname  = sanitize_text_field(wp_unslash($_POST['locname']));
 
 
                 $progress                                  = absint(wp_unslash($_POST['progress']));
                 $ocw_steps['data']['progress']             = $progress;
                 $ocw_steps['data']['competition_language'] = $language;
                 $ocw_steps['data']['competition_location'] = $location;
-                $ocw_steps['data']['rank_tracker'] = [
-                    'search_engines' => $rank_tracker_search_engine,
-                    'search_country' => $rank_tracker_search_country,
-                    'search_location' => $rank_tracker_search_location,
+                $ocw_steps['data']['rank_tracker']         = [
+                    'search_engines'       => $rank_tracker_search_engine,
+                    'search_country'       => $rank_tracker_search_country,
+                    'search_location'      => $rank_tracker_search_location,
                     'search_location_name' => $rank_tracker_search_locname,
                 ];
                 $project_id                                = $ocw_steps['data']['project_id'];
@@ -1006,7 +1039,10 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 include_once ABSPATH . 'wp-admin/includes/theme-install.php';
                 include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
-                $api = themes_api('theme_information', ['slug' => $theme_slug, 'fields' => ['sections' => false]]);
+                $api = themes_api('theme_information', [
+                    'slug'   => $theme_slug,
+                    'fields' => ['sections' => false]
+                ]);
                 if (is_wp_error($api)) {
                     xagio_json('error', 'Failed to retrieve Hello Elementor theme info.');
                 }
@@ -1062,12 +1098,12 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                             $value = self::stripHtmlAttributes($value);
                         }
 
-                        if(!empty($value)) {
-                            if(isset($data['header_size']) && $data['header_size'] === 'h1') {
+                        if (!empty($value)) {
+                            if (isset($data['header_size']) && $data['header_size'] === 'h1') {
                                 $value = '[Heading1] ' . $value;
                             }
 
-                            $value = trim($value);
+                            $value    = trim($value);
                             $result[] = $value;
                         }
                     }
@@ -1078,6 +1114,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                 }
             }
         }
+
         public static function stripHtmlAttributes($html)
         {
             // Decode HTML entities so &lt;/p&gt; becomes a real </p>
@@ -1100,7 +1137,7 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             }
 
             // Get the content of the <body> tag to avoid including <html> and <body> wrappers.
-            $body = $doc->getElementsByTagName('body')->item(0);
+            $body      = $doc->getElementsByTagName('body')->item(0);
             $cleanHtml = '';
             foreach ($body->childNodes as $child) {
                 $cleanHtml .= $doc->saveHTML($child);
@@ -1138,7 +1175,8 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
                     // If key matches one of our target fields, replace its value using the current index.
                     if (is_string($key) && in_array($key, $fields)) {
 
-                        if(empty($value)) continue;
+                        if (empty($value))
+                            continue;
 
                         $value = trim($value);
 
@@ -1158,7 +1196,6 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
 
         public static function clearElementorCache()
         {
-
             $wp_upload_dir = wp_upload_dir(null, false);
             $path          = $wp_upload_dir['basedir'] . '/elementor/css/*';
 
@@ -1177,6 +1214,66 @@ if (!class_exists('XAGIO_MODEL_OCW')) {
             do_action('elementor/core/files/clear_cache');
 
         }
+
+        public static function getTemplatePage($templateName = 'Service')
+        {
+
+            // Use WP_Query instead of deprecated get_page_by_title
+            $query = new WP_Query([
+                'post_type'      => 'page',
+                'title'          => $templateName,
+                'posts_per_page' => 1,
+                'post_status'    => [
+                    'publish',
+                    'draft'
+                ],
+                // Include both statuses
+            ]);
+
+            if ($query->have_posts()) {
+                $query->the_post();
+                $template_page = get_post(get_the_ID());
+                wp_reset_postdata();
+
+                if ($template_page) {
+                    return $template_page;
+                }
+            }
+
+            return false;
+        }
+
+        public static function convertToDrafts($titles = ['Service'])
+        {
+
+            foreach ($titles as $title) {
+                $query = new WP_Query([
+                    'post_type'      => 'page',
+                    'title'          => $title,
+                    'post_status'    => [
+                        'publish',
+                        'private',
+                        'pending'
+                    ],
+                    // exclude 'draft' to avoid re-processing
+                    'posts_per_page' => 1,
+                ]);
+
+                if ($query->have_posts()) {
+                    $query->the_post();
+                    $page_id = get_the_ID();
+
+                    // Convert to draft
+                    wp_update_post([
+                        'ID'          => $page_id,
+                        'post_status' => 'draft',
+                    ]);
+
+                    wp_reset_postdata();
+                }
+            }
+        }
+
 
         public static function createTable()
         {
