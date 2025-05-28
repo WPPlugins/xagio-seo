@@ -3371,7 +3371,6 @@
         actions.loadTemplates();
         actions.loadProjectEvents();
         actions.wizardEvents();
-        actions.trackRankings();
         actions.wordCountCloud();
         actions.deleteGroup();
         actions.useTemplate();
