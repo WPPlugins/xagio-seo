@@ -2,6 +2,11 @@ let target_keyword = '';
 let aiStatusTimeout = null;
 let aiSchemaStatusTimeout = null;
 
+// Sentinel written to intitle/inurl when a competition analysis did not
+// complete within the 90-minute window (kept in sync with Utils::COMPETITION_FAILED).
+const COMPETITION_FAILED_VALUE = -2;
+const COMPETITION_FAILED_ICON = '<i class="xagio-icon xagio-icon-warning" style="color: var(--color-xagio-yellow);" data-xagio-tooltip data-xagio-title="This analysis didn\'t complete. Please run Get Competition again for this keyword."></i>';
+
 (function ($) {
     'use strict';
 
@@ -218,7 +223,7 @@ let aiSchemaStatusTimeout = null;
 
                 // if guteberg
                 if (search_preview.isGuteberg()) {
-                    wp.data.dispatch('core/editor').resetBlocks(wp.blocks.parse(output));
+                    wp.data.dispatch('core/block-editor').resetBlocks(wp.blocks.parse(output));
                 } else {
                     tinymce.editors['content'].execCommand('mceInsertContent', false, output);
                 }
@@ -248,6 +253,7 @@ let aiSchemaStatusTimeout = null;
                         let output = history[0]['output'];
                         output = output.replace(/\n/ig, "");
                         output = output.replace(/\r/ig, "");
+
                         tinymce.editors['aiContentEditor'].setContent(output);
                     }
 
@@ -345,10 +351,15 @@ let aiSchemaStatusTimeout = null;
                 // if title/desc/h1 is empty, don't generate content, show error
                 if (title == '' || description == '') {
                     xagioNotify("danger", "Xagio SEO Title & Xagio SEO Description is necessary to be filled in order to generate AI Content.", true);
+
                     // scroll to element
-                    $('html, body').animate({
-                                                scrollTop: $('#prs-title').offset().top
-                                            }, 500);
+                    const $target = $('#prs-title');
+                    if ($target.length) {
+                        $('html, body').animate({
+                            scrollTop: $target.offset().top
+                        }, 500);
+                    }
+
                     return false;
                 }
 
@@ -412,7 +423,6 @@ let aiSchemaStatusTimeout = null;
                 btn.disable();
 
                 if (d.status == 'error') {
-                    xagioNotify('danger', 'There was a problem establishing connection, please contact Support.');
                     return;
                 }
 
@@ -2332,9 +2342,27 @@ let aiSchemaStatusTimeout = null;
         selectImages      : function () {
             $('.imageSelect').click(function () {
                 let target = $(this).data('target');
+                $(this).parents('.xagio-modal').append("<div id='TB_window'></div>");
                 tb_show('', 'media-upload.php?type=image&amp;TB_iframe=true');
+
+                $('#TB_iframeContent').on('load', function () {
+                    const iframe = this.contentWindow || this.contentDocument;
+                    const doc = iframe.document || iframe;
+
+                    const style = doc.createElement('style');
+                    style.textContent = `
+                        .media-item {
+                          display: inline-block;
+                        }
+                        form#filter {
+                          width: unset !important;
+                        }
+                      `;
+                    doc.head.appendChild(style);
+                });
+
                 window.send_to_editor = function (html) {
-                    var img = $(html).attr('src');
+                    let img = $(html).attr('src');
                     $('#' + target).val(img).trigger('change');
                     tb_remove();
                 }
@@ -3558,6 +3586,11 @@ let aiSchemaStatusTimeout = null;
 
                                 let volume_color, cpc_color;
 
+                                keyword.volume = search_preview.cleanComma(keyword.volume);
+                                keyword.cpc = search_preview.cleanComma(keyword.cpc);
+                                keyword.intitle = search_preview.cleanComma(keyword.intitle);
+                                keyword.inurl = search_preview.cleanComma(keyword.inurl);
+
                                 if (keyword.volume == "") {
                                     volume_color = 'tr_red';
                                 } else if (parseFloat(search_preview.cf_template.volume_red) >= parseFloat(keyword.volume)) {
@@ -3806,7 +3839,7 @@ let aiSchemaStatusTimeout = null;
             $(document).on('click', '.to-keyword-group', function (e) {
                 e.preventDefault();
 
-                if ($('.xagio-detach-group.xagio-hidden').length > 0) {
+                if ($('.xagio-group-container.xagio-hidden').length > 0) {
                     notify('error', 'Please attach a group before adding keywords.');
                     return;
                 }
@@ -4157,7 +4190,7 @@ let aiSchemaStatusTimeout = null;
                 let position = 1;
                 $('.group-keywords').find('tr').each(function () {
                     let keyword = {};
-                    keyword['id'] = $(this).data('id');
+                    keyword['id'] = $(this).attr('data-id');
                     keyword['position'] = position;
                     position++;
                     let allNull = true;
@@ -4195,10 +4228,20 @@ let aiSchemaStatusTimeout = null;
                 btn.disable();
 
                 $.post(xagio_data.wp_post, data, function (d) {
+                    let data = d.data;
+
+                    if (data.length > 0) {
+                        let noIdRows = $('.keywords-data.group-keywords').find('tr[data-id="0"]');
+                        noIdRows.each(function(index) {
+                            if (data[index]) {
+                                $(this).attr('data-id', data[index]).addClass('ui-sortable-handle');
+                            }
+                        });
+                    }
                     // Give user a sense of success
                     setTimeout(function () {
                         btn.disable();
-                        notify('success', 'Changes saved successfully.');
+                        notify(d.status, d.message);
                     }, 1500);
                 });
 
@@ -4254,8 +4297,19 @@ let aiSchemaStatusTimeout = null;
 
                             let volume_color, cpc_color, intitle_color, inurl_color, tr_color, ur_color;
 
+                            keyword.volume = search_preview.cleanComma(keyword.volume);
+                            keyword.cpc = search_preview.cleanComma(keyword.cpc);
+                            keyword.intitle = search_preview.cleanComma(keyword.intitle);
+                            keyword.inurl = search_preview.cleanComma(keyword.inurl);
+
+                            // Competition analysis that timed out (see Utils::COMPETITION_FAILED).
+                            let intitleFailed = (keyword.intitle == COMPETITION_FAILED_VALUE);
+                            let inurlFailed   = (keyword.inurl == COMPETITION_FAILED_VALUE);
+
                             let title_ratio = "";
-                            if (keyword.intitle == 0 && keyword.intitle !== "") {
+                            if (intitleFailed) {
+                                title_ratio = "";
+                            } else if (keyword.intitle == 0 && keyword.intitle !== "") {
                                 title_ratio = "0";
                             } else if (keyword.volume != "" && keyword.intitle != "") {
                                 if (keyword.volume != 0) {
@@ -4264,7 +4318,9 @@ let aiSchemaStatusTimeout = null;
                             }
 
                             let url_ratio = "";
-                            if (keyword.inurl == 0 && keyword.inurl !== "") {
+                            if (inurlFailed) {
+                                url_ratio = "";
+                            } else if (keyword.inurl == 0 && keyword.inurl !== "") {
                                 url_ratio = "0";
                             } else if (keyword.volume !== "" && keyword.inurl !== "") {
                                 if (keyword.volume != 0) {
@@ -4297,7 +4353,7 @@ let aiSchemaStatusTimeout = null;
                                 cpc_color = 'tr_green';
                             }
 
-                            if (keyword.intitle == "") {
+                            if (keyword.intitle == "" || intitleFailed) {
                                 intitle_color = '';
                             } else if (parseFloat(search_preview.cf_template.intitle_red) <=
                                        parseFloat(keyword.intitle)) {
@@ -4312,7 +4368,7 @@ let aiSchemaStatusTimeout = null;
                                 intitle_color = 'tr_green';
                             }
 
-                            if (keyword.inurl == "") {
+                            if (keyword.inurl == "" || inurlFailed) {
                                 inurl_color = '';
                             } else if (parseFloat(search_preview.cf_template.inurl_red) <= parseFloat(keyword.inurl)) {
                                 inurl_color = 'tr_red';
@@ -4383,12 +4439,22 @@ let aiSchemaStatusTimeout = null;
                                 tr.append('<td data-target="inurl" class="xagio-text-center" title="This value is currently under analysis. Please check back later to see the results."><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i></td>');
                             } else {
 
-                                tr.append('<td data-target="intitle" class="xagio-text-center ' + intitle_color +
-                                          '"><div contenteditable="true" class="keywordInput" data-target="intitle">' +
-                                          search_preview.parseNumber(keyword.intitle) + '</div></td>');
-                                tr.append('<td data-target="inurl" class="xagio-text-center ' + inurl_color +
-                                          '"><div contenteditable="true" class="keywordInput" data-target="inurl">' +
-                                          search_preview.parseNumber(keyword.inurl) + '</div></td>');
+                                // For a failed analysis keep the value empty and surface the warning icon.
+                                if (intitleFailed) {
+                                    tr.append('<td data-target="intitle" class="xagio-text-center">' + COMPETITION_FAILED_ICON + '</td>');
+                                } else {
+                                    tr.append('<td data-target="intitle" class="xagio-text-center ' + intitle_color +
+                                              '"><div contenteditable="true" class="keywordInput" data-target="intitle">' +
+                                              search_preview.parseNumber(keyword.intitle) + '</div></td>');
+                                }
+
+                                if (inurlFailed) {
+                                    tr.append('<td data-target="inurl" class="xagio-text-center">' + COMPETITION_FAILED_ICON + '</td>');
+                                } else {
+                                    tr.append('<td data-target="inurl" class="xagio-text-center ' + inurl_color +
+                                              '"><div contenteditable="true" class="keywordInput" data-target="inurl">' +
+                                              search_preview.parseNumber(keyword.inurl) + '</div></td>');
+                                }
                             }
 
                             if (title_ratio != "") {
@@ -4599,6 +4665,13 @@ let aiSchemaStatusTimeout = null;
             } else {
                 return parseInt(num).toLocaleString();
             }
+        },
+        cleanComma          : function (num) {
+            if (typeof num === 'string') {
+                num = num.replaceAll(',', '');
+            }
+
+            return num;
         },
         titleDescriptionCalculation : function () {
             search_preview.calculateProgressTitle();

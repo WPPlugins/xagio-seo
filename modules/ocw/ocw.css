@@ -3,7 +3,9 @@ body {
 }
 
 #wpbody {
-    background: linear-gradient(90deg, rgb(25, 68, 118) 0%, rgb(11, 35, 63) 100%);
+    background: radial-gradient(1200px 600px at 20% 20%, rgba(255,255,255,0.06), transparent 50%),
+    radial-gradient(1000px 500px at 80% 80%, rgba(255,255,255,0.05), transparent 60%),
+    linear-gradient(135deg, #0b233f 0%, #194476 60%, #21549b 100%);
 }
 
 div#wpbody-content {
@@ -124,6 +126,15 @@ p.ai-wizard-information {
 
 .xagio-width-max900 {
     max-width: 900px;
+    margin-top: 10vh;
+    margin-bottom: 50vh;
+    background: white;
+    padding: 50px;
+    border-radius: 10px;
+}
+
+.xagio-width-max750 {
+    max-width: 750px;
     margin-top: 10vh;
     margin-bottom: 50vh;
     background: white;
@@ -670,9 +681,9 @@ button.xagio-group-button {
     place-items: center;
 }
 
-button.xagio-group-button.xagio-group-button-orange {
+button.xagio-group-button.xagio-group-button-orange, .xagio-btn.selected-image {
     color: white !important;
-    background: linear-gradient(180deg, #e35036, #fd6d2d);
+    background: linear-gradient(180deg, #e35036, #fd6d2d) !important;
 }
 
 button.xagio-group-button.xagio-group-button-orange:hover {
@@ -940,15 +951,27 @@ input[type=checkbox].keyword-selection:checked::before {
 
 div#templates {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
     gap: 10px;
     margin-top: 30px;
+}
+
+@media (max-width: 1558px) {
+    div#templates { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 1122px) {
+    div#templates { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 822px) {
+    div#templates { grid-template-columns: 1fr; }
 }
 
 .xagio-column-container.box-template {
     padding: 20px;
     border-radius: 10px;
     background: #f8f8f8;
+    position: relative;
+    overflow: hidden;
 }
 
 .box-template figure {
@@ -959,6 +982,14 @@ div#templates {
 
 .screenshot {
     width: 100%;
+    height: 100%;
+    object-fit: cover;
+    max-height: 207px;
+    border-radius: 5px;
+}
+
+.screenshot-image {
+    max-width: 220px;
     height: 100%;
     object-fit: cover;
     max-height: 207px;
@@ -1041,7 +1072,7 @@ div#templates {
     gap: 10px;
 }
 
-div#pagination {
+div#pagination, div#images-pagination {
     display: flex;
     gap: 10px;
     justify-content: end;
@@ -1349,4 +1380,349 @@ span.processing-domain {
 
 .xagio-agent-type {
     display: none;
+}
+
+.xagio-column-container.box-image {
+    padding: 20px;
+    border-radius: 10px;
+    background: #f8f8f8;
+}
+
+.box-image figure {
+    width: 100%;
+    height: auto;
+    margin: 0;
+}
+
+.image-title {
+    font-weight: bold;
+    font-family: "Outfit", sans-serif;
+    font-size: 16px;
+}
+
+div#images {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-top: 30px;
+}
+
+
+#xagsCost-images {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    color: #000000;
+}
+
+#xagsCost-images div {
+    background: rgba(25, 68, 118, 0.07);
+    border-radius: 5px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+#xagsCost-images div span {
+    font-weight: 600;
+}
+
+.configure-image, .select-image {
+    font-size: 13px;
+    padding: 5px 15px;
+    border-radius: 6px;
+    display: block;
+    cursor: pointer !important;
+}
+
+img.image-preview {
+    width: 100%;
+}
+
+.image-preview-holder {
+    padding: 20px;
+    border-radius: 10px;
+    background: #f8f8f8;
+}
+
+.image-configuration .group {
+    margin-bottom: 10px;
+    display: grid;
+}
+
+.image-configuration .group > label {
+    font-size: 14px;
+    font-weight: 700;
+    display: block;
+    margin-bottom: 5px;
+}
+
+label.xagio-radio {
+    display: block;
+    font-size: 16px;
+    margin-top: 10px;
+}
+
+.box-image figure {
+    position: relative;
+}
+
+span.image-badge {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    padding: 5px 15px;
+    border-radius: 10px;
+}
+
+.image-badge.image-edit {
+    background: #2e2aeb;
+    color: white;
+}
+
+button.xagio-group-button.ai-clustering {
+    width: 135px;
+    height: 44px;
+}
+
+.ai-avg-price-box {
+    border: 1px solid #8ca2b9;
+    border-radius: 10px;
+    display: grid;
+    place-content: center;
+    padding: 40px 0;
+    color: #545454;
+    font-size: 14px;
+}
+
+#aiPrice span.ai-credits,
+#aiPrice span.average-price {
+    font-weight: bold;
+    font-size: 42px;
+    text-align: center;
+    margin-top: 20px;
+    color: #1a4674;
+}
+
+#aiPrice .input-name {
+    text-decoration: underline;
+}
+
+.project-groups {
+    position: relative;
+}
+
+.loading {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #d1d1d1cf;
+    z-index: 9999999;
+    border-radius: 10px;
+}
+
+button.xagio-group-button:disabled {
+    background: #898989;
+}
+
+.loading .ocw-loading-text {
+    position: absolute;
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    color: #1d2327;
+    font-size: 80px;
+    top: 13%;
+}
+
+.xagio-ocw-grid {
+    display: flex;
+    align-items: center;
+    gap: 40px;
+}
+
+.xagio-ocw-grid h2 {
+    font-size: 50px;
+    line-height: 57px;
+    font-weight: 700;
+}
+
+.xagio-ocw-grid img {
+    max-width: 200px;
+}
+
+.xagio-ocw-message {
+    font-size: 21px;
+    line-height: 29px;
+}
+
+.xagio-ocw-grid + a.xagio-button.xagio-button-orange {
+    font-size: 18px;
+    margin-top: 30px;
+}
+
+.ocw-step-finish a.reset-wizard {
+    text-align: center;
+    display: block;
+    margin-top: 35px;
+    font-size: 15px;
+}
+
+.profiles-title {
+    font-size: var(--xagio-panel-title-font-size);
+    font-weight: bold;
+    color: black;
+    margin: 0 0 20px 0;
+}
+
+span.template-platform {
+    font-size: 10px;
+    border-radius: 100vh;
+    color: white;
+}
+span.template-platform {
+    padding: 4px 12px;
+}
+span.template-platform.elementor {
+    background: #ff7be5;
+}
+
+span.template-platform.gutenberg {
+    background: #0066cc;
+}
+
+.xagio-theme-picker {
+    display: none;
+    position: absolute;
+    background: #1a4374e8;
+    inset: 0;
+    z-index: 1;
+    gap: 10px;
+    place-content: center;
+    padding-inline: 3rem;
+}
+
+.xagio-column-container.box-template.selected .xagio-theme-picker {
+    display: grid;
+    justify-content: stretch;
+    text-align: center;
+}
+
+span.close-theme-select {
+    position: absolute;
+    right: 20px;
+    top: 15px;
+    padding: 3px;
+    font-size: 32px;
+}
+
+.theme-picker-buttons button {
+    padding: 10px 32px;
+}
+
+button.xagio-button.xagio-button-elementor {
+    background: #ff7be5;
+    justify-content: center;
+    font-size: 15px;
+}
+
+button.xagio-button.xagio-button-gutenberg {
+    justify-content: center;
+    background: #0066cc;
+    font-size: 15px;
+}
+
+button.xagio-button.xagio-button-elementor:hover {
+    background: #d366bd;
+    cursor: pointer;
+}
+
+button.xagio-button.xagio-button-gutenberg:hover {
+    background: #0054a9;
+    cursor: pointer;
+}
+
+p.theme-picker-title {
+    font-size: 40px;
+    margin: 0;
+    margin-bottom: 15px;
+}
+
+.theme-picker-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.theme-picker-buttons i {
+    color: #1c4371;
+    font-size: 27px !important;
+    flex-shrink: 0;
+}
+span.close-theme-select .xagio-icon:hover {
+    background: #a5a5a5;
+    cursor: pointer;
+}
+
+#elementor-output .xagio-stage {
+    font-weight: 600;
+    margin: 8px 0 6px;
+}
+
+#elementor-output .xagio-progress-wrap {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    height: 12px;
+    overflow: hidden;
+    background: #f3f4f6;
+}
+
+#elementor-output .xagio-progress-bar {
+    height: 100%;
+    width: 0%;
+    transition: width .2s ease;
+}
+
+#elementor-output .xagio-logs {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #374151;
+    margin-top: 10px;
+    max-height: 180px;
+    overflow: auto;
+    background: #f9fafb;
+    border: 1px dashed #e5e7eb;
+    border-radius: 6px;
+    padding: 8px;
+}
+
+#elementor-output .xagio-ok {
+    color: #065f46;
+}
+
+#elementor-output .xagio-warn {
+    color: #92400e;
+}
+
+#elementor-output .xagio-err {
+    color: #991b1b;
+}
+
+#elementor-output .xagio-kadence-success {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #065f46;
+    font-weight: 600;
+}
+
+#elementor-output .xagio-muted {
+    color: #6b7280;
+}
+.xagio-ocw-summary div {
+    padding: 7px 0 0 0;
 }

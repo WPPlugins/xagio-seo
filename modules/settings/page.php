@@ -14,16 +14,15 @@
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
-$MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
-$default_country = get_option('XAGIO_LOCATION_DEFAULT_COUNTRY', 2840);
-$default_city = get_option('XAGIO_LOCATION_DEFAULT_CITY');
-$country_list = xagio_get_countries();
-if($default_city != '') {
-    $location_list = xagio_get_cities($default_country);
+$XAGIO_MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+$xagio_default_country = get_option('XAGIO_LOCATION_DEFAULT_COUNTRY');
+$xagio_default_city_code = get_option('XAGIO_LOCATION_DEFAULT_CITY');
+$xagio_country_list = xagio_get_countries();
+if($xagio_default_city_code != null){
+    $xagio_default_city = xagio_get_city_by_code($xagio_default_city_code);
 } else {
-    $location_list = array();
+    $xagio_default_city = array();
 }
-
 ?>
 
 <div class="xagio-main-header xagio-main-header-big-gaps">
@@ -32,7 +31,7 @@ if($default_city != '') {
         Xagio Settings
     </h2>
 
-    <?php if(isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
+    <?php if(isset($XAGIO_MEMBERSHIP_INFO["membership"]) && $XAGIO_MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
             <div class="xagio-header-actions">
                 <a href="https://xagio.com/?goto=wppremfeatures" target="_blank" class="xagio-button xagio-button-secondary xagio-button-premium-button">
                     See Xagio Premium Features
@@ -64,6 +63,7 @@ if($default_city != '') {
         <li><a href="">Location</a></li>
         <li><a href="">Troubleshooting</a></li>
         <li><a href="">System Status</a></li>
+        <li><a href="">Integrations</a></li>
     </ul>
     <div class="xagio-tab-content-holder">
 
@@ -90,6 +90,17 @@ if($default_city != '') {
                                 </p>
                             </div>
 
+                            <!-- Remove category base -->
+                            <div class="xagio-slider-container">
+                                <input type="hidden" name="XAGIO_REMOVE_CATEGORY_BASE" id="XAGIO_REMOVE_CATEGORY_BASE" value="<?php echo  XAGIO_REMOVE_CATEGORY_BASE ? 1 : 0; ?>"/>
+                                <div class="xagio-slider-frame">
+                                    <span class="xagio-slider-button xagio-slider-button-settings <?php echo XAGIO_REMOVE_CATEGORY_BASE ? 'on' : ''; ?>" data-element="XAGIO_REMOVE_CATEGORY_BASE"><span></span></span>
+                                </div>
+                                <p class="xagio-slider-label">
+                                    Remove Category Base <i class="xagio-icon xagio-icon-info" data-xagio-tooltip data-xagio-title="Removes /category/ from category URLs to make them shorter."></i>
+                                </p>
+                            </div>
+
                             <!-- reCaptcha Protection -->
                             <div class="xagio-slider-container last-container">
                                 <input type="hidden" name="XAGIO_RECAPTCHA" id="XAGIO_RECAPTCHA" value="<?php echo  XAGIO_RECAPTCHA ? 1 : 0; ?>"/>
@@ -110,6 +121,34 @@ if($default_city != '') {
 
                         </form>
 
+                    </div>
+
+                    <?php $xagio_tracking_on = class_exists('XAGIO_TRACKING') && XAGIO_TRACKING::active() !== null; ?>
+                    <div class="xagio-panel xagio-margin-top-medium">
+                        <h5 class="xagio-panel-title">
+                            Visitor Tracking
+                        </h5>
+                        <div class="xagio-slider-container">
+                            <input type="hidden" name="XAGIO_TRACKING_ENABLED" id="XAGIO_TRACKING_ENABLED" value="<?php echo $xagio_tracking_on ? 1 : 0; ?>"/>
+                            <div class="xagio-slider-frame">
+                                <span class="xagio-slider-button xagio-tracking-switch <?php echo $xagio_tracking_on ? 'on' : ''; ?>" data-element="XAGIO_TRACKING_ENABLED"><span></span></span>
+                            </div>
+                            <p class="xagio-slider-label">
+                                Track visitors with Xagio <i class="xagio-icon xagio-icon-info" data-xagio-tooltip data-xagio-title="Adds Xagio's visitor script to your pages, so visits show in your Xagio account. No cookies, nothing stored in the visitor's browser, no IP addresses kept. Off by default; switch it off at any time."></i>
+                            </p>
+                        </div>
+                        <?php $xagio_tracking_notice = class_exists('XAGIO_TRACKING') ? XAGIO_TRACKING::takeNotice() : ''; ?>
+                        <?php if ($xagio_tracking_notice !== '') { ?>
+                        <p class="xagio-tracking-note xagio-tracking-off-note" style="margin:8px 0 0; color:#a15c00; font-size:13px;">
+                            Visitor tracking was switched off: <?php echo esc_html($xagio_tracking_notice); ?>
+                        </p>
+                        <?php } ?>
+                        <p class="xagio-tracking-note" style="margin:8px 0 0; color:#545454; font-size:13px;">
+                            Counts page views, visitors, sources and pages without cookies. Needs this site connected to your Xagio account.
+                        </p>
+                        <p class="xagio-tracking-note" style="margin:6px 0 0; color:#545454; font-size:13px;">
+                            If you already pasted the Xagio tracking line into your site by hand (e.g. with WPCode or your theme), remove it, or it will count visits twice.
+                        </p>
                     </div>
                 </div>
                 <div class="xagio-column-2">
@@ -304,6 +343,10 @@ if($default_city != '') {
                         </div>
                     </div>
                     <div class="xagio-column-2">
+                        <div class="xagio-flex-right xagio-flex-gap-medium xagio-margin-bottom-medium">
+                            <button type="button" class="xagio-button xagio-button-primary btn-save-changes perform-easy-setup"><i class="xagio-icon xagio-icon-draw"></i> Run Easy WP Setup</button>
+                        </div>
+
                         <div class="xagio-panel xagio-margin-bottom-medium xagio-relative">
                             <h5 class="xagio-panel-title">Install Plugins</h5>
 
@@ -319,8 +362,6 @@ if($default_city != '') {
 
                             <!-- Plugin tags -->
                             <input name="fs_plugins" id="plugins" value=""/>
-
-                            <button type="button" class="xagio-button xagio-button-primary btn-save-changes perform-easy-setup"><i class="xagio-icon xagio-icon-draw"></i> Run Easy WP Setup</button>
                         </div>
                         <div class="xagio-panel">
                             <h5 class="xagio-panel-title">Install Themes</h5>
@@ -345,7 +386,7 @@ if($default_city != '') {
                     <i class="xagio-icon xagio-icon-info"></i> Following backup has been generated:
                     <span class="easy-setup-backup"></span><br>
                     If you started Easy WP Setup by mistake, use the backup from above to restore your website to the original state.
-                    To restore the backup, navigate to <a href="/wp-admin/admin.php?page=xagio-clone-backup" style="text-decoration: underline;">Clone & Backup</a> page.
+                    To restore the backup, navigate to <a href="/wp-admin/admin.php?page=xagio-backups" style="text-decoration: underline;">Clone & Backup</a> page.
                 </p>
 
             </form>
@@ -388,10 +429,10 @@ if($default_city != '') {
 
                         <div>
                         <?php
-                            $language = get_option('XAGIO_LOCATION_DEFAULT_KEYWORD_LANGUAGE');
+                            $xagio_language = get_option('XAGIO_LOCATION_DEFAULT_KEYWORD_LANGUAGE');
                         ?>
                         <h3 class="pop">Language</h3>
-                        <select class="xagio-input-select xagio-input-select-gray" id="xagioSettings-locationKeywordLanguage" name="xagioSettings-locationKeywordLanguage" data-default="<?php echo esc_html($language) ?? ""; ?>"
+                        <select class="xagio-input-select xagio-input-select-gray" id="xagioSettings-locationKeywordLanguage" name="xagioSettings-locationKeywordLanguage" data-default="<?php echo esc_html($xagio_language) ?? ""; ?>"
                         >
                             <option value="">-- All Languages --</option>
                             <option	value="ar">Arabic</option>
@@ -445,254 +486,19 @@ if($default_city != '') {
                         </select>
                         </div>
                         <?php
-                            $country = get_option('XAGIO_LOCATION_DEFAULT_KEYWORD_COUNTRY');
+                            $xagio_country = get_option('XAGIO_LOCATION_DEFAULT_KEYWORD_COUNTRY');
                         ?>
                         <h3 class="pop">Country</h3>
-                        <select class="xagio-input-select xagio-input-select-gray" id="xagioSettings-locationKeywordCountry" name="xagioSettings-locationKeywordCountry" data-default="<?php echo esc_html($country) ?? ""; ?>">
+                        <select class="xagio-input-select xagio-input-select-gray" id="xagioSettings-locationKeywordCountry" name="xagioSettings-locationKeywordCountry" data-default="<?php echo esc_html($xagio_country) ?? ""; ?>">
                             <option	value="">WorldWide</option>
-                            <option	value="Afghanistan">Afghanistan</option>
-                            <option	value="Albania">Albania</option>
-                            <option	value="Antarctica">Antarctica</option>
-                            <option	value="Algeria">Algeria</option>
-                            <option	value="American Samoa">American Samoa</option>
-                            <option	value="Andorra">Andorra</option>
-                            <option	value="Angola">Angola</option>
-                            <option	value="Antigua and Barbuda">Antigua and Barbuda</option>
-                            <option	value="Azerbaijan">Azerbaijan</option>
-                            <option	value="Argentina">Argentina</option>
-                            <option	value="Australia">Australia</option>
-                            <option	value="Austria">Austria</option>
-                            <option	value="The Bahamas">The Bahamas</option>
-                            <option	value="Bahrain">Bahrain</option>
-                            <option	value="Bangladesh">Bangladesh</option>
-                            <option	value="Armenia">Armenia</option>
-                            <option	value="Barbados">Barbados</option>
-                            <option	value="Belgium">Belgium</option>
-                            <option	value="Bermuda">Bermuda</option>
-                            <option	value="Bhutan">Bhutan</option>
-                            <option	value="Bolivia">Bolivia</option>
-                            <option	value="Bosnia and Herzegovina">Bosnia and Herzegovina</option>
-                            <option	value="Botswana">Botswana</option>
-                            <option	value="Bouvet Island">Bouvet Island</option>
-                            <option	value="Brazil">Brazil</option>
-                            <option	value="Belize">Belize</option>
-                            <option	value="British Indian Ocean Territory">British Indian Ocean Territory</option>
-                            <option	value="Solomon Islands">Solomon Islands</option>
-                            <option	value="British Virgin Islands">British Virgin Islands</option>
-                            <option	value="Brunei">Brunei</option>
-                            <option	value="Bulgaria">Bulgaria</option>
-                            <option	value="Myanmar (Burma)">Myanmar (Burma)</option>
-                            <option	value="Burundi">Burundi</option>
-                            <option	value="Cambodia">Cambodia</option>
-                            <option	value="Cameroon">Cameroon</option>
-                            <option	value="Canada">Canada</option>
-                            <option	value="Cape Verde">Cape Verde</option>
-                            <option	value="Cayman Islands">Cayman Islands</option>
-                            <option	value="Central African Republic">Central African Republic</option>
-                            <option	value="Sri Lanka">Sri Lanka</option>
-                            <option	value="Chad">Chad</option>
-                            <option	value="Chile">Chile</option>
-                            <option	value="China">China</option>
-                            <option	value="Taiwan">Taiwan</option>
-                            <option	value="Christmas Island">Christmas Island</option>
-                            <option	value="Cocos (Keeling) Islands">Cocos (Keeling) Islands</option>
-                            <option	value="Colombia">Colombia</option>
-                            <option	value="Comoros">Comoros</option>
-                            <option	value="Mayotte">Mayotte</option>
-                            <option	value="Republic of the Congo">Republic of the Congo</option>
-                            <option	value="Democratic Republic of the Congo">Democratic Republic of the Congo</option>
-                            <option	value="Cook Islands">Cook Islands</option>
-                            <option	value="Costa Rica">Costa Rica</option>
-                            <option	value="Croatia">Croatia</option>
-                            <option	value="Cyprus">Cyprus</option>
-                            <option	value="Czechia">Czechia</option>
-                            <option	value="Benin">Benin</option>
-                            <option	value="Denmark">Denmark</option>
-                            <option	value="Dominica">Dominica</option>
-                            <option	value="Dominican Republic">Dominican Republic</option>
-                            <option	value="Ecuador">Ecuador</option>
-                            <option	value="El Salvador">El Salvador</option>
-                            <option	value="Equatorial Guinea">Equatorial Guinea</option>
-                            <option	value="Ethiopia">Ethiopia</option>
-                            <option	value="Eritrea">Eritrea</option>
-                            <option	value="Estonia">Estonia</option>
-                            <option	value="Faroe Islands">Faroe Islands</option>
-                            <option	value="Falkland Islands (Islas Malvinas)">Falkland Islands (Islas Malvinas)</option>
-                            <option	value="South Georgia and the South Sandwich Islands">South Georgia and the South Sandwich Islands</option>
-                            <option	value="Fiji">Fiji</option>
-                            <option	value="Finland">Finland</option>
-                            <option	value="France">France</option>
-                            <option	value="French Guiana">French Guiana</option>
-                            <option	value="French Polynesia">French Polynesia</option>
-                            <option	value="French Southern and Antarctic Lands">French Southern and Antarctic Lands</option>
-                            <option	value="Djibouti">Djibouti</option>
-                            <option	value="Gabon">Gabon</option>
-                            <option	value="Georgia">Georgia</option>
-                            <option	value="The Gambia">The Gambia</option>
-                            <option	value="Palestine">Palestine</option>
-                            <option	value="Germany">Germany</option>
-                            <option	value="Ghana">Ghana</option>
-                            <option	value="Gibraltar">Gibraltar</option>
-                            <option	value="Kiribati">Kiribati</option>
-                            <option	value="Greece">Greece</option>
-                            <option	value="Greenland">Greenland</option>
-                            <option	value="Grenada">Grenada</option>
-                            <option	value="Guadeloupe">Guadeloupe</option>
-                            <option	value="Guam">Guam</option>
-                            <option	value="Guatemala">Guatemala</option>
-                            <option	value="Guinea">Guinea</option>
-                            <option	value="Guyana">Guyana</option>
-                            <option	value="Haiti">Haiti</option>
-                            <option	value="Heard Island and McDonald Islands">Heard Island and McDonald Islands</option>
-                            <option	value="Vatican City">Vatican City</option>
-                            <option	value="Honduras">Honduras</option>
-                            <option	value="Hong Kong">Hong Kong</option>
-                            <option	value="Hungary">Hungary</option>
-                            <option	value="Iceland">Iceland</option>
-                            <option	value="India">India</option>
-                            <option	value="Indonesia">Indonesia</option>
-                            <option	value="Iraq">Iraq</option>
-                            <option	value="Ireland">Ireland</option>
-                            <option	value="Israel">Israel</option>
-                            <option	value="Italy">Italy</option>
-                            <option	value="Cote d'Ivoire">Cote d'Ivoire</option>
-                            <option	value="Jamaica">Jamaica</option>
-                            <option	value="Japan">Japan</option>
-                            <option	value="Kazakhstan">Kazakhstan</option>
-                            <option	value="Jordan">Jordan</option>
-                            <option	value="Kenya">Kenya</option>
-                            <option	value="South Korea">South Korea</option>
-                            <option	value="Kuwait">Kuwait</option>
-                            <option	value="Kyrgyzstan">Kyrgyzstan</option>
-                            <option	value="Laos">Laos</option>
-                            <option	value="Lebanon">Lebanon</option>
-                            <option	value="Lesotho">Lesotho</option>
-                            <option	value="Latvia">Latvia</option>
-                            <option	value="Liberia">Liberia</option>
-                            <option	value="Libya">Libya</option>
-                            <option	value="Liechtenstein">Liechtenstein</option>
-                            <option	value="Lithuania">Lithuania</option>
-                            <option	value="Luxembourg">Luxembourg</option>
-                            <option	value="Macao">Macao</option>
-                            <option	value="Madagascar">Madagascar</option>
-                            <option	value="Malawi">Malawi</option>
-                            <option	value="Malaysia">Malaysia</option>
-                            <option	value="Maldives">Maldives</option>
-                            <option	value="Mali">Mali</option>
-                            <option	value="Malta">Malta</option>
-                            <option	value="Martinique">Martinique</option>
-                            <option	value="Mauritania">Mauritania</option>
-                            <option	value="Mauritius">Mauritius</option>
-                            <option	value="Mexico">Mexico</option>
-                            <option	value="Monaco">Monaco</option>
-                            <option	value="Mongolia">Mongolia</option>
-                            <option	value="Moldova">Moldova</option>
-                            <option	value="Montenegro">Montenegro</option>
-                            <option	value="Montserrat">Montserrat</option>
-                            <option	value="Morocco">Morocco</option>
-                            <option	value="Mozambique">Mozambique</option>
-                            <option	value="Oman">Oman</option>
-                            <option	value="Namibia">Namibia</option>
-                            <option	value="Nauru">Nauru</option>
-                            <option	value="Nepal">Nepal</option>
-                            <option	value="Netherlands">Netherlands</option>
-                            <option	value="Curacao">Curacao</option>
-                            <option	value="Aruba">Aruba</option>
-                            <option	value="Sint Maarten">Sint Maarten</option>
-                            <option	value="Caribbean Netherlands">Caribbean Netherlands</option>
-                            <option	value="New Caledonia">New Caledonia</option>
-                            <option	value="Vanuatu">Vanuatu</option>
-                            <option	value="New Zealand">New Zealand</option>
-                            <option	value="Nicaragua">Nicaragua</option>
-                            <option	value="Niger">Niger</option>
-                            <option	value="Nigeria">Nigeria</option>
-                            <option	value="Niue">Niue</option>
-                            <option	value="Norfolk Island">Norfolk Island</option>
-                            <option	value="Norway">Norway</option>
-                            <option	value="Northern Mariana Islands">Northern Mariana Islands</option>
-                            <option	value="United States Minor Outlying Islands">United States Minor Outlying Islands</option>
-                            <option	value="Micronesia">Micronesia</option>
-                            <option	value="Marshall Islands">Marshall Islands</option>
-                            <option	value="Palau">Palau</option>
-                            <option	value="Pakistan">Pakistan</option>
-                            <option	value="Panama">Panama</option>
-                            <option	value="Papua New Guinea">Papua New Guinea</option>
-                            <option	value="Paraguay">Paraguay</option>
-                            <option	value="Peru">Peru</option>
-                            <option	value="Philippines">Philippines</option>
-                            <option	value="Pitcairn Islands">Pitcairn Islands</option>
-                            <option	value="Poland">Poland</option>
-                            <option	value="Portugal">Portugal</option>
-                            <option	value="Guinea-Bissau">Guinea-Bissau</option>
-                            <option	value="Timor-Leste">Timor-Leste</option>
-                            <option	value="Puerto Rico">Puerto Rico</option>
-                            <option	value="Qatar">Qatar</option>
-                            <option	value="Reunion">Reunion</option>
-                            <option	value="Romania">Romania</option>
-                            <option	value="Rwanda">Rwanda</option>
-                            <option	value="Saint Barthelemy">Saint Barthelemy</option>
-                            <option	value="Saint Helena, Ascension and Tristan da Cunha">Saint Helena, Ascension and Tristan da Cunha</option>
-                            <option	value="Saint Kitts and Nevis">Saint Kitts and Nevis</option>
-                            <option	value="Anguilla">Anguilla</option>
-                            <option	value="Saint Lucia">Saint Lucia</option>
-                            <option	value="Saint Martin">Saint Martin</option>
-                            <option	value="Saint Pierre and Miquelon">Saint Pierre and Miquelon</option>
-                            <option	value="Saint Vincent and the Grenadines">Saint Vincent and the Grenadines</option>
-                            <option	value="San Marino">San Marino</option>
-                            <option	value="Sao Tome and Principe">Sao Tome and Principe</option>
-                            <option	value="Saudi Arabia">Saudi Arabia</option>
-                            <option	value="Senegal">Senegal</option>
-                            <option	value="Serbia">Serbia</option>
-                            <option	value="Seychelles">Seychelles</option>
-                            <option	value="Sierra Leone">Sierra Leone</option>
-                            <option	value="Singapore">Singapore</option>
-                            <option	value="Slovakia">Slovakia</option>
-                            <option	value="Vietnam">Vietnam</option>
-                            <option	value="Slovenia">Slovenia</option>
-                            <option	value="Somalia">Somalia</option>
-                            <option	value="South Africa">South Africa</option>
-                            <option	value="Zimbabwe">Zimbabwe</option>
-                            <option	value="Spain">Spain</option>
-                            <option	value="South Sudan">South Sudan</option>
-                            <option	value="Western Sahara">Western Sahara</option>
-                            <option	value="Sudan">Sudan</option>
-                            <option	value="Suriname">Suriname</option>
-                            <option	value="Svalbard and Jan Mayen">Svalbard and Jan Mayen</option>
-                            <option	value="Eswatini">Eswatini</option>
-                            <option	value="Sweden">Sweden</option>
-                            <option	value="Switzerland">Switzerland</option>
-                            <option	value="Tajikistan">Tajikistan</option>
-                            <option	value="Thailand">Thailand</option>
-                            <option	value="Togo">Togo</option>
-                            <option	value="Tokelau">Tokelau</option>
-                            <option	value="Tonga">Tonga</option>
-                            <option	value="Trinidad and Tobago">Trinidad and Tobago</option>
-                            <option	value="United Arab Emirates">United Arab Emirates</option>
-                            <option	value="Tunisia">Tunisia</option>
-                            <option	value="Turkiye">Turkiye</option>
-                            <option	value="Turkmenistan">Turkmenistan</option>
-                            <option	value="Turks and Caicos Islands">Turks and Caicos Islands</option>
-                            <option	value="Tuvalu">Tuvalu</option>
-                            <option	value="Uganda">Uganda</option>
-                            <option	value="Ukraine">Ukraine</option>
-                            <option	value="North Macedonia">North Macedonia</option>
-                            <option	value="Egypt">Egypt</option>
-                            <option	value="United Kingdom">United Kingdom</option>
-                            <option	value="Guernsey">Guernsey</option>
-                            <option	value="Jersey">Jersey</option>
-                            <option	value="Isle of Man">Isle of Man</option>
-                            <option	value="Tanzania">Tanzania</option>
-                            <option	value="United States">United States</option>
-                            <option	value="U.S. Virgin Islands">U.S. Virgin Islands</option>
-                            <option	value="Burkina Faso">Burkina Faso</option>
-                            <option	value="Uruguay">Uruguay</option>
-                            <option	value="Uzbekistan">Uzbekistan</option>
-                            <option	value="Venezuela">Venezuela</option>
-                            <option	value="Wallis and Futuna">Wallis and Futuna</option>
-                            <option	value="Samoa">Samoa</option>
-                            <option	value="Yemen">Yemen</option>
-                            <option	value="Zambia">Zambia</option>
-                            <option	value="Kosovo">Kosovo</option>
+                            <?php
+                            foreach($xagio_country_list as $xagio_item)
+                            {
+                            ?>    
+                            <option value="<?php echo esc_html($xagio_item['location_name']) ?>"><?php echo esc_html($xagio_item['location_name']) ?></option>
+                            <?php
+                            }
+                            ?>
                         </select>
 
                     </div>
@@ -707,14 +513,14 @@ if($default_city != '') {
                         <div class="search-engine-holder">
                             <h3 class="pop">Search Engine</h3>
                             <?php
-                                $engines = get_option('XAGIO_LOCATION_DEFAULT_SEARCH_ENGINE');
-                                if (is_array($engines)) {
-                                    $engines = join(',', array_column($engines, 'id'));
+                                $xagio_engines = get_option('XAGIO_LOCATION_DEFAULT_SEARCH_ENGINE');
+                                if (is_array($xagio_engines)) {
+                                    $xagio_engines = join(',', array_column($xagio_engines, 'id'));
                                 } else {
-                                    $engines = '';
+                                    $xagio_engines = '';
                                 }
                             ?>
-                            <select id="search_engine" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo esc_html($engines); ?>" multiple="" name="search_engine[]">
+                            <select id="search_engine" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo esc_html($xagio_engines); ?>" multiple="" name="search_engine[]">
                             <option value="5820">google.com.af (Afghanistan/Arabic)</option>
                             <option value="5297">google.com.af (Afghanistan/English)</option>
                             <option value="37">google.com.af (Afghanistan/Pashto)</option>
@@ -1708,25 +1514,22 @@ if($default_city != '') {
                         </select>
                         </div>
                         <h3 class="pop">Country</h3>
-                        <select id="search_country" data-default="<?php echo esc_html($default_country); ?>" class="xagio-input-select xagio-input-select-gray" name="search_country">
+                        <select id="search_country" data-default="<?php echo esc_html($xagio_default_country); ?>" class="xagio-input-select xagio-input-select-gray" name="search_country">
+                            <option></option>
                             <?php
-                            foreach($country_list as $item)
+                            foreach($xagio_country_list as $xagio_item)
                             {
                             ?>    
-                            <option value="<?php echo esc_html($item['location_code']) ?>" data-countrycode="<?php echo esc_html($item['country_iso_code']) ?>" <?php if($item['location_code'] == $default_country) {?> selected <?php } ?>><?php echo esc_html($item['location_name']) ?></option>
+                            <option value="<?php echo esc_html($xagio_item['location_code']) ?>" data-countrycode="<?php echo esc_html($xagio_item['country_iso_code']) ?>" <?php if($xagio_item['location_code'] == $xagio_default_country) {?> selected <?php } ?>><?php echo esc_html($xagio_item['location_name']) ?></option>
                             <?php
                             }
                             ?>
                         </select>
                         <h3 class="pop">Location <i class="xagio-icon xagio-icon-sync xagio-icon-spin" id="loading_cities" style="display:none;"></i></h3>
-                        <select id="search_location" class="xagio-input-select xagio-input-select-gray" name="search_location" data-default="<?php echo esc_html($default_city); ?>">
-                            <?php
-                            foreach ($location_list as $location_item) {
-                            ?>
-                            <option value="<?php echo esc_html($location_item['loc_id']) ?>" data-locname="<?php echo esc_html($location_item['loc_name']) ?>" <?php if($default_city == $location_item['loc_id']) {?>selected<?php }?>><?php echo esc_html($location_item['loc_name_canonical']) ?></option>
-                            <?php 
-                            } 
-                            ?>
+                        <select id="search_location" class="xagio-input-select xagio-input-select-gray" name="search_location">
+                            <?php if(!empty($xagio_default_city)) {?>
+                                <option value="<?php echo esc_html($xagio_default_city['id']) ?>"><?php echo esc_html($xagio_default_city['text']) ?></option>
+                            <?php } ?>
                         </select>
                     </div>
                 </div>
@@ -1738,11 +1541,11 @@ if($default_city != '') {
                         </div>
 
                         <?php
-                            $audit_location = get_option('XAGIO_LOCATION_DEFAULT_AUDIT_LANGUAGE');
+                            $xagio_audit_location = get_option('XAGIO_LOCATION_DEFAULT_AUDIT_LANGUAGE');
                         ?>
 
                         <h3 class="pop">Location</h3>
-                        <select id="auditWebsite_default-location" name="lang" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo $audit_location ? wp_kses_post($audit_location) : "en,US" ?>">
+                        <select id="auditWebsite_default-location" name="lang" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo esc_attr($xagio_audit_location ?? ''); ?>">
                             <option value="fr" data-lang="fr" data-lang-code="DZ">Algeria (fr)</option>
                             <option value="es" data-lang="es" data-lang-code="AR">Argentina (es)</option>
                             <option value="en" data-lang="en" data-lang-code="AU">Australia (en)</option>
@@ -1831,11 +1634,11 @@ if($default_city != '') {
                         </div>
 
                         <?php
-                            $ai_wizard_se = get_option('XAGIO_LOCATION_DEFAULT_AI_SEARCH_ENGINE');
+                            $xagio_ai_wizard_se = get_option('XAGIO_LOCATION_DEFAULT_AI_SEARCH_ENGINE');
                         ?>
 
                         <h3 class="pop">Search Engine</h3>
-                        <select id="AiWizard_default-search-engine" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo $ai_wizard_se ? wp_kses_post($ai_wizard_se) : "14" ?>">
+                        <select id="AiWizard_default-search-engine" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo $xagio_ai_wizard_se ? wp_kses_post($xagio_ai_wizard_se) : "14" ?>">
                             <option value="5820">google.com.af (Afghanistan/Arabic)</option>
                             <option value="5297">google.com.af (Afghanistan/English)</option>
                             <option value="37">google.com.af (Afghanistan/Pashto)</option>
@@ -2786,15 +2589,15 @@ if($default_city != '') {
 
 
                         <?php
-                            $ai_wizard_location = get_option('XAGIO_LOCATION_DEFAULT_AI_LOCATION');
+                            $xagio_ai_wizard_location = get_option('XAGIO_LOCATION_DEFAULT_AI_LOCATION');
                         ?>
 
                         <h3 class="pop">Location</h3>
-                        <select id="AiWizard_default-location" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo $ai_wizard_location ? wp_kses_post($ai_wizard_location) : "2840" ?>">
+                        <select id="AiWizard_default-location" class="xagio-input-select xagio-input-select-gray" data-default="<?php echo esc_attr($xagio_ai_wizard_location ?? ''); ?>">
                             <?php
-                            foreach($country_list as $item) {
+                            foreach($xagio_country_list as $xagio_item) {
                             ?>
-                            <option value="<?php echo esc_html($item['location_code']) ?>"><?php echo esc_html($item['location_name']) ?></option>
+                            <option value="<?php echo esc_html($xagio_item['location_code']) ?>"><?php echo esc_html($xagio_item['location_name']) ?></option>
                             <?php 
                             } 
                             ?>
@@ -3021,12 +2824,87 @@ if($default_city != '') {
             </div>
         </div>
 
+        <!-- Integrations -->
+        <div class="xagio-tab-content">
+            <?php
+            $is_connected   = XAGIO_RINGROBIN::is_connected();
+            $connected_user = XAGIO_RINGROBIN::get_connected_user();
+
+            $rr_site_domain        = XAGIO_RINGROBIN::detect_site_domain();
+            $rr_is_linked          = $is_connected && XAGIO_RINGROBIN::is_linked();
+            $rr_campaign_id        = (string) get_option(XAGIO_RINGROBIN::OPT_CAMPAIGN_ID, '');
+            $rr_campaign_settings_url = $rr_campaign_id !== ''
+                ? 'https://ringrobin.net/app/campaigns/' . rawurlencode($rr_campaign_id) . '/settings'
+                : '';
+            $rr_campaign_name      = (string) get_option(XAGIO_RINGROBIN::OPT_CAMPAIGN_NAME, '');
+            $rr_domain_name        = (string) get_option(XAGIO_RINGROBIN::OPT_DOMAIN_NAME, '');
+            $rr_is_verified        = (bool) get_option(XAGIO_RINGROBIN::OPT_IS_VERIFIED, false);
+            $rr_last_checked_at    = (int) get_option(XAGIO_RINGROBIN::OPT_LAST_CHECKED_AT, 0);
+            $rr_last_check_status  = (string) get_option(XAGIO_RINGROBIN::OPT_LAST_CHECK_STATUS, '');
+            $rr_last_check_message = (string) get_option(XAGIO_RINGROBIN::OPT_LAST_CHECK_MESSAGE, '');
+            $rr_conflict           = XAGIO_RINGROBIN::has_manual_tracker_in_scripts();
+            $rr_conflict_dismissed = (bool) get_option(XAGIO_RINGROBIN::OPT_CONFLICT_DISMISSED, false);
+            $rr_show_conflict      = $rr_conflict && !$rr_conflict_dismissed;
+            $rr_scripts_tab_url    = admin_url('admin.php?page=xagio-seo');
+
+            $rr_widgets = get_option(XAGIO_RINGROBIN::OPT_WIDGETS, []);
+            if (!is_array($rr_widgets)) { $rr_widgets = []; }
+            $rr_numbers = get_option(XAGIO_RINGROBIN::OPT_NUMBERS, []);
+            if (!is_array($rr_numbers)) { $rr_numbers = []; }
+            $rr_twilio  = $rr_is_linked ? XAGIO_RINGROBIN::twilio_probe() : [
+                'connected'   => false,
+                'connect_url' => 'https://app.ringrobin.net/app/integrations?connect=twilio',
+            ];
+
+            $rr_form_widgets = [];
+            $rr_text_widgets = [];
+            foreach ($rr_widgets as $w) {
+                if (!is_array($w) || empty($w['type'])) { continue; }
+                if ($w['type'] === 'form') { $rr_form_widgets[] = $w; }
+                if ($w['type'] === 'text') { $rr_text_widgets[] = $w; }
+            }
+            ?>
+
+            <div class="xagio-panel">
+
+                <div class="xagio-rr-panel-header xagio-flex-row xagio-space-between xagio-align-center xagio-margin-bottom-medium">
+                    <h5 class="xagio-panel-title" style="margin-bottom:0;">
+                        <?php esc_html_e('RingRobin', 'xagio-seo'); ?>
+                    </h5>
+                    <div id="xagio-rr-panel-header-right">
+                        <?php include XAGIO_PATH . '/modules/settings/parts/connection-section.php'; ?>
+                    </div>
+                </div>
+
+                <p class="xagio-margin-bottom-medium">
+                    <?php esc_html_e('Call tracking, form attribution for your sites.', 'xagio-seo'); ?>
+                </p>
+
+                <div id="xagio-rr-panel-body">
+                    <?php include XAGIO_PATH . '/modules/settings/parts/linked-section.php'; ?>
+                </div>
+
+            </div>
+
+        </div>
+
     </div>
 
     <div class="xagio-column-container box-template template" data-category="">
+        <div class="xagio-theme-picker">
+            <span class="close-theme-select"><i class="xagio-icon xagio-icon-close"></i></span>
+            <p class="theme-picker-title"></p>
+            <div class="theme-picker-buttons">
+                <button type="button" class="xagio-button xagio-button-elementor select-theme-editor" style="display: none" data-platform="elementor">Install Elementor Version</button>
+                <button type="button" class="xagio-button xagio-button-gutenberg select-theme-editor" style="display: none" data-platform="gutenberg">Install Gutenberg Version</button>
+            </div>
+        </div>
         <figure>
             <img class="screenshot" alt="screenshot" src=""/>
         </figure>
+
+        <span class="template-platform-box xagio-flex m-t-10 gap-5"></span>
+
         <div class="actions xagio-flex-row xagio-align-center xagio-space-between m-t-20 gap-10">
             <!-- add activate, preview buttons -->
             <div class="template-name">
@@ -3036,7 +2914,7 @@ if($default_city != '') {
                 <a href="https://templates.xagio.net/" target="_blank" class="xagio-btn btn-blue btn-small preview-template"
                    data-xagio-tooltip data-xagio-title='Preview Template'><i class="xagio-icon xagio-icon-search"></i></a>
                 <a data-template="" data-id="" href="#"
-                   class="xagio-btn btn-orange btn-height-30 template-action-button claim-template">Install</a>
+                   class="xagio-btn btn-orange btn-height-30 template-action-button select-template">Install</a>
             </div>
         </div>
     </div>

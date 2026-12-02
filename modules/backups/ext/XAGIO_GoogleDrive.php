@@ -40,7 +40,7 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 return $this->token;
             }
 
-            $url    = self::TOKEN_URL;
+            $xagio_url    = self::TOKEN_URL;
             $fields = http_build_query(
                 [
                     'client_id'     => $this->clientId,
@@ -55,7 +55,7 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 'Content-Type'   => 'application/x-www-form-urlencoded',
             );
 
-            $args = array(
+            $xagio_args = array(
                 'method'    => 'POST',
                 'headers'   => $headers,
                 'body'      => $fields,
@@ -63,13 +63,13 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 'sslverify' => false,
             );
 
-            $response = wp_remote_post($url, $args);
+            $xagio_response = wp_remote_post($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                throw new XAGIO_GoogleDriveException('wp_remote_post() failed: ' . esc_html($response->get_error_message()));
+            if (is_wp_error($xagio_response)) {
+                throw new XAGIO_GoogleDriveException('wp_remote_post() failed: ' . esc_html($xagio_response->get_error_message()));
             }
 
-            $body    = wp_remote_retrieve_body($response);
+            $body    = wp_remote_retrieve_body($xagio_response);
             $decoded = json_decode($body, true);
             if ($decoded === null) {
                 throw new XAGIO_GoogleDriveException('json_decode() failed');
@@ -85,7 +85,7 @@ if (!class_exists('XAGIO_GoogleDrive')) {
 
         private function apiCall($path, $method = 'GET', $fields = null)
         {
-            $url = 'https://www.googleapis.com/drive/v2/' . $path;
+            $xagio_url = 'https://www.googleapis.com/drive/v2/' . $path;
 
             // Always refresh token first.
             $this->RefreshAccessToken();
@@ -95,22 +95,22 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 'Content-Type'  => 'application/json',
             );
 
-            $args = array(
+            $xagio_args = array(
                 'method'    => $method,
                 'headers'   => $headers,
                 'sslverify' => false,
             );
 
             if ($method === 'POST' && $fields !== null) {
-                $args['body'] = wp_json_encode($fields);
+                $xagio_args['body'] = wp_json_encode($fields);
             }
 
-            $response = wp_remote_request($url, $args);
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            $xagio_response = wp_remote_request($xagio_url, $xagio_args);
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
+            $body = wp_remote_retrieve_body($xagio_response);
             return json_decode($body, true);
         }
 
@@ -128,7 +128,7 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 'X-Upload-Content-Length' => filesize($source_file),
             );
 
-            $args = array(
+            $xagio_args = array(
                 'method'    => 'POST',
                 'headers'   => $headers,
                 'body'      => wp_json_encode($fields),
@@ -136,13 +136,13 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 'sslverify' => false,
             );
 
-            $response = wp_remote_post($initUrl, $args);
-            if (is_wp_error($response)) {
+            $xagio_response = wp_remote_post($initUrl, $xagio_args);
+            if (is_wp_error($xagio_response)) {
                 return false;
             }
 
-            $headersRaw = wp_remote_retrieve_headers($response);
-            $httpCode   = wp_remote_retrieve_response_code($response);
+            $headersRaw = wp_remote_retrieve_headers($xagio_response);
+            $httpCode   = wp_remote_retrieve_response_code($xagio_response);
             // If the session was created successfully, the Location header contains the session URI.
             if ($httpCode == 200 || $httpCode == 201) {
                 if (isset($headersRaw['location'])) {
@@ -152,16 +152,16 @@ if (!class_exists('XAGIO_GoogleDrive')) {
             return false;
         }
 
-        private function downloadCall($id = 0, $file = '')
+        private function downloadCall($id = 0, $xagio_file = '')
         {
-            $url = 'https://www.googleapis.com/drive/v2/files/' . $id . '?alt=media';
+            $xagio_url = 'https://www.googleapis.com/drive/v2/files/' . $id . '?alt=media';
             $this->RefreshAccessToken();
 
             $headers = array(
                 'Authorization' => 'Bearer ' . $this->token,
             );
 
-            $args = array(
+            $xagio_args = array(
                 'headers'   => $headers,
                 'sslverify' => false,
                 'timeout'   => 600,
@@ -174,13 +174,13 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 WP_Filesystem();
             }
 
-            $response = wp_remote_get($url, $args);
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            $xagio_response = wp_remote_get($xagio_url, $xagio_args);
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
-            if (!$wp_filesystem->put_contents($file, $body, FS_CHMOD_FILE)) {
+            $body = wp_remote_retrieve_body($xagio_response);
+            if (!$wp_filesystem->put_contents($xagio_file, $body, FS_CHMOD_FILE)) {
                 return array('error' => 'Failed to write file to disk');
             }
 
@@ -211,12 +211,12 @@ if (!class_exists('XAGIO_GoogleDrive')) {
             return $this->apiCall("files?trashed=false&q=title+contains+'" . $query . "'+and+mimeType+!=+'application/vnd.google-apps.folder'");
         }
 
-        private function GetFolder($name)
+        private function GetFolder($xagio_name)
         {
             $folders = $this->ListFolders();
             if (isset($folders['items']) && is_array($folders['items'])) {
                 foreach ($folders['items'] as $folder) {
-                    if ($folder['title'] === $name) {
+                    if ($folder['title'] === $xagio_name) {
                         return $folder['id'];
                     }
                 }
@@ -224,17 +224,17 @@ if (!class_exists('XAGIO_GoogleDrive')) {
             return false;
         }
 
-        public function CreateFolder($name, $parent = NULL)
+        public function CreateFolder($xagio_name, $xagio_parent = NULL)
         {
-            if ($this->GetFolder($name) === false) {
+            if ($this->GetFolder($xagio_name) === false) {
                 $data = [
-                    'title'    => $name,
+                    'title'    => $xagio_name,
                     'mimeType' => 'application/vnd.google-apps.folder',
                 ];
-                if ($parent !== NULL) {
-                    $parent = $this->GetFolder($parent);
-                    if ($parent !== false) {
-                        $data['parents'] = [['id' => $parent]];
+                if ($xagio_parent !== NULL) {
+                    $xagio_parent = $this->GetFolder($xagio_parent);
+                    if ($xagio_parent !== false) {
+                        $data['parents'] = [['id' => $xagio_parent]];
                     }
                 }
                 return $this->apiCall('files', 'POST', $data);
@@ -324,9 +324,11 @@ if (!class_exists('XAGIO_GoogleDrive')) {
             $chunk_size = self::UPLOAD_CHUNK_SIZE;
             $mimeType   = 'application/zip';
 
-            // Ensure the file still exists.
+            // Ensure the file still exists. If it is gone, remove every event for it so this
+            // does not fire (and report) again on every page load.
             if (!file_exists($source_file)) {
-                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Local backup file does not exist, cannot upload.');
+                XAGIO_MODEL_BACKUPS::purgeDeadUploadEvents($source_file);
+                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Local backup file does not exist, cannot upload. Upload cancelled.');
                 return;
             }
 
@@ -354,8 +356,8 @@ if (!class_exists('XAGIO_GoogleDrive')) {
             $fragment_end = $offset + $chunk_length - 1;
 
             // Retrieve the stored Google Drive token from your settings.
-            $tokens                        = get_option("XAGIO_BACKUP_SETTINGS");
-            $backup_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+            $xagio_tokens                        = get_option("XAGIO_BACKUP_SETTINGS");
+            $backup_GoogleDriveAccessToken = isset($xagio_tokens["googledrive"]) ? $xagio_tokens["googledrive"] : "";
 
             // Create a new client instance and refresh the token.
             $client = new self($backup_GoogleDriveAccessToken);
@@ -374,7 +376,7 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 "Authorization"  => "Bearer " . $client->token,
             ];
 
-            $args = [
+            $xagio_args = [
                 'method'    => 'PUT',
                 'headers'   => $headers,
                 'body'      => $chunk,
@@ -382,26 +384,41 @@ if (!class_exists('XAGIO_GoogleDrive')) {
                 'timeout'   => 400,
             ];
 
-            $response = wp_remote_request($sessionUri, $args);
+            $xagio_response = wp_remote_request($sessionUri, $xagio_args);
 
-            if (is_wp_error($response)) {
-                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error during upload: ' . $response->get_error_message());
+            // One retry on a transport error or a 5xx; anything else is reported as-is.
+            if (is_wp_error($xagio_response) || wp_remote_retrieve_response_code($xagio_response) >= 500) {
+                sleep(5);
+                $xagio_response = wp_remote_request($sessionUri, $xagio_args);
+            }
+
+            if (is_wp_error($xagio_response)) {
+                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Error during upload (at offset ' . $offset . ' of ' . $file_size . '): ' . $xagio_response->get_error_message());
                 return;
             }
 
-            $httpCode     = wp_remote_retrieve_response_code($response);
-            $bodyResponse = wp_remote_retrieve_body($response);
-            $responseData = json_decode($bodyResponse, true);
+            $httpCode     = wp_remote_retrieve_response_code($xagio_response);
+            $bodyResponse = wp_remote_retrieve_body($xagio_response);
 
             // For resumable uploads the HTTP code 308 ("Resume Incomplete") is expected,
             // as are 200/201 when the upload is complete.
             if ($httpCode != 308 && ($httpCode < 200 || $httpCode > 299)) {
-                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Upload failed: ' . $bodyResponse);
+                $xagio_detail = trim((string) $bodyResponse);
+                if ($xagio_detail === '') {
+                    $xagio_detail = 'empty response body';
+                }
+                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Upload failed (HTTP ' . intval($httpCode) . ' at offset ' . $offset . ' of ' . $file_size . '): ' . $xagio_detail);
                 return;
             }
 
-            // Update the offset.
+            // Update the offset. On 308 Google reports what it actually stored; trust that over our own count.
             $offset += $chunk_length;
+            if ($httpCode == 308) {
+                $xagio_range = wp_remote_retrieve_header($xagio_response, 'range');
+                if (is_string($xagio_range) && preg_match('/bytes=\d+-(\d+)/', $xagio_range, $m)) {
+                    $offset = (int) $m[1] + 1;
+                }
+            }
 
             // Prepare new upload data.
             $upload_data = [
@@ -414,7 +431,7 @@ if (!class_exists('XAGIO_GoogleDrive')) {
 
             if ($offset < $file_size) {
                 // Schedule the next chunk upload.
-                wp_schedule_single_event(time() + 10, 'XAGIO_GoogleDrive_Process_Upload', $upload_data);
+                XAGIO_MODEL_BACKUPS::continueUpload('XAGIO_GoogleDrive_Process_Upload', $upload_data);
             } else {
                 // Remove the local backup file.
                 wp_delete_file($source_file);

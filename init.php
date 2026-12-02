@@ -21,13 +21,20 @@ define('XAGIO_HIDDEN', filter_var(get_option('XAGIO_HIDDEN'), FILTER_VALIDATE_BO
 /**
  * Extract version info from plugin file
  */
-$version = get_file_data(XAGIO_PATH . '/' . XAGIO_SLUG_NAME . '.php', ['Version' => 'Version']);
-define('XAGIO_CURRENT_VERSION', $version['Version']);
+$xagio_version = get_file_data(XAGIO_PATH . '/' . XAGIO_SLUG_NAME . '.php', ['Version' => 'Version']);
+define('XAGIO_CURRENT_VERSION', $xagio_version['Version']);
 
 /**
  * Define the domain name, removing 'www.'
  */
-define('XAGIO_DOMAIN', str_replace('www.', '', wp_parse_url(get_site_url(), PHP_URL_HOST)));
+define('XAGIO_DOMAIN', preg_replace('/^www\./', '', wp_parse_url(get_site_url(), PHP_URL_HOST)));
+
+/**
+ * RingRobin API Base URL
+ */
+if (!defined('XAGIO_RINGROBIN_API_BASE')) {
+    define('XAGIO_RINGROBIN_API_BASE', 'https://api.ringrobin.net/v1');
+}
 
 /**
  * Include helpers
@@ -44,9 +51,6 @@ if (file_exists(XAGIO_PATH . '/helpers.php')) {
 
     return;
 }
-
-// Check for Permissions
-define('XAGIO_HAS_ADMIN_PERMISSIONS', xagio_current_user_can('manage_options'));
 
 $xagio_global_js = [
     'xagio_main'
@@ -75,13 +79,13 @@ if (!defined('XAGIO_AUTH_SALT')) {
 /**
  * Load all class dependencies from the 'inc' directory
  */
-$files = glob(XAGIO_PATH . '/inc/xagio_*.php');
-foreach ($files as $file) {
-    require_once $file;
-    $class = strtoupper(str_replace('.php', '', basename($file)));
-    if (class_exists($class) && method_exists($class, 'initialize')) {
+$xagio_files = glob(XAGIO_PATH . '/inc/xagio_*.php');
+foreach ($xagio_files as $xagio_file) {
+    require_once $xagio_file;
+    $xagio_class = strtoupper(str_replace('.php', '', basename($xagio_file)));
+    if (class_exists($xagio_class) && method_exists($xagio_class, 'initialize')) {
         call_user_func([
-            $class,
+            $xagio_class,
             'initialize'
         ]);
     }

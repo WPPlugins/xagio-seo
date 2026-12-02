@@ -238,3 +238,17 @@ li.select2-selection__choice {
     color: white;
     padding: 6px 13px !important;
 }
+
+table.xagio-table .xagio-toggle-ref-table td {
+    padding : 4px 24px;
+}
+table.xagio-table .xagio-toggle-ref-table tr:first-child td {
+    padding-top : 0px;
+    border-bottom: none;
+}
+table.xagio-table .xagio-toggle-ref-table tr:last-child td {
+    border-bottom: none;
+}
+table.xagio-table.logTable .xagio-toggle-ref-table td:nth-child(3) {
+    color: inherit;
+}

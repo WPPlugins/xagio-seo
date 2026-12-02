@@ -544,6 +544,23 @@
                 var target = $(this).data('target');
                 $(this).parents('.xagio-modal').append("<div id='TB_window'></div>");
                 tb_show('', 'media-upload.php?type=image&amp;TB_iframe=true');
+
+                $('#TB_iframeContent').on('load', function () {
+                    const iframe = this.contentWindow || this.contentDocument;
+                    const doc = iframe.document || iframe;
+
+                    const style = doc.createElement('style');
+                    style.textContent = `
+                        .media-item {
+                          display: inline-block;
+                        }
+                        form#filter {
+                          width: unset !important;
+                        }
+                      `;
+                    doc.head.appendChild(style);
+                });
+
                 window.send_to_editor = function (html) {
                     var img = $(html).attr('src');
                     $('#' + target).val(img).trigger('change');

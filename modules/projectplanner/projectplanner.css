@@ -626,6 +626,11 @@ div.tagsinput span.tag a {
     margin-right: 6px !important;
 }
 
+.select2-container--default .select2-selection--single .select2-selection__clear {
+    font-size: 24px;
+    font-weight: 500;
+}
+
 span.select2-selection.select2-selection--multiple {
     border-color: #cccccc !important;
 }
@@ -4518,4 +4523,28 @@ span.seed_keywords_selected {
 }
 form#seedPanelForm {
     height: 100%;
+}
+
+#top-ten-location-text, #top-ten-keyword {
+    text-transform: lowercase;
+}
+
+.loading {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #d1d1d1cf;
+    z-index: 999;
+}
+
+.loading .ocw-loading-text {
+    position: absolute;
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    color: #1d2327;
+    font-size: 80px;
+    top: 13%;
 }

@@ -1,8 +1,75 @@
+// Shared with modules/ocw/ocw.js (defined once, whichever loads first).
+(function ($) {
+
+    /**
+     * Top-ten lookup that waits out Google goto links. Google wraps result links in
+     * google.com/goto redirects that take a few minutes to unwrap after a search. The panel then
+     * answers status=pending + token; this shows a ticking timer and polls
+     * xagio_get_top_ten_resolve every 3s until the real links are back (the panel gives up after
+     * 6 minutes). done() gets the final answer, exactly as the old single request did.
+     */
+    window.xagioTopTenFetch = window.xagioTopTenFetch || function (holder, query, done) {
+        let started = Date.now();
+        let ticker  = null;
+        let stop    = function () {
+            if (ticker) {
+                clearInterval(ticker);
+                ticker = null;
+            }
+        };
+        let handle = function (d) {
+            if (d && d.status === 'pending' && d.token) {
+                if (!ticker) {
+                    holder.html(`
+                                    <div class="lds-facebook"><div></div><div></div><div></div></div>
+                                    <p class="xagio-text-center xag-loading-plugins">Resolving Google Goto Links... <span class="xagio-goto-elapsed">0m 0s</span><br>
+                                    Google now hides result links behind redirects. We unwrap them so you see the real websites. This can take up to a few minutes. (Please do not close, refresh or leave this page)</p>
+                             `);
+                    let tick = function () {
+                        let secs = Math.floor((Date.now() - started) / 1000);
+                        holder.find('.xagio-goto-elapsed').text(`${Math.floor(secs / 60)}m ${secs % 60}s`);
+                    };
+                    tick();
+                    ticker = setInterval(tick, 1000);
+                }
+                setTimeout(function () {
+                    poll(d.token);
+                }, 3000);
+                return;
+            }
+            stop();
+            done(d || {status: 'error', message: 'Oups, something happened, please contact support.'});
+        };
+        let poll = function (token) {
+            $.post(xagio_data.wp_post, 'action=xagio_get_top_ten_resolve&token=' + encodeURIComponent(token), handle).fail(function () {
+                // A dropped request is retried with the same token, for up to 8 minutes.
+                if (Date.now() - started > 480000) {
+                    stop();
+                    done({status: 'error', message: 'Could not resolve the Google links. Please try again.'});
+                    return;
+                }
+                handle({status: 'pending', token: token});
+            });
+        };
+        $.post(xagio_data.wp_post, query, handle).fail(function () {
+            stop();
+            done({status: 'error', message: 'Oups, something happened, please contact support.'});
+        });
+    };
+
+})(jQuery);
+
+// Sentinel written to intitle/inurl when a competition analysis did not
+// complete within the 90-minute window (kept in sync with Utils::COMPETITION_FAILED).
+const COMPETITION_FAILED_VALUE = -2;
+const COMPETITION_FAILED_ICON = '<i class="xagio-icon xagio-icon-warning" style="color: var(--color-xagio-yellow);" data-xagio-tooltip data-xagio-title="This analysis didn\'t complete. Please run Get Competition again for this keyword."></i>';
+
 let requestsRemaining = 0;
 let currentSiloGroups = [];
 let siloInitialized = false;
 let currentProjectID = 0;
 let currentProjectName = 0;
+let currentGroupSort = 'asc';
 let nextProjectID = 0;
 let nextProjectName = 0;
 let modal_block = '';
@@ -29,6 +96,7 @@ let isOriginalOrder = true;
 var average_prices = null;
 var lastSeedGroupId = null;
 let selected_seed_keywords = [];
+let domainProjectId = false;
 
 Array.prototype.remove = function (data) {
     const dataIdx = this.indexOf(data)
@@ -252,17 +320,19 @@ let cf_template = cf_templates[cf_default_template].data;
         actions.loadProject();
         actions.runAgent();
         actions.duplicateProject();
-        actions.removeAlertProjectID();
         actions.backToProjects();
         actions.editGroupSettings();
         actions.initSliders();
         actions.selectAllKeywords();
+        actions.closeVolumeAndCPCModal();
         actions.retrieveVolumeAndCPC();
         actions.getAi();
+        actions.closeGetCompetitionModal();
         actions.retrieveKeywordData();
         actions.copyKeywords();
         actions.refreshXags();
         actions.exportProject();
+        actions.exportToKillerEmd();
         actions.importProject();
         actions.importKWS();
         actions.trackRankings();
@@ -289,6 +359,9 @@ let cf_template = cf_templates[cf_default_template].data;
         actions.changeTaxonomyTypes();
 
         actions.auditWebsite();
+        actions.importPages();
+
+        actions.moveKeywords();
         actions.phraseMatch();
         actions.previewCluster();
         actions.seedKeyword();
@@ -361,14 +434,6 @@ let cf_template = cf_templates[cf_default_template].data;
             }
         });
 
-        /* Get Alert Project ID*/
-        $.post(xagio_data.wp_post, 'action=xagio_get_alert_project_id', function (d) {
-            if (d.status == 'success') {
-                alertProjectID = d.project_id;
-            }
-        });
-
-
         /*  AI Functions */
         actions.ai.init();
 
@@ -407,11 +472,13 @@ let cf_template = cf_templates[cf_default_template].data;
             init                      : function () {
                 actions.ai.helper.modalAccordion();
                 actions.ai.helper.disableDefaultOnLableClick();
+                actions.ai.helper.aiPriceClose();
                 actions.ai.openAiModal();
                 actions.ai.openAiWizardModal();
                 actions.ai.useSelectedSuggestionEvent();
                 actions.ai.modifyAiSuggestion();
                 actions.ai.viewSEOSuggestions();
+                actions.ai.aiClustering();
             },
             openAiWizardModal         : function () {
                 $(document).on('click', '.aiWizardBtn', function () {
@@ -589,7 +656,6 @@ let cf_template = cf_templates[cf_default_template].data;
                         btn.disable();
 
                         if (d.status == 'error') {
-                            xagioNotify('danger', 'There was a problem establishing connection, please contact Support.');
                             return;
                         }
 
@@ -638,12 +704,10 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 });
 
-
                 $(document).on('change', 'input[name="suggestion_keyword"]', function () {
                     $('#ai-suggestion-main-keyword').val($(this).next('label').html());
                     $('.ai-main-keyword-holder').slideDown();
                 });
-
 
                 $('#aiSuggestionOptions')[0].addEventListener("close", (event) => {
                     let modal = $(event.target);
@@ -749,168 +813,238 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 });
 
-
                 $(document).on('click', '.makeAiRequest', function (e) {
                     let btn = $(this);
-                    let group_id = btn.attr('data-group');
-                    let regenerate = btn.attr('data-regenerate');
-                    let current_group = $(`input[name="group_id"][value="${group_id}"]`).parents('.xagio-group');
-                    let modal = btn.parents('#aiPrice');
-                    let main_keyword = modal.find('#suggestion-main-keyword').val();
-                    let group_tr = current_group.find('.updateKeywords').find('.keywords').find('.keywords-data tr');
 
-                    btn.disable();
-                    let tbody_keywords = current_group.find('.updateKeywords').find('.keywords').find('.keywords-data tr').find('div.keywordInput[data-target="keyword"]');
+                    let ai_input = btn.attr('data-input');
 
-                    let table_keywords = [];
-                    group_tr.each(function () {
-                        let tmp = {
-                            'keyword': {
-                                'value': $(this).find('div.keywordInput[data-target="keyword"]').text(),
-                            },
-                            'volume' : {
-                                'class': $(this).find('div.keywordInput[data-target="volume"]').parents('td').attr('class'),
-                                'value': parseFloat(actions.cleanComma($(this).find('div.keywordInput[data-target="volume"]').html())),
-                            },
-                            'intitle': {
-                                'class': $(this).find('div.keywordInput[data-target="intitle"]').parents('td').attr('class'),
-                                'value': $(this).find('div.keywordInput[data-target="intitle"]').html() ??
-                                         parseFloat(actions.cleanComma($(this).find('div.keywordInput[data-target="intitle"]').html())),
-                            },
-                            'inurl'  : {
-                                'class': $(this).find('div.keywordInput[data-target="inurl"]').parents('td').attr('class'),
-                                'value': $(this).find('div.keywordInput[data-target="inurl"]').html() ??
-                                         parseFloat(actions.cleanComma($(this).find('div.keywordInput[data-target="inurl"]').html()))
-                            }
-                        };
-                        if (typeof $(this).find('div.keywordInput[data-target="keyword"]').html() !== 'undefined') {
-                            table_keywords.push(tmp);
+                    if (ai_input === "CLUSTER") {
+                        e.preventDefault();
+
+                        let price = parseInt($('#aiPrice').find('.average-price').html());
+                        let credits = parseInt($('#aiPrice').find('.ai-credits').html());
+
+                        if (credits < price) {
+                            xagioNotify("danger", "You do not have enough AI Credits, please top up and try again!");
+                            return;
                         }
-                    });
 
-                    let keywords = [];
-                    tbody_keywords.each(function () {
-                        keywords.push($(this).text());
-                    });
 
-                    //send only top 50 keywords
-                    keywords.splice(50);
+                        $('#aiPrice')[0].close();
+                        $('.ai-clustering').disable();
+                        $('.loading').toggleClass('hidden');
 
-                    let words_table = actions.ai.helper.calculateWordWeight(keywords);
+                        let all_groups = $('.project-groups .groupSelect:checked');
 
-                    let mini_table = '<div class="xagio-alert xagio-alert-primary xagio-margin-top-medium xagio-margin-bottom-medium"><i class="xagio-icon xagio-icon-info"></i> ' +
-                                     'In table below you can click on any keyword to highlight entire keyword used by AI suggestions ' +
-                                     'to help you visually see optimization results</div>';
-                    mini_table += '<table class="uk-table ai-keyword-cloud-table">';
-                    mini_table += '<thead>';
-                    mini_table += '<tr>';
-                    mini_table += '<td width="55%">Keyword</td>' +
-                                  '<td class="text-center" width="15%">Volume</td>' +
-                                  '<td class="text-center" width="15%">inTitle</td>' +
-                                  '<td class="text-center" width="15%">inURL</td>';
-                    mini_table += '</tr>';
-                    mini_table += '</thead>';
-                    mini_table += '<tbody>';
-                    for (let i = 0; i < table_keywords.length; i++) {
-                        let k = table_keywords[i];
-                        mini_table += '<tr>';
-                        mini_table += `<td class="table_hightligh_also"><span class="ai-cluster-word">${k.keyword.value}</span></td>`;
-                        mini_table += `<td class="text-center ${k.volume.class}">${k.volume.value}</td>`;
-                        mini_table += `<td class="text-center ${k.intitle.class}">${k.intitle.value}</td>`;
-                        mini_table += `<td class="text-center ${k.inurl.class}">${k.inurl.value}</td>`;
-                        mini_table += '</tr>';
-                    }
-                    mini_table += '</tbody>';
-                    mini_table += '</table>';
+                        // if no selected groups, get all
+                        if (all_groups.length < 1) {
+                            all_groups = $('.project-groups .groupSelect');
+                        }
 
-                    mini_table += '<div class="xagio-alert xagio-alert-primary xagio-margin-top-medium xagio-margin-bottom-medium"><i class="xagio-icon xagio-icon-info"></i> Below you can see separated keywords by words and their weights (<b>word (weight)</b>). You can click on any word to highlight words used by AI suggestions ' +
-                                  'to help you visually see optimization results</div>';
+                        let data = [
+                            {
+                                name : 'action',
+                                value: 'xagio_ai_clustering'
+                            },
+                            {
+                                name : 'project_id',
+                                value: currentProjectID
+                            }
+                        ];
 
-                    mini_table += '<div class="ai-keyword-cloud">';
-                    for (let i = 0; i < words_table.length; i++) {
-                        let word = words_table[i];
-                        mini_table += '<div class="word-highlight">';
-                        mini_table += `<span class="ai-cluster-word">${word.text}</span> <span>(${word.weight})</span>`;
-                        mini_table += '</div>';
-                    }
-                    mini_table += '</div>';
-                    let aiModal = $('#ai-suggest-modal');
-
-                    let input = 'SEO_SUGGESTIONS';
-                    let target_id = group_id;
-                    let prompt_id = $("#prompt_id").val();
-
-                    if (ai_keywords.length > 0) {
-                        input = 'SEO_SUGGESTIONS_MAIN_KW';
-                        words_table = actions.ai.helper.generateAiKeywordCluster(ai_keywords);
-                    } else {
-                        words_table = JSON.stringify(words_table);
-                    }
-
-                    aiModal.find('.mini-table').html(mini_table);
-                    aiModal.find('.ai-keyword-cloud-table').DataTable(
-                        {
-                            "dom"       : 't<"xagio-table-bottom"lp><"clear">',
-                            "responsive": true,
-                            "bDestroy"  : true,
-                            "bAutoWidth": false,
-                            "aaSorting" : [
-                                [
-                                    1,
-                                    'desc'
-                                ]
-                            ],
+                        // Push each keyword as a separate field named "keywords[]"
+                        all_groups.each(function () {
+                            let all_keywords = $(this).parents('.xagio-group').find('.keywordInput[data-target="keyword"]');
+                            all_keywords.each(function () {
+                                let val = jQuery(this).text().trim();
+                                if (val.length > 0) {
+                                    data.push({
+                                        name : 'keywords[]',
+                                        value: val
+                                    });
+                                }
+                            });
                         });
-                    aiModal.find('.use-ai-suggested').attr('data-group-id', group_id);
-                    aiModal.find('.use-ai-suggested').attr('data-ai-input', input);
-                    aiModal.find('.ai-block').addClass('grad');
 
-
-                    modal[0].close();
-                    aiModal[0].showModal();
-
-
-                    btn.disable();
-                    let r = "";
-                    if (regenerate === 'yes') {
-                        r = "&regenerate=yes";
-                        $.post(xagio_data.wp_post, `action=xagio_ai_suggest&prompt_id=${prompt_id}&keyword_group=${words_table}&group_id=${target_id}&main_keyword=${main_keyword}&input=${input}${r}`, (d) => {
+                        $.post(xagio_data.wp_post, data, function (d) {
 
                             if (d.status == 'upgrade') {
-                                // show aiUpgrade modal
                                 $('#aiUpgrade')[0].showModal();
                                 return;
                             }
 
-                            if (d.status === 'success') {
-                                actions.ai.checkAiStatus(input, target_id, aiModal, words_table);
-                            }
-                            xagioNotify(d.status, d.message);
-                        });
-                        return false;
-                    }
+                            xagioNotify(d.status, d.message, true);
 
-                    $.post(xagio_data.wp_post, `action=xagio_ai_output&input=${input}&target_id=${target_id}`, (d) => {
-                        let status = d.status;
-                        if (status === 'running') {
-                            setTimeout(function () {
-                                aiModal.find('.ai-alert-info').slideDown();
-                            }, 12000);
-                            actions.ai.checkAiStatus(input, target_id, aiModal, words_table);
-                        } else if (status === 'completed') {
-                            clearTimeout(aiStatusTimeout);
-                            let suggestions = d.data;
-                            actions.ai.helper.displaySeoSuggestionsInModal(aiModal, suggestions, d.id);
+                            if (d.status == 'error') {
+                                btn.disable();
+                                return;
+                            }
+
+                            actions.ai.pollClusterStatus( currentProjectID );
+                        });
+
+                    } else {
+
+                        let group_id = btn.attr('data-group');
+                        let regenerate = btn.attr('data-regenerate');
+                        let current_group = $(`input[name="group_id"][value="${group_id}"]`).parents('.xagio-group');
+                        let modal = btn.parents('#aiPrice');
+                        let main_keyword = modal.find('#suggestion-main-keyword').val();
+                        let group_tr = current_group.find('.updateKeywords').find('.keywords').find('.keywords-data tr');
+
+                        btn.disable();
+                        let tbody_keywords = current_group.find('.updateKeywords').find('.keywords').find('.keywords-data tr').find('div.keywordInput[data-target="keyword"]');
+
+                        let table_keywords = [];
+                        group_tr.each(function () {
+                            let tmp = {
+                                'keyword': {
+                                    'value': $(this).find('div.keywordInput[data-target="keyword"]').text(),
+                                },
+                                'volume' : {
+                                    'class': $(this).find('div.keywordInput[data-target="volume"]').parents('td').attr('class'),
+                                    'value': parseFloat(actions.cleanComma($(this).find('div.keywordInput[data-target="volume"]').html())),
+                                },
+                                'intitle': {
+                                    'class': $(this).find('div.keywordInput[data-target="intitle"]').parents('td').attr('class'),
+                                    'value': $(this).find('div.keywordInput[data-target="intitle"]').html() ??
+                                        parseFloat(actions.cleanComma($(this).find('div.keywordInput[data-target="intitle"]').html())),
+                                },
+                                'inurl'  : {
+                                    'class': $(this).find('div.keywordInput[data-target="inurl"]').parents('td').attr('class'),
+                                    'value': $(this).find('div.keywordInput[data-target="inurl"]').html() ??
+                                        parseFloat(actions.cleanComma($(this).find('div.keywordInput[data-target="inurl"]').html()))
+                                }
+                            };
+                            if (typeof $(this).find('div.keywordInput[data-target="keyword"]').html() !== 'undefined') {
+                                table_keywords.push(tmp);
+                            }
+                        });
+
+                        let keywords = [];
+                        tbody_keywords.each(function () {
+                            keywords.push($(this).text());
+                        });
+
+                        //send only top 50 keywords
+                        keywords.splice(50);
+
+                        let words_table = actions.ai.helper.calculateWordWeight(keywords);
+
+                        let mini_table = '<div class="xagio-alert xagio-alert-primary xagio-margin-top-medium xagio-margin-bottom-medium"><i class="xagio-icon xagio-icon-info"></i> ' +
+                            'In table below you can click on any keyword to highlight entire keyword used by AI suggestions ' +
+                            'to help you visually see optimization results</div>';
+                        mini_table += '<table class="uk-table ai-keyword-cloud-table">';
+                        mini_table += '<thead>';
+                        mini_table += '<tr>';
+                        mini_table += '<td width="55%">Keyword</td>' +
+                            '<td class="text-center" width="15%">Volume</td>' +
+                            '<td class="text-center" width="15%">inTitle</td>' +
+                            '<td class="text-center" width="15%">inURL</td>';
+                        mini_table += '</tr>';
+                        mini_table += '</thead>';
+                        mini_table += '<tbody>';
+                        for (let i = 0; i < table_keywords.length; i++) {
+                            let k = table_keywords[i];
+                            mini_table += '<tr>';
+                            mini_table += `<td class="table_hightligh_also"><span class="ai-cluster-word">${k.keyword.value}</span></td>`;
+                            mini_table += `<td class="text-center ${k.volume.class}">${k.volume.value}</td>`;
+                            mini_table += `<td class="text-center ${k.intitle.class}">${k.intitle.value}</td>`;
+                            mini_table += `<td class="text-center ${k.inurl.class}">${k.inurl.value}</td>`;
+                            mini_table += '</tr>';
+                        }
+                        mini_table += '</tbody>';
+                        mini_table += '</table>';
+
+                        mini_table += '<div class="xagio-alert xagio-alert-primary xagio-margin-top-medium xagio-margin-bottom-medium"><i class="xagio-icon xagio-icon-info"></i> Below you can see separated keywords by words and their weights (<b>word (weight)</b>). You can click on any word to highlight words used by AI suggestions ' +
+                            'to help you visually see optimization results</div>';
+
+                        mini_table += '<div class="ai-keyword-cloud">';
+                        for (let i = 0; i < words_table.length; i++) {
+                            let word = words_table[i];
+                            mini_table += '<div class="word-highlight">';
+                            mini_table += `<span class="ai-cluster-word">${word.text}</span> <span>(${word.weight})</span>`;
+                            mini_table += '</div>';
+                        }
+                        mini_table += '</div>';
+                        let aiModal = $('#ai-suggest-modal');
+
+                        let input = 'SEO_SUGGESTIONS';
+                        let target_id = group_id;
+                        let prompt_id = $("#prompt_id").val();
+
+                        if (ai_keywords.length > 0) {
+                            input = 'SEO_SUGGESTIONS_MAIN_KW';
+                            words_table = actions.ai.helper.generateAiKeywordCluster(ai_keywords);
                         } else {
-                            // If status is none, send request for AI
-                            $.post(xagio_data.wp_post, `action=xagio_ai_suggest&prompt_id=${prompt_id}&keyword_group=${JSON.stringify(words_table)}&group_id=${target_id}&main_keyword=${main_keyword}&input=${input}`, (d) => {
+                            words_table = JSON.stringify(words_table);
+                        }
+
+                        aiModal.find('.mini-table').html(mini_table);
+                        aiModal.find('.ai-keyword-cloud-table').DataTable(
+                            {
+                                "dom"       : 't<"xagio-table-bottom"lp><"clear">',
+                                "responsive": true,
+                                "bDestroy"  : true,
+                                "bAutoWidth": false,
+                                "aaSorting" : [
+                                    [
+                                        1,
+                                        'desc'
+                                    ]
+                                ],
+                            });
+                        aiModal.find('.use-ai-suggested').attr('data-group-id', group_id);
+                        aiModal.find('.use-ai-suggested').attr('data-ai-input', input);
+                        aiModal.find('.ai-block').addClass('grad');
+
+
+                        modal[0].close();
+                        aiModal[0].showModal();
+
+
+                        btn.disable();
+                        let r = "";
+                        if (regenerate === 'yes') {
+                            r = "&regenerate=yes";
+                            $.post(xagio_data.wp_post, `action=xagio_ai_suggest&prompt_id=${prompt_id}&keyword_group=${words_table}&group_id=${target_id}&main_keyword=${main_keyword}&input=${input}${r}`, (d) => {
+
+                                if (d.status == 'upgrade') {
+                                    // show aiUpgrade modal
+                                    $('#aiUpgrade')[0].showModal();
+                                    return;
+                                }
+
                                 if (d.status === 'success') {
                                     actions.ai.checkAiStatus(input, target_id, aiModal, words_table);
                                 }
                                 xagioNotify(d.status, d.message);
                             });
+                            return false;
                         }
-                    });
+
+                        $.post(xagio_data.wp_post, `action=xagio_ai_output&input=${input}&target_id=${target_id}`, (d) => {
+                            let status = d.status;
+                            if (status === 'running') {
+                                setTimeout(function () {
+                                    aiModal.find('.ai-alert-info').slideDown();
+                                }, 12000);
+                                actions.ai.checkAiStatus(input, target_id, aiModal, words_table);
+                            } else if (status === 'completed') {
+                                clearTimeout(aiStatusTimeout);
+                                let suggestions = d.data;
+                                actions.ai.helper.displaySeoSuggestionsInModal(aiModal, suggestions, d.id);
+                            } else {
+                                // If status is none, send request for AI
+                                $.post(xagio_data.wp_post, `action=xagio_ai_suggest&prompt_id=${prompt_id}&keyword_group=${JSON.stringify(words_table)}&group_id=${target_id}&main_keyword=${main_keyword}&input=${input}`, (d) => {
+                                    if (d.status === 'success') {
+                                        actions.ai.checkAiStatus(input, target_id, aiModal, words_table);
+                                    }
+                                    xagioNotify(d.status, d.message);
+                                });
+                            }
+                        });
+                    }
                 });
             },
             viewSEOSuggestions        : function () {
@@ -1225,8 +1359,105 @@ let cf_template = cf_templates[cf_default_template].data;
                             $('.mini-table').slideDown();
                         }
                     });
+                },
+                aiPriceClose                 : function () {
+                    $('#aiPrice').on('close', function () {
+                        $('.ai-clustering-explanation').hide();
+                    })
                 }
-            }
+            },
+            aiClustering              : function () {
+                $(document).on('click', '.ai-clustering', function (e) {
+                    e.preventDefault();
+                    let btn = $(this);
+
+                    actions.ai.openAveragePrices(btn, 'AI Clustering', "CLUSTER", "generateAiContent");
+                });
+            },
+            openAveragePrices         : function (btn, title, input) {
+                btn.disable();
+
+                $.post(xagio_data.wp_post, `action=xagio_ai_get_average_prices`, function (d) {
+                    btn.disable();
+                    let modal = $('#aiPrice');
+
+                    if (d.status == 'error') {
+                        return;
+                    }
+
+                    let defaultPrompt = null;
+                    let prompt_id = modal.find('#prompt_id');
+                    prompt_id.empty();
+
+                    if (average_prices == null) {
+                        average_prices = d.data.average_prices;
+                    }
+
+                    for (let i = 0; i < average_prices[input].length; i++) {
+                        const pagecontentElement = average_prices[input][i];
+                        prompt_id.append(`<option value="${pagecontentElement.id}">${pagecontentElement.title}</option>`)
+                        if (pagecontentElement.default) {
+                            defaultPrompt = pagecontentElement;
+                            prompt_id.val(pagecontentElement.id);
+                        }
+                    }
+
+                    modal.find('.input-name').html(title);
+                    modal.find('.average-price').html(parseFloat(defaultPrompt.price.toFixed(3)));
+                    modal.find('.ai-credits').html(parseFloat(d.data.credits.toFixed(3)));
+                    modal.find('.ai-clustering-explanation').show();
+                    modal.find('.makeAiRequest').attr('data-input', input);
+
+                    modal[0].showModal();
+
+                    actions.refreshXags();
+
+                });
+            },
+            pollClusterStatus         : function (projectId) {
+                const MAX_ATTEMPTS  = 60;   // 60 × 5 s = 5 min timeout
+                const INTERVAL_MS   = 5000; // 5 s
+                let   attempts      = 0;
+
+                const timer = setInterval( () => {
+
+                    $.post( xagio_data.wp_post, {
+                        action       : 'xagio_ai_check_status_cluster',
+                        project_id   : projectId
+                    }, function ( resp ) {
+
+                        // resp example: {status:"success", message:"Image Status retrieved!", data:"completed"}
+                        if ( resp.status === 'success' ) {
+
+                            const status = resp.data; // "running" | "queued" | "completed" | false
+
+                            if ( status === 'completed' || status === false ) {
+                                clearInterval( timer );
+                                $('.loading').addClass('hidden');
+                                $('.ai-clustering').disable();
+                                xagioNotify( 'success', 'AI clustering finished – reloading…', true );
+
+                                actions.loadProjectManually();
+                                actions.loadProjects();
+                            }
+
+                        } else if ( resp.status === 'error' ) {
+                            clearInterval( timer );
+                            $('.loading').addClass('hidden');
+                            $('.ai-clustering').disable();
+                            xagioNotify( 'danger', resp.message || 'Error checking AI-cluster status', true );
+                        }
+                    }, 'json' );
+
+                    if ( ++attempts >= MAX_ATTEMPTS ) {
+                        clearInterval( timer );
+                        $('.loading').addClass('hidden');
+                        $('.ai-clustering').disable();
+                        xagioNotify( 'warning', 'AI clustering is still running; please try again later.', true );
+                    }
+
+                }, INTERVAL_MS );
+            },
         },
         allowances          : null,
         escapeRegExp        : function (string) {
@@ -1234,7 +1465,7 @@ let cf_template = cf_templates[cf_default_template].data;
         },
         getXagioLinks       : function () {
             $.post(xagio_data.wp_post, 'action=xagio_get_links', function (d) {
-                if (d !== false) {
+                if (d && d.projectplanner) {
                     let projectplanner_btn = $('.xagio-button-dashboard-link');
                     projectplanner_btn.html(`<i class="xagio-icon xagio-icon-store"></i> ${d.projectplanner.text}`);
                     projectplanner_btn.attr('href', d.projectplanner.url);
@@ -1399,6 +1630,8 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 generating_el.html(`Finding & Clustering Your Keywords...`);
 
+                let completed = 0;
+
                 domains.forEach(function (domain) {
 
                     $.ajaxq('ProjectQueue', {
@@ -1418,12 +1651,26 @@ let cf_template = cf_templates[cf_default_template].data;
                                 }, 5000);
                             } else {
                                 if (d.hasOwnProperty('project_id')) {
+                                    if (!domainProjectId) {
+                                        domainProjectId = true;
+                                    }
                                     generating_el.html(`Processing... ${domain}...`);
                                     processProject(d.project_id);
                                 }
                             }
                         },
-                        complete: completeRequests
+                        complete: function () {
+                            completed++;
+                            completeRequests();
+
+                            // Check if all requests are done
+                            if (completed === domains_length) {
+                                if (!domainProjectId) {
+                                    $('.lds-facebook').hide();
+                                    generating_el.html('No ranking keywords found for selected websites. Credits are not deducted. Please try again.');
+                                }
+                            }
+                        }
                     });
                 });
             }
@@ -1493,41 +1740,19 @@ let cf_template = cf_templates[cf_default_template].data;
             }
 
             $(document).ready(function () {
-                $(document).on('click', '.sort-groups-asc', function (e) {
-                    $(this).hide();
-                    $('.sort-groups-desc').show();
+                $(document).on('click', '.sort-groups-asc, .sort-groups-desc', function (e) {
+                    e.preventDefault();
 
-                    let groups = $('.project-groups .xagio-group');
+                    currentGroupSort = $(this).hasClass('sort-groups-desc') ? 'desc' : 'asc';
 
-                    let sortedGroups = groups.toArray().sort(function (a, b) {
-                        let valueA = $(a).find('input[name="group_name"]').val().toLowerCase().trim();
-                        let valueB = $(b).find('input[name="group_name"]').val().toLowerCase().trim();
+                    actions.setGroupSortButtons(currentGroupSort);
+                    actions.applyGroupSort(currentGroupSort);
 
-                        return valueA.localeCompare(valueB);
-                    });
-
-                    $('.project-groups .data').empty().append(sortedGroups);
-
-                    actions.updateGrid();
-                    actions.updateElements();
-                });
-
-                $(document).on('click', '.sort-groups-desc', function (e) {
-                    $(this).hide();
-                    $('.sort-groups-asc').show();
-
-                    let groups = $('.project-groups .xagio-group');
-
-                    let sortedGroups = groups.toArray().sort(function (a, b) {
-                        let valueA = $(a).find('input[name="group_name"]').val().toLowerCase().trim();
-                        let valueB = $(b).find('input[name="group_name"]').val().toLowerCase().trim();
-                        return valueB.localeCompare(valueA);
-                    });
-
-                    $('.project-groups .data').empty().append(sortedGroups);
-
-                    actions.updateGrid();
-                    actions.updateElements();
+                    if (currentProjectID != 0) {
+                        $.post(xagio_data.wp_post,
+                               'action=xagio_save_group_sort&project_id=' + currentProjectID +
+                               '&sort=' + currentGroupSort);
+                    }
                 });
 
                 $(document).on('click', '.select-all-recommended-websites', function () {
@@ -1610,8 +1835,8 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 $(document).on('keyup paste', '#top-ten-location-text, #top-ten-keyword', function () {
 
-                    let location = $('#top-ten-location-text').val().trim();
-                    let keyword = $('#top-ten-keyword').val().trim();
+                    let location = $('#top-ten-location-text').val().toLowerCase().trim();
+                    let keyword = $('#top-ten-keyword').val().toLowerCase().trim();
 
                     // if (keyword.indexOf("$") >= 0) {
                     //     keyword = keyword.replace("$", location);
@@ -1631,8 +1856,8 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 $(document).on('click', '#swap-words', function () {
 
-                    let location = $('#top-ten-location-text').val().trim();
-                    let keyword = $('#top-ten-keyword').val().trim();
+                    let location = $('#top-ten-location-text').val().toLowerCase().trim();
+                    let keyword = $('#top-ten-keyword').val().toLowerCase().trim();
                     let mainKeyword;
 
                     if (isOriginalOrder) {
@@ -1693,7 +1918,7 @@ let cf_template = cf_templates[cf_default_template].data;
                     let btn = $(this);
                     let main_keyword = $('.main-keyword').val();
                     let keyword = $('.top-websites-keyword').val();
-                    let location = $('#top-ten-location-text').val();
+                    let location = $('#top-ten-location-text').val().toLowerCase().trim();
                     let search_engine = $('#top_ten_search_engine').val();
                     let search_engine_text = $('#top_ten_search_engine option:selected').text();
                     let search_location = $('#top_ten_search_location').val();
@@ -1734,7 +1959,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                     btn.disable();
 
-                    $.post(xagio_data.wp_post, `action=xagio_get_top_ten&main-keyword=${main_keyword}&location=${location}&keyword=${keyword}&search_engine=${search_engine}&search_location=${search_location}&search_engine_text=${search_engine_text}&search_location_text=${search_location_text}`, function (d) {
+                    xagioTopTenFetch(websites_holder, `action=xagio_get_top_ten&main-keyword=${main_keyword}&location=${location}&keyword=${keyword}&search_engine=${search_engine}&search_location=${search_location}&search_engine_text=${search_engine_text}&search_location_text=${search_location_text}`, function (d) {
 
                         top_ten_results_info.slideDown();
                         btn.disable();
@@ -1901,7 +2126,7 @@ let cf_template = cf_templates[cf_default_template].data;
                     e.stopPropagation();
 
                     let input = $(this);
-                    let keyword = input.val();
+                    let keyword = input.val().toLowerCase().trim();
                     if (e.keyCode === 13) {
                         e.preventDefault();
                         if (keyword.length < 1) {
@@ -1935,7 +2160,7 @@ let cf_template = cf_templates[cf_default_template].data;
                         input = parent.find('#top-ten-keyword');
                     }
 
-                    let keyword = input.val();
+                    let keyword = input.val().toLowerCase().trim();
 
                     if (keyword.length < 1) {
 
@@ -1962,7 +2187,6 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
-
         showShortcodes: function () {
             $(document).on('click', '.groupInput[name="h1"]', function (e) {
                 e.preventDefault();
@@ -2026,7 +2250,6 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
         },
-
         runBatchCron: function () {
             clearTimeout(batchCron);
             batchCron = setTimeout(function () {
@@ -2646,42 +2869,72 @@ let cf_template = cf_templates[cf_default_template].data;
             });
         },
         loadRedirects               : function () {
-            let messages = {
-                empty  : '<tr><td colspan="4">Can\'t find any active redirects.</td></tr>',
-                loading: '<tr><td colspan="4"><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i> Loading ...</td></tr>'
-            };
             let table = $('.table-redirects');
-            let tbody = table.find('tbody');
+            table.show();
 
-            tbody.empty().append(messages.loading);
-
-            $.post(xagio_data.wp_post, 'action=xagio_get_redirects', function (d) {
-                if (d.status == 'success') {
-
-                    if (d.data.length == 0) {
-                        tbody.empty().append(messages.empty);
-                    } else {
-                        tbody.empty();
-
-                        for (let i = 0; i < d.data.length; i++) {
-                            let data = d.data[i];
-                            let html = '<tr>' + '<td><a target="_blank" href="/' + data.old + '">/' + data.old +
-                                       '</a></td>' + '<td><a target="_blank" href="/' + data.new + '">/' + data.new +
-                                       '</a></td>' +
-                                       '<td><button type="button" class="xagio-button xagio-button-danger xagio-button-mini delete-redirect" data-id="' +
-                                       data.id +
-                                       '" title="Delete this redirect"><i class="xagio-icon xagio-icon-delete"></i></button></td>' +
-                                       '</tr>';
-                            tbody.append(html);
+            table.dataTable({
+                language: {
+                    search: "_INPUT_",
+                    searchPlaceholder: "Search redirects...",
+                    processing: "Loading redirects...",
+                    emptyTable: "Can't find any active redirects."
+                },
+                dom: '<"clear">rt<"xagio-table-bottom"lp><"clear">',
+                bDestroy: true,
+                bPaginate: true,
+                bAutoWidth: false,
+                bFilter: true,
+                bProcessing: true,
+                sServerMethod: "POST",
+                bServerSide: true,
+                sAjaxSource: xagio_data.wp_post,
+                iDisplayLength: 10,
+                aLengthMenu: [
+                    [5, 10, 50, 100, -1],
+                    [5, 10, 50, 100, "All"]
+                ],
+                aaSorting: [[0, 'desc']],
+                aoColumns: [
+                    {
+                        sClass: "column-old-url",
+                        mData: "old",
+                        bSortable: false,
+                        bSearchable: true,
+                        mRender: function (data, type, row) {
+                            let label = row.old ? '/' + row.old : 'Homepage';
+                            return '<a target="_blank" href="/' + row.old + '">' + label + '</a>';
                         }
-
+                    },
+                    {
+                        sClass: "column-new-url",
+                        mData: "new",
+                        bSortable: false,
+                        bSearchable: true,
+                        mRender: function (data, type, row) {
+                            let url = row.new.match(/^http/) ? row.new : '/' + row.new;
+                            return '<a target="_blank" href="' + url + '">' + url + '</a>';
+                        }
+                    },
+                    {
+                        sClass: "column-action xagio-text-center",
+                        mData: "id",
+                        bSortable: false,
+                        bSearchable: false,
+                        mRender: function (data, type, row) {
+                            return '<div class="xagio-cell-actions-row xagio-flex-align-center">' +
+                                '<button type="button" class="xagio-button xagio-button-danger xagio-button-mini delete-redirect" data-id="' +
+                                row.id + '" data-xagio-tooltip data-xagio-title="Trash this redirect"><i class="xagio-icon xagio-icon-delete"></i></button>' +
+                                '</div>';
+                        }
                     }
-
-                } else {
-                    xagioNotify("danger", "An unknown error has occurred.");
+                ],
+                fnServerParams: function (aoData) {
+                    aoData.push({
+                        name: 'action',
+                        value: 'xagio_get_redirects'
+                    });
                 }
             });
-
         },
         minimizeGroup               : function () {
             $(document).on('click', '.minimizeGroup', function () {
@@ -2717,28 +2970,44 @@ let cf_template = cf_templates[cf_default_template].data;
                 e.preventDefault();
 
                 let btn = $(this).find('.submitKeywords');
-                btn.attr('disabled', true);
-
+                btn.disable();
 
                 let ranking_modal = $('#rankTrackingModal');
 
-                let form_data = $(this).serialize();
+                let form_data = $(this).serializeArray();
                 // add location name
-                let loc_name = $('#search_location').val() ? $('#search_location option:selected').data('locname') : $('#search_country option:selected').text();
-                let loc_name_query = '&locname=' + loc_name;
+                let loc_name = $('#search_location').val() == null ? $('#search_country option:selected').text() : $('#search_location option:selected').text();
+
+                if (loc_name === '') {
+                    let data = ranking_modal.find('#search_engine').select2('data');
+                    if (data.length > 0) {
+                        let locationCode = $(data[0].element).data('location-code');
+
+                        $.each(form_data, function (i, field) {
+                            if (field.name === 'search_country') {
+                                field.value = locationCode; // value from search engine
+                            }
+                        });
+
+                        loc_name = $('#search_country option[value="' + locationCode + '"]').text();
+                    }
+                }
+
+                let serialized = $.param(form_data) + '&locname=' + encodeURIComponent(loc_name);
                 
-                $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + form_data +
-                                           loc_name_query, function (d) {
-                    btn.attr('disabled', false);
-                    ranking_modal[0].close();
-                    actions.loadProjectManually();
-                    actions.refreshXags();
+                $.post(xagio_data.wp_post, 'action=xagio_track_keywords_add&' + serialized, function (d) {
+                    btn.disable();
 
                     if (d.status == 'error') {
                         xagioNotify("danger", d.message);
+                        return false;
                     } else {
                         xagioNotify("success", d.message);
                     }
+
+                    ranking_modal[0].close();
+                    actions.loadProjectManually();
+                    actions.refreshXags();
                 });
 
             });
@@ -2759,7 +3028,13 @@ let cf_template = cf_templates[cf_default_template].data;
                 let type = btn.data('type');
 
                 if (type === "all") {
-                    $('.keyword-selection').each(function () {
+                    let checked = $('.keyword-selection:checked');
+
+                    let checkboxesToUse = checked.length > 0
+                        ? checked
+                        : $('.keyword-selection');
+
+                    checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
                         $(this).removeAttr('checked');
                         let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
@@ -2802,35 +3077,52 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 ranking_modal[0].showModal();
 
-                // ranking_modal.find('input[name="keywords"]').tagsInput({
-                //     'interactive': false
-                // }).importTags(keywords.join(','));
-
-                // vol_cpc_modal.find('input[name="keywords"]').tagsInput({
-                //     'interactive': false
-                // }).importTags(keywords.join(','));
-
                 ranking_modal.find('input[name="keywords"]').val(keywords.join(','));
-
-
                 ranking_modal.find('#search_engine').select2({
-                                                                 matcher       : matcher,
-                                                                 dropdownParent: ranking_modal,
-                                                                 placeholder   : "Select a Search Engine",
-                                                                 width         : '100%'
-                                                             });
+                    matcher: matcher,
+                    dropdownParent: ranking_modal,
+                    placeholder: "Select a Search Engine",
+                    width: '100%'
+                });
 
                 ranking_modal.find('#search_country').select2({
-                                                                  dropdownParent: ranking_modal,
-                                                                  placeholder   : "Select a Country",
-                                                                  width         : '100%'
-                                                              });
+                    dropdownParent: ranking_modal,
+                    placeholder: "Select a Country",
+                    allowClear: true,
+                    width: '100%'
+                });
                 ranking_modal.find('#search_location').select2({
-                                                                   dropdownParent: ranking_modal,
-                                                                   placeholder   : "Select a City",
-                                                                   width         : '100%',
-                                                                   allowClear: true,
-                                                               });
+                    dropdownParent: ranking_modal,
+                    width: "100%",
+                    placeholder: "Select a Location",
+                    allowClear: true,
+                    ajax: {
+                        url: xagio_data.wp_post,
+                        type: 'POST',
+                        dataType: 'json',
+                        delay: 250,
+                        data: function (params) {
+                            return {
+                                action: 'xagio_get_cities',
+                                q: params.term,
+                                countryCode: $('#search_country').find('option:selected').data('countrycode'),
+                                page: params.page || 1,
+                                _xagio_nonce: xagio_data.nonce
+                            };
+                        },
+                        processResults: function (data, params) {
+                            params.page = params.page || 1;
+                            return {
+                                results: data.data.items,
+                                pagination: {
+                                    more: data.data.more
+                                }
+                            }
+                        },
+                        cache: true
+                    },
+                    minimumInputLength: 3,
+                });
 
             });
 
@@ -2869,6 +3161,10 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 btn.disable("Saving...");
                 let country = form.find('#search_country_data').val();
+
+                if (country === '') {
+                    country = "0"
+                }
 
                 let params = new FormData();
                 params.append('action', 'xagio_set_default_country');
@@ -2935,31 +3231,12 @@ let cf_template = cf_templates[cf_default_template].data;
             });
 
             $(document).on('change', '#search_country', function (e) {
-                let select = $(this);
                 let changeDefaultCountryModal = $('#rankTrackingDefaultCountry');
-                let data = select.select2('data');
-                let country = '';
-                let country_code = '';
+                let country = $(this).val();
 
-                if (data.length > 0) {
-                    country = data[0].id;
-                    country_code = data[0].element.dataset.countrycode;
-                } else {
-                    country = 0;
-                }
-
-                if (country.length >= 1) {
-                    changeDefaultCountryModal.find('#search_country_data').val(country);
-                    changeDefaultCountryModal.find('#search_country_code').val(country_code);
-                    $("#search_location").empty();
-                    changeDefaultCountryModal[0].showModal();
-                }
-            });
-            $('#search_location').on('select2:open', function () {
-                if($('#search_location option').length === 0) {
-                    let country = $("#search_country").val();
-                    actions.getCities(country);
-                }
+                changeDefaultCountryModal.find('#search_country_data').val(country);
+                $("#search_location").empty().trigger('change');
+                changeDefaultCountryModal[0].showModal();
             });
 
             $(document).on('change', '#search_engine', function () {
@@ -3395,6 +3672,68 @@ let cf_template = cf_templates[cf_default_template].data;
                 });
 
             });
+        },
+        moveKeywords: function () {
+            $(document).on('click', '.moveKeywords', function (e) {
+                e.preventDefault();
+
+                let modal = $('#moveKeywordsModal');
+                let group = $(this).parents('.xagio-group');
+                let ids = [];
+                let btn = $(this);
+                let type = btn.data('type');
+
+                if (type === "all") {
+                    $('.keyword-selection:checked').each(function () {
+                        let tr = $(this).parents('tr');
+                        $(this).removeAttr('checked');
+                        let id = tr.data('id');
+
+                        if (id != '') {
+                            ids.push(id);
+                        }
+                    });
+                } else {
+                    let selectedCheckboxes = group.find('.keyword-selection:checked');
+
+                    selectedCheckboxes.each(function () {
+                        $(this).removeAttr('checked');
+                        let tr = $(this).parents('tr');
+                        let id = tr.data('id');
+                        if (id != '') {
+                            ids.push(id);
+                        }
+                    });
+                }
+
+                if (ids.length < 1) {
+                    xagioNotify("error", "No selected keywords!");
+                    return false;
+                }
+
+                modal.find('input.ids').val(ids);
+                modal[0].showModal();
+            });
+
+            $(document).on('click', '#submitMoveKeywords', function (e) {
+                let modal = $('#moveKeywordsModal');
+                let ids = modal.find("input.ids").val();
+                let group = modal.find("#moveKeywordGroupSelect").val();
+
+                if (group == "") {
+                    xagioNotify("error", "Please select a group, or create new group!");
+                    return false;
+                }
+
+                $.post(xagio_data.wp_post, `action=xagio_move_keywords_to_group&group=${group}&ids=${ids}&project_id=${currentProjectID}` , function (d) {
+                    if (d.status === "success") {
+                        modal[0].close();
+
+                        xagioNotify(d.status, d.message);
+                        actions.loadProjectManually();
+                    }
+                });
+            })
         },
         phraseMatch                 : function () {
             $(document).on('change', '#cluster_in_new_project', function () {
@@ -3846,6 +4185,35 @@ let cf_template = cf_templates[cf_default_template].data;
 
         },
 
+        importPages                 : function () {
+            $(document).on('click', '.importPages', function (e) {
+                e.preventDefault();
+                let importPagesModal = $('#importPagesModal');
+                importPagesModal[0].showModal();
+            });
+
+            $(document).on('click', '.importPagesBtn', function (e) {
+                let btn = $(this);
+                let importPagesModal = $('#importPagesModal');
+
+                btn.disable();
+
+                $.post(xagio_data.wp_post, 'action=xagio_importPages', function (d) {
+                    btn.disable();
+                    importPagesModal[0].close();
+
+                    if (d.status == 'success') {
+                        currentProjectID = d.data;
+                        actions.loadProjectManually();
+
+                        actions.loadProjects();
+                    }
+
+                    xagioNotify(d.status, d.message);
+                });
+            })
+        },
+
         xagsCostOutput: function (cost) {
             let xReview = parseFloat(actions.allowances.xags_allowance.find('.value').html().trim());
             let xBank = parseFloat(actions.allowances.xags.find('.value').html().trim());
@@ -3900,6 +4268,12 @@ let cf_template = cf_templates[cf_default_template].data;
                 window.open('https://xagio.net/ai', '_blank');
             });
         },
+        closeVolumeAndCPCModal: function () {
+            $('#VolumeAndCPCModal').on('close', function() {
+                $('#XAGIO_REFRESH_VOL_CPC_VALUES').val('0');
+                $('.xagio-refresh-vol-cpc-values .xagio-slider-button').removeClass('on')
+            });
+        },
         retrieveVolumeAndCPC        : function () {
 
             $(document).on('click', '.getVolumeAndCPC', function (e) {
@@ -3913,43 +4287,39 @@ let cf_template = cf_templates[cf_default_template].data;
                 let group = $(this).parents('.xagio-group');
                 let ids = [];
                 let keywords = [];
+                let hasValue = [];
                 let btn = $(this);
                 let type = btn.data('type');
-                let icon = '<i class="xagio-icon xagio-icon-sync xagio-icon-spin" title="This value is currently under analysis. Please wait until results are gathered."></i>';
+                let allKw = $('.keyword-selection');
 
+                if (allKw.length < 1) {
+                    xagioNotify("danger", "No keywords found!");
+                    return false;
+                }
 
                 if (type === 'all') {
-                    if ($('.xagio-refresh-vol-cpc-values').hasClass('hide')) {
-                        $('.xagio-refresh-vol-cpc-values').removeClass('hide');
-                    }
-                    if ($('#XAGIO_REFRESH_VOL_CPC_VALUES').val() === '0') {
-                        $('.keyword-selection').each(function () {
-                            let tr = $(this).parents('tr');
-                            $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
-                            let volume = tr.find('.keywordInput[data-target="volume"]').text().trim();
-                            let cpc = tr.find('.keywordInput[data-target="cpc"]').text().trim();
-                            let id = tr.data('id');
+                    allKw.each(function () {
+                        let tr = $(this).parents('tr');
+                        $(this).removeAttr('checked');
+                        let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim().replace(/,/g, '');
+                        let volume = tr.find('.keywordInput[data-target="volume"]').text().trim();
+                        let cpc = tr.find('.keywordInput[data-target="cpc"]').text().trim();
+                        let id = tr.data('id');
 
-                            if (kw != '') {
-                                if (volume == "" || cpc == "") {
-                                    ids.push(id);
-                                    keywords.push(kw);
-                                }
-                            }
-                        });
-                    } else {
-                        $('.keyword-selection').each(function () {
-                            let tr = $(this).parents('tr');
-                            $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
-                            let id = tr.data('id');
-
-                            if (kw != '') {
+                        if (kw != '') {
+                            if (volume == "" || cpc == "") {
                                 ids.push(id);
                                 keywords.push(kw);
+                            } else {
+                                hasValue.push(id);
                             }
-                        });
+                        }
+                    });
+
+                    if (keywords.length === allKw.length) {
+                        $('.xagio-refresh-vol-cpc-values').addClass('hide');
+                    } else {
+                        $('.xagio-refresh-vol-cpc-values').removeClass('hide');
                     }
                 } else {
                     $('.xagio-refresh-vol-cpc-values').addClass('hide');
@@ -3960,7 +4330,7 @@ let cf_template = cf_templates[cf_default_template].data;
 
                     checkboxesToUse.each(function () {
                         let tr = $(this).parents('tr');
-                        let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
+                        let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim().replace(/,/g, '');
                         let id = tr.data('id');
                         if (kw !== '') {
                             ids.push(id);
@@ -3969,14 +4339,14 @@ let cf_template = cf_templates[cf_default_template].data;
                     });
 
                     selectedCheckboxes.prop('checked', false);
+
+                    if (keywords.length < 1) {
+                        xagioNotify("danger", "No keywords found!");
+                        return false;
+                    }
                 }
 
-                if (keywords.length < 1) {
-                    xagioNotify("danger", "No keywords found!");
-                    return false;
-                }
-
-                actions.volAndCpcProgressBar(keywords);
+                actions.volAndCpcProgressBar(keywords, hasValue);
 
                 let vol_cpc_modal = $('#VolumeAndCPCModal');
                 vol_cpc_modal.find('input[name="ids"]').val(ids.join(','));
@@ -4043,15 +4413,17 @@ let cf_template = cf_templates[cf_default_template].data;
             $(document).on('change', "#XAGIO_REFRESH_VOL_CPC_VALUES", function () {
                 let ids = [];
                 let keywords = [];
+                let hasValue = [];
                 let btn = $('.getVolumeAndCPC');
                 let type = btn.data('type');
+                let allKw = $('.keyword-selection');
 
                 if (type === 'all') {
                     if ($('#XAGIO_REFRESH_VOL_CPC_VALUES').val() === '0') {
-                        $('.keyword-selection').each(function () {
+                        allKw.each(function () {
                             let tr = $(this).parents('tr');
                             $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
+                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim().replace(/,/g, '');
                             let volume = tr.find('.keywordInput[data-target="volume"]').text().trim();
                             let cpc = tr.find('.keywordInput[data-target="cpc"]').text().trim();
                             let id = tr.data('id');
@@ -4060,14 +4432,22 @@ let cf_template = cf_templates[cf_default_template].data;
                                 if (volume == "" || cpc == "") {
                                     ids.push(id);
                                     keywords.push(kw);
+                                } else {
+                                    hasValue.push(id);
                                 }
                             }
                         });
+
+                        if (keywords.length === allKw.length) {
+                            $('.xagio-refresh-vol-cpc-values').addClass('hide');
+                        } else {
+                            $('.xagio-refresh-vol-cpc-values').removeClass('hide');
+                        }
                     } else {
                         $('.keyword-selection').each(function () {
                             let tr = $(this).parents('tr');
                             $(this).removeAttr('checked');
-                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim();
+                            let kw = tr.find('.keywordInput[data-target="keyword"]').text().trim().replace(/,/g, '');
                             let id = tr.data('id');
 
                             if (kw != '') {
@@ -4078,7 +4458,7 @@ let cf_template = cf_templates[cf_default_template].data;
                     }
                 }
 
-                actions.volAndCpcProgressBar(keywords);
+                actions.volAndCpcProgressBar(keywords, hasValue);
 
                 let vol_cpc_modal = $('#VolumeAndCPCModal');
                 vol_cpc_modal.find('input[name="ids"]').val(ids.join(','));
@@ -4086,16 +4466,24 @@ let cf_template = cf_templates[cf_default_template].data;
             })
         },
 
-        volAndCpcProgressBar: function (keywords) {
+        volAndCpcProgressBar: function (keywords, hasValue) {
             let vol_cpc_modal = $('#VolumeAndCPCModal');
+
             let vol_cpc_cost = keywords.length * actions.allowances.cost.vol_cpc;
             vol_cpc_cost = vol_cpc_cost.toFixed(2);
-            vol_cpc_modal.find('.keyword_competition_cost_text').hide();
-            vol_cpc_modal.find('.keyword_volume_cost').html(vol_cpc_cost);
 
             let output = actions.xagsCostOutput(vol_cpc_cost);
+
             // Apply price on Modal
-            vol_cpc_modal.find('#xagsCost').html(`This action will cost you ${output}`);
+            if (hasValue.length > 0) {
+                if (keywords.length > 0) {
+                    vol_cpc_modal.find('#xagsCost').html(`You have ${hasValue.length} keywords with Volume/CPC values and ${keywords.length} without. This action will cost you ${output}`);
+                } else {
+                    vol_cpc_modal.find('#xagsCost').html(`All keywords have Volume and CPC values. Click on refresh button to refresh values.`);
+                }
+            } else {
+                vol_cpc_modal.find('#xagsCost').html(`This action will cost you ${output}`);
+            }
 
             vol_cpc_modal[0].showModal();
         },
@@ -4268,6 +4656,12 @@ let cf_template = cf_templates[cf_default_template].data;
                 $("#copyKeywords")[0].showModal();
             });
         },
+        closeGetCompetitionModal: function () {
+            $('#getCompetitionModal').on('close', function() {
+                $('#XAGIO_REFRESH_COMPETITION_VALUES').val('0');
+                $('.xagio-refresh-competition-values .xagio-slider-button').removeClass('on')
+            });
+        },
         retrieveKeywordData          : function () {
             $(document).on('click', '.getKeywordData', function (e) {
                 e.preventDefault();
@@ -4275,50 +4669,46 @@ let cf_template = cf_templates[cf_default_template].data;
                 let group = $(this).parents('.xagio-group');
                 let ids = [];
                 let keywords = [];
+                let hasValue = [];
                 let btn = $(this);
                 let type = btn.data('type');
                 let competition_modal = $('#getCompetitionModal');
+                let allKw = $('.keyword-selection');
 
                 if (!xagio_data.connected) {
                     xagioConnectModal();
                     return;
                 }
 
-                if (type === 'all') {
-                    if ($('.xagio-refresh-competition-values').hasClass('hide')) {
-                        $('.xagio-refresh-competition-values').removeClass('hide');
-                    }
+                if (allKw.length < 1) {
+                    xagioNotify("danger", "No keywords found!");
+                    return false;
+                }
 
-                    if ($('#XAGIO_REFRESH_COMPETITION_VALUES').val() === '0') {
-                        $('.keyword-selection').each(function () {
-                            let tr = $(this).parents('tr');
-                            if (tr.data('queued') != 1) {
-                                $(this).removeAttr('checked');
-                                let kw = tr.find('.keywordInput[data-target="keyword"]').html().trim();
-                                let inTitle = tr.find('.keywordInput[data-target="intitle"]').html().trim();
-                                let inUrl = tr.find('.keywordInput[data-target="inurl"]').html().trim();
-                                let id = tr.data('id');
-                                if (kw != '') {
-                                    if (inTitle == "" || inUrl == "") {
-                                        ids.push(id);
-                                        keywords.push(kw);
-                                    }
-                                }
-                            }
-                        });
-                    } else {
-                        $('.keyword-selection').each(function () {
-                            let tr = $(this).parents('tr');
-                            if (tr.data('queued') != 1) {
-                                $(this).removeAttr('checked');
-                                let kw = tr.find('.keywordInput[data-target="keyword"]').html().trim();
-                                let id = tr.data('id');
-                                if (kw != '') {
+                if (type === 'all') {
+                    allKw.each(function () {
+                        let tr = $(this).parents('tr');
+                        if (tr.data('queued') != 1) {
+                            $(this).removeAttr('checked');
+                            let kw = tr.find('.keywordInput[data-target="keyword"]').html().trim();
+                            let inTitle = tr.find('.keywordInput[data-target="intitle"]').html().trim();
+                            let inUrl = tr.find('.keywordInput[data-target="inurl"]').html().trim();
+                            let id = tr.data('id');
+                            if (kw != '') {
+                                if (inTitle == "" || inUrl == "") {
                                     ids.push(id);
                                     keywords.push(kw);
+                                } else {
+                                    hasValue.push(id);
                                 }
                             }
-                        });
+                        }
+                    });
+
+                    if (keywords.length === allKw.length) {
+                        $('.xagio-refresh-competition-values').addClass('hide');
+                    } else {
+                        $('.xagio-refresh-competition-values').removeClass('hide');
                     }
                 } else {
                     $('.xagio-refresh-competition-values').addClass('hide');
@@ -4344,14 +4734,14 @@ let cf_template = cf_templates[cf_default_template].data;
                     });
 
                     selectedCheckboxes.prop('checked', false);
+
+                    if (keywords.length < 1) {
+                        xagioNotify("danger", "No keywords found!");
+                        return false;
+                    }
                 }
 
-                if (keywords.length < 1) {
-                    xagioNotify("danger", "No keywords found!");
-                    return false;
-                }
-
-                actions.competitionProgressBar(keywords);
+                actions.competitionProgressBar(keywords, hasValue);
 
                 competition_modal.find('#keywords_cmp').val(keywords.join(','));
                 competition_modal.find('#ids_cmp').val(ids.join(','));
@@ -4467,10 +4857,12 @@ let cf_template = cf_templates[cf_default_template].data;
                 let keywords = [];
                 let btn = $('.getKeywordData');
                 let type = btn.data('type');
+                let hasValue = [];
+                let allKw = $('.keyword-selection');
 
                 if (type === 'all') {
                     if ($('#XAGIO_REFRESH_COMPETITION_VALUES').val() === '0') {
-                        $('.keyword-selection').each(function () {
+                        allKw.each(function () {
                             let tr = $(this).parents('tr');
                             if (tr.data('queued') != 1) {
                                 $(this).removeAttr('checked');
@@ -4482,10 +4874,18 @@ let cf_template = cf_templates[cf_default_template].data;
                                     if (inTitle == "" || inUrl == "") {
                                         ids.push(id);
                                         keywords.push(kw);
+                                    } else {
+                                        hasValue.push(id);
                                     }
                                 }
                             }
                         });
+
+                        if (keywords.length === allKw.length) {
+                            $('.xagio-refresh-competition-values').addClass('hide');
+                        } else {
+                            $('.xagio-refresh-competition-values').removeClass('hide');
+                        }
                     } else {
                         $('.keyword-selection').each(function () {
                             let tr = $(this).parents('tr');
@@ -4502,7 +4902,7 @@ let cf_template = cf_templates[cf_default_template].data;
                     }
                 }
 
-                actions.competitionProgressBar(keywords);
+                actions.competitionProgressBar(keywords, hasValue);
 
                 let competition_modal = $('#getCompetitionModal');
                 competition_modal.find('#keywords_cmp').val(keywords.join(','));
@@ -4510,15 +4910,24 @@ let cf_template = cf_templates[cf_default_template].data;
             })
         },
 
-        competitionProgressBar: function (keywords) {
+        competitionProgressBar: function (keywords, hasValue) {
             let competition_modal = $('#getCompetitionModal');
 
             let competition_cost = keywords.length * actions.allowances.cost.comp;
             competition_cost = competition_cost.toFixed(2);
 
             let output = actions.xagsCostOutput(competition_cost);
+
             // Apply price on Modal
-            competition_modal.find('#xagsCost').html(`This action will cost you ${output}`);
+            if (hasValue.length > 0) {
+                if (keywords.length > 0) {
+                    competition_modal.find('#xagsCost').html(`You have ${hasValue.length} keywords with InTitle/InURL values and ${keywords.length} without. This action will cost you ${output}`);
+                } else {
+                    competition_modal.find('#xagsCost').html(`All keywords have InTitle and InURL values. Click on refresh button to refresh values.`);
+                }
+            } else {
+                competition_modal.find('#xagsCost').html(`This action will cost you ${output}`);
+            }
 
             competition_modal[0].showModal();
         },
@@ -4768,6 +5177,8 @@ let cf_template = cf_templates[cf_default_template].data;
                 e.preventDefault();
 
                 let keywords = $('#keywords-input').val();
+                // remove commas
+                keywords = keywords.replace(/,/g, '');
 
                 if (keywords == '') {
                     xagioNotify("danger", "You must insert some keywords first.");
@@ -4820,8 +5231,8 @@ let cf_template = cf_templates[cf_default_template].data;
 
                 $.post(xagio_data.wp_post, 'action=xagio_deleteKeywords&' + keyword_ids + '&deleteRanks=' +
                                            deleteRanks, function (d) {
-                    xagioNotify("success", "Keywords successfully deleted.");
                     modal[0].close();
+                    xagioNotify("success", "Keywords successfully deleted.");
                     actions.loadProjectManually();
                 })
             });
@@ -6491,29 +6902,13 @@ let cf_template = cf_templates[cf_default_template].data;
                     button.disable();
                 }
 
-                d.sort((a, b) => {
-                    if (a.group_name == null) a.group_name = '';
-                    if (b.group_name == null) b.group_name = '';
-                    let aa = a.group_name.toLowerCase(),
-                        bb = b.group_name.toLowerCase();
+                // The saved sort direction arrives with the groups it orders, so the first
+                // paint is already in the right order. Project-level value, so any row
+                // carries it; default to asc when the project has no groups.
+                currentGroupSort = (d.length > 0 && d[0].group_sort === 'desc') ? 'desc' : 'asc';
+                actions.setGroupSortButtons(currentGroupSort);
 
-                    let matchA = aa.match(/^(\d+)\.\s*(.+)/);
-                    let matchB = bb.match(/^(\d+)\.\s*(.+)/);
-
-                    if (matchA && matchB) {
-                        let numA = parseInt(matchA[1], 10);
-                        let numB = parseInt(matchB[1], 10);
-
-                        if (numA === numB) {
-                            let alphaA = matchA[2];
-                            let alphaB = matchB[2];
-                            return alphaA.localeCompare(alphaB);
-                        }
-                        return numA - numB;
-                    }
-
-                    return aa.localeCompare(bb);
-                });
+                d.sort((a, b) => actions.compareGroupNames(a.group_name, b.group_name, currentGroupSort));
 
 
                 let projects_table = $('.projects-table');
@@ -6531,12 +6926,32 @@ let cf_template = cf_templates[cf_default_template].data;
                     // Remove old loaded groups
                     data.empty();
 
+                    // for move keywords select
+                    let select = $("#moveKeywordsModal").find("#moveKeywordGroupSelect");
+                    select.empty();
+                    select.append($('<option>'));
+
                     // Render new groups
                     for (let i = 0; i < d.length; i++) {
 
                         let row = d[i];
                         let template = $('.xagio-group.template').clone();
                         template.removeClass('template');
+
+                        // add options for moveKeywords dropdown
+                        select.append(
+                            $('<option>', {
+                                value: row.id,
+                                text: row.group_name
+                            })
+                        );
+
+                        select.select2({
+                            dropdownParent: $("#moveKeywordsModal"),
+                            placeholder: "Select a Group / Create a Group",
+                            width: "100%",
+                            tags: true
+                        })
 
                         //html entity decode
                         row.title = actions.decodeHtml(row.title);
@@ -6732,10 +7147,13 @@ let cf_template = cf_templates[cf_default_template].data;
 
                                 // Is queued
                                 let alsoQueued = false;
-                                if (keyword.inurl == -1 && keyword.intitle == -1) {
-                                    alsoQueued = true;
-                                    keyword.inurl = null;
-                                    keyword.intitle = null;
+                                if (
+                                    (keyword.inurl == -1 && keyword.intitle == -1) ||
+                                    (isNaN(keyword.intitle) && isNaN(keyword.inurl))
+                                ) {
+                                    alsoQueued       = true;
+                                    keyword.inurl    = null;
+                                    keyword.intitle  = null;
                                 }
 
                                 /**
@@ -6756,8 +7174,14 @@ let cf_template = cf_templates[cf_default_template].data;
                                 keyword.intitle = actions.cleanComma(keyword.intitle);
                                 keyword.inurl = actions.cleanComma(keyword.inurl);
 
+                                // Competition analysis that timed out (see Utils::COMPETITION_FAILED).
+                                let intitleFailed = (keyword.intitle == COMPETITION_FAILED_VALUE);
+                                let inurlFailed   = (keyword.inurl == COMPETITION_FAILED_VALUE);
+
                                 let title_ratio = "";
-                                if (keyword.intitle == 0 && keyword.intitle !== "") {
+                                if (intitleFailed) {
+                                    title_ratio = "";
+                                } else if (keyword.intitle == 0 && keyword.intitle !== "") {
                                     title_ratio = "0";
                                 } else if (keyword.volume != "" && keyword.intitle != "") {
                                     if (keyword.volume != 0) {
@@ -6766,7 +7190,9 @@ let cf_template = cf_templates[cf_default_template].data;
                                 }
 
                                 let url_ratio = "";
-                                if (keyword.inurl == 0 && keyword.inurl !== "") {
+                                if (inurlFailed) {
+                                    url_ratio = "";
+                                } else if (keyword.inurl == 0 && keyword.inurl !== "") {
                                     url_ratio = "0";
                                 } else if (keyword.volume !== "" && keyword.inurl !== "") {
                                     if (keyword.volume != 0) {
@@ -6796,7 +7222,7 @@ let cf_template = cf_templates[cf_default_template].data;
                                     cpc_color = 'tr_green';
                                 }
 
-                                if (keyword.intitle === "") {
+                                if (keyword.intitle === "" || intitleFailed) {
                                     intitle_color = '';
                                 } else if (parseFloat(cf_template.intitle_red) <= parseFloat(keyword.intitle)) {
                                     intitle_color = 'tr_red';
@@ -6807,7 +7233,7 @@ let cf_template = cf_templates[cf_default_template].data;
                                     intitle_color = 'tr_green';
                                 }
 
-                                if (keyword.inurl === "") {
+                                if (keyword.inurl === "" || inurlFailed) {
                                     inurl_color = '';
                                 } else if (parseFloat(cf_template.inurl_red) <= parseFloat(keyword.inurl)) {
                                     inurl_color = 'tr_red';
@@ -6874,12 +7300,26 @@ let cf_template = cf_templates[cf_default_template].data;
                                     tr.append('<td data-target="inurl" title="This value is currently under analysis. Please check back later to see the results."><i class="xagio-icon xagio-icon-sync xagio-icon-spin"></i></td>');
                                 } else {
 
-                                    tr.append('<td data-target="intitle" class="' + intitle_color +
-                                              '"><div contenteditable="true" class="keywordInput" data-target="intitle">' +
-                                              actions.parseNumber(keyword.intitle) + '</div></td>');
-                                    tr.append('<td data-target="inurl" class="' + inurl_color +
-                                              '"><div contenteditable="true" class="keywordInput" data-target="inurl">' +
-                                              actions.parseNumber(keyword.inurl) + '</div></td>');
+                                    // For a failed analysis keep the editable value empty (so it is
+                                    // treated as "no competition data" everywhere downstream and can
+                                    // simply be re-run) and surface the warning icon next to it.
+                                    if (intitleFailed) {
+                                        tr.append('<td data-target="intitle"><div contenteditable="false" class="keywordInput" data-target="intitle"></div>' +
+                                                  COMPETITION_FAILED_ICON + '</td>');
+                                    } else {
+                                        tr.append('<td data-target="intitle" class="' + intitle_color +
+                                                  '"><div contenteditable="true" class="keywordInput" data-target="intitle">' +
+                                                  actions.parseNumber(keyword.intitle) + '</div></td>');
+                                    }
+
+                                    if (inurlFailed) {
+                                        tr.append('<td data-target="inurl"><div contenteditable="false" class="keywordInput" data-target="inurl"></div>' +
+                                                  COMPETITION_FAILED_ICON + '</td>');
+                                    } else {
+                                        tr.append('<td data-target="inurl" class="' + inurl_color +
+                                                  '"><div contenteditable="true" class="keywordInput" data-target="inurl">' +
+                                                  actions.parseNumber(keyword.inurl) + '</div></td>');
+                                    }
                                 }
 
                                 if (title_ratio != "") {
@@ -6936,18 +7376,13 @@ let cf_template = cf_templates[cf_default_template].data;
 
                                     for (let j = 0; j < rank.length; j++) {
                                         let obj = rank[j];
-
-                                        if (obj.rank != 'NTH' || obj.rank == null) {
+                                        if (obj.rank === null || obj.rank === 'NTH' || typeof obj.rank === 'undefined') {
+                                            rank_title += obj.engine + " : <i class='xagio-icon xagio-icon-ban'></i><br>";
+                                        } else {
                                             if (max > obj.rank) {
                                                 max = obj.rank;
                                             }
-                                            if (typeof obj.rank == 'undefined') {
-                                                obj.rank = "<i class='xagio-icon xagio-icon-ban'></i>";
-                                            }
                                             rank_title += obj.engine + ' : ' + obj.rank + '<br>';
-                                        } else {
-                                            rank_title += obj.engine +
-                                                          ' : <i class=\'xagio-icon xagio-icon-ban\'></i><br>';
                                         }
 
                                     }
@@ -7014,6 +7449,11 @@ let cf_template = cf_templates[cf_default_template].data;
             $(document).on('click', '.run_agent', function (e) {
                 e.preventDefault();
 
+                if (!xagio_data.connected) {
+                    xagioNotify('error', 'Your account is not connected to the Xagio panel. Please connect your account before running Agent X.');
+                    return;
+                }
+
                 let ProjectID = $(this).data('id');
 
                 xagioModal('Agent X', 'This will redirect you to Agent X and preselect this project for Agent X to process. Continue?', function (yes) {
@@ -7030,6 +7470,61 @@ let cf_template = cf_templates[cf_default_template].data;
 
             });
         },
+        // Compare two group names for sorting. `dir` is 'asc' or 'desc'.
+        //
+        // Names that start with a number ordinal ("1. foo", "10. bar") sort by that
+        // number first, so "10." follows "9." instead of landing beside "1.". This is
+        // the comparator the initial render has always used; the sort buttons now use
+        // it too, so clicking a-z reproduces the load order exactly and z-a is its
+        // exact reverse.
+        compareGroupNames   : function (a, b, dir) {
+            let valueA = (a == null ? '' : a).toString().toLowerCase().trim();
+            let valueB = (b == null ? '' : b).toString().toLowerCase().trim();
+
+            let matchA = valueA.match(/^(\d+)\.\s*(.+)/);
+            let matchB = valueB.match(/^(\d+)\.\s*(.+)/);
+
+            let result;
+
+            if (matchA && matchB) {
+                let numA = parseInt(matchA[1], 10);
+                let numB = parseInt(matchB[1], 10);
+
+                result = (numA === numB) ? matchA[2].localeCompare(matchB[2]) : (numA - numB);
+            } else {
+                result = valueA.localeCompare(valueB);
+            }
+
+            return (dir === 'desc') ? -result : result;
+        },
+
+        // Show whichever sort button represents the action the user can take next.
+        setGroupSortButtons : function (dir) {
+            if (dir === 'desc') {
+                $('.sort-groups-desc').hide();
+                $('.sort-groups-asc').show();
+            } else {
+                $('.sort-groups-asc').hide();
+                $('.sort-groups-desc').show();
+            }
+        },
+
+        // Re-order the already rendered groups in the DOM.
+        applyGroupSort      : function (dir) {
+            let sortedGroups = $('.project-groups .xagio-group').not('.template').toArray().sort(function (a, b) {
+                return actions.compareGroupNames(
+                    $(a).find('input[name="group_name"]').val(),
+                    $(b).find('input[name="group_name"]').val(),
+                    dir
+                );
+            });
+
+            $('.project-groups .data').append(sortedGroups);
+
+            actions.updateGrid();
+            actions.updateElements();
+        },
+
         loadProject         : function () {
             $(document).on('click', '.load_project', function (e) {
                 e.preventDefault();
@@ -7039,8 +7534,7 @@ let cf_template = cf_templates[cf_default_template].data;
                 let button = $(this);
                 button.disable();
 
-                $('.sort-groups-asc').removeClass('uk-active').hide();
-                $('.uk-active').removeClass('uk-active').addClass('uk-active').show();
+                // Button state is set from the saved order once the groups load.
 
                 $('.logo-paragraph.uk-block-xagio').slideUp();
                 actions.importKeywordPlanner();
@@ -7060,11 +7554,6 @@ let cf_template = cf_templates[cf_default_template].data;
 
                     xagioNotify(d.status, d.message);
                 });
-            });
-        },
-        removeAlertProjectID: function () {
-            $.post(xagio_data.wp_post, 'action=xagio_remove_alert_project_id', function (d) {
-                // actions.removeAlertProjectID();
             });
         },
         backToProjects      : function () {
@@ -7285,6 +7774,8 @@ let cf_template = cf_templates[cf_default_template].data;
                                                                            buttons += `<button data-name="${row.project_name}" data-id="${row.id}" data-xagio-tooltip data-xagio-title="Duplicate this project" type="button" class="xagio-button xagio-button-primary xagio-button-mini duplicate_project"><i class="xagio-icon xagio-icon-copy"></i></button> `;
                                                                            buttons += '<button data-id="' + row.id +
                                                                                       '" data-xagio-tooltip data-xagio-title="Export this project" type="button" class="xagio-button xagio-button-primary xagio-button-mini export_project"><i class="xagio-icon xagio-icon-download"></i></button> ';
+                                                                           buttons += '<button data-id="' + row.id +
+                                                                                      '" data-xagio-tooltip data-xagio-title="Export to Killer EMD" type="button" class="xagio-button xagio-button-primary xagio-button-mini export_project_killeremd"><i class="xagio-icon xagio-icon-external-link"></i></button> ';
 
                                                                            buttons += '<button data-id="' + row.id +
                                                                                       '" data-xagio-tooltip data-xagio-title="Remove this project permanently" type="button" class="xagio-button xagio-button-danger xagio-button-mini remove_project"><i class="xagio-icon xagio-icon-delete"></i></button> ';
@@ -7343,20 +7834,151 @@ let cf_template = cf_templates[cf_default_template].data;
         exportKeywords: function () {
             $(document).on('click', '.exportKeywords', function () {
                 let keywordIds = [];
+
+                // first check if there is selected keywords
                 $('.xagio-group:not(.template) .keyword-selection:checked').each(function () {
                     keywordIds.push($(this).val());
                 });
 
+                // if no keywords selected then export all keywords
                 if (keywordIds.length < 1) {
-                    xagioNotify("warning", "Please select at least one keyword");
+                    $('.xagio-group:not(.template) .keyword-selection').each(function () {
+                        keywordIds.push($(this).val());
+                    });
+                }
+
+                // check again if keywords are selected
+                if (keywordIds.length < 1) {
+                    xagioNotify("error", "No keywords for export in this project");
                     return false;
                 }
 
                 keywordIds = keywordIds.join(",");
 
-                window.location = xagio_data.wp_post + '?action=xagio_export_keywords&keyword_ids=' + keywordIds +
-                                  '&_xagio_nonce=' + xagio_data.nonce;
+                window.location = xagio_data.wp_post + '?action=xagio_export_keywords&keyword_ids=' + keywordIds + '&_xagio_nonce=' + xagio_data.nonce;
             })
+        },
+        /*Export to Killer EMD: the project's keywords become one new saved search in the account's Killer EMD*/
+        exportToKillerEmd     : function () {
+            let busy = false;
+            let esc  = function (s) {
+                return $('<div>').text(s == null ? '' : String(s)).html();
+            };
+            let connectUrl = function () {
+                return String(xagio_data.panel_url || 'https://app.xagio.net').replace(/\/+$/, '') + '/killeremd/connect';
+            };
+            let askConnect = function (title, text) {
+                xagioModal(title, text + ' Continue opens Xagio in a new tab. When Killer EMD is connected there, come back and export again.', function (yes) {
+                    if (yes) window.open(connectUrl(), '_blank', 'noopener');
+                });
+            };
+            let finish = function ($btn, html) {
+                busy = false;
+                if ($btn) $btn.prop('disabled', false).find('i').attr('class', 'xagio-icon xagio-icon-external-link');
+                if (html) xagioNotify('danger', html);
+            };
+            let start = function (projectId, $btn) {
+                if (busy) return;
+                if (!xagio_data.connected) {
+                    xagioConnectModal();
+                    return;
+                }
+                projectId = parseInt(projectId, 10);
+                if (!projectId) {
+                    xagioNotify('danger', 'Open a project first.');
+                    return;
+                }
+                busy = true;
+                if ($btn) $btn.prop('disabled', true).find('i').attr('class', 'xagio-icon xagio-icon-sync xagio-icon-spin');
+                xagioNotify('success', 'Sending this project to Killer EMD...');
+
+                let retried = false;
+                let step = function (run, after) {
+                    $.ajax({
+                        url     : xagio_data.wp_post,
+                        type    : 'POST',
+                        dataType: 'json',
+                        timeout : 60000,
+                        data    : {
+                            action      : 'xagio_export_killeremd',
+                            project_id  : projectId,
+                            run         : run,
+                            after       : after,
+                            _xagio_nonce: xagio_data.nonce
+                        }
+                    }).done(function (r) {
+                        r = r || {};
+                        if (r.state === 'sent') {
+                            retried = false;
+                            if (!r.done) {
+                                step(r.run, r.after);
+                                return;
+                            }
+                            let s    = r.search || {};
+                            let link = s.url ? ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener">Open Killer EMD</a>' : '';
+                            finish($btn);
+                            xagioNotify('success', 'Saved to Killer EMD as "' + esc(s.name) + '" (' + (parseInt(s.keyword_count, 10) || 0).toLocaleString() + ' keywords).' + link, false, 12);
+                            return;
+                        }
+                        if (r.state === 'unreachable' && !retried) {
+                            // the same part once more, under the same run: Killer EMD never adds a keyword twice
+                            retried = true;
+                            setTimeout(function () { step(run, after); }, Math.min(30, Math.max(3, parseInt(r.retry_after, 10) || 3)) * 1000);
+                            return;
+                        }
+                        finish($btn);
+                        switch (r.state) {
+                            case 'no_account':
+                                xagioConnectModal();
+                                break;
+                            case 'not_connected':
+                                askConnect('Connect Killer EMD first', 'This Xagio account has no Killer EMD account connected yet. Connect it once in Xagio at Research > Killer EMD.');
+                                break;
+                            case 'reconnect':
+                                askConnect('Reconnect Killer EMD', 'Killer EMD was connected before exports existed. Connect it once more in Xagio to allow exports.');
+                                break;
+                            case 'lost':
+                                askConnect('Reconnect Killer EMD', 'The Killer EMD connection no longer works. Connect it again in Xagio.');
+                                break;
+                            case 'empty':
+                                xagioNotify('danger', 'This project has no keywords to export.');
+                                break;
+                            case 'too_many':
+                                xagioNotify('danger', 'This project has more than 50,000 keywords, more than one Killer EMD search holds.');
+                                break;
+                            case 'not_found':
+                                xagioNotify('danger', 'This project was not found. Reload the page and try again.');
+                                break;
+                            case 'unavailable':
+                            case 'not_configured':
+                                xagioNotify('danger', 'Export to Killer EMD is not available right now.');
+                                break;
+                            case 'unreachable':
+                                xagioNotify('danger', 'Killer EMD did not answer. Nothing was lost: try again in a minute. Keywords already sent stay in that search.');
+                                break;
+                            default:
+                                xagioNotify('danger', 'Killer EMD did not accept this export. Please contact support.');
+                        }
+                    }).fail(function () {
+                        if (!retried) {
+                            retried = true;
+                            setTimeout(function () { step(run, after); }, 3000);
+                            return;
+                        }
+                        finish($btn, 'Could not reach Xagio. Try again in a minute.');
+                    });
+                };
+                step('', 0);
+            };
+
+            $(document).on('click', '.export_project_killeremd', function (e) {
+                e.preventDefault();
+                start($(this).attr('data-id'), $(this));
+            });
+            $(document).on('click', '.exportToKillerEmd', function (e) {
+                e.preventDefault();
+                start(currentProjectID, null);
+            });
         },
         /*Export Import Projects*/
         exportProject         : function () {
@@ -7551,6 +8173,20 @@ let cf_template = cf_templates[cf_default_template].data;
                                 seedKeywordModal.find(".seed_group_container_template").remove();
                                 seedKeywordModal.find("input[type='text']").val("");
 
+                                //Vars
+                                let title = group.find('.prs-title');
+                                let desc  = group.find('.prs-description');
+                                let url   = group.find('.url-edit');
+                                let h1Tag = group.find('.prs-h1tag');
+
+                                // Remove b tag from title, description, url, H1
+                                group.find('.updateGroup b').each(function () {
+                                    title.html(title.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
+                                    desc.html(desc.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
+                                    url.html(url.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
+                                    h1Tag.html(h1Tag.html().replace(/<b class="highlightCloud">(.+)<\/b>/gi, "$1"));
+                                });
+
                                 // Remove any existing highlight for this word in the group's keywords
                                 group.find('.keywordInput[data-target="keyword"]').each(function () {
                                     const $kwElem = $(this);
@@ -7590,6 +8226,48 @@ let cf_template = cf_templates[cf_default_template].data;
 
                                         forms.find('[name="seed_group_name[]"]').eq(i).val(t);
                                         forms.find('[name="seed_keywords[]"]').eq(i).val(t);
+
+
+                                        // Add b tag in title, desciption, url, keywords, H1
+                                        let title_matches = title.html().match(new RegExp($(this).text(), 'gi'));
+                                        let desc_matches  = desc.html().match(new RegExp($(this).text(), 'gi'));
+                                        let url_matches   = url.html().match(new RegExp($(this).text(), 'gi'));
+                                        let h1Tag_matches = h1Tag.html().match(new RegExp($(this).text(), 'gi'));
+
+                                        if (title_matches !== null) {
+                                            for (let j = 0; j < title_matches.length; j++) {
+                                                const titleMatch = title_matches[j];
+                                                const titleReg   = new RegExp(`\\b(${titleMatch})\\b`, "g");
+                                                title.html(title.html().replace(titleReg, '<b class="highlightCloud">' + titleMatch + '</b>'));
+                                            }
+                                        }
+
+                                        if (desc_matches !== null) {
+                                            for (let j = 0; j < desc_matches.length; j++) {
+                                                const descMatch = desc_matches[j];
+                                                const descReg   = new RegExp(`\\b(${descMatch})\\b`, "g");
+                                                desc.html(desc.html().replace(descReg, '<b class="highlightCloud">' + descMatch + '</b>'));
+
+                                            }
+                                        }
+
+                                        if (url_matches !== null) {
+                                            for (let j = 0; j < url_matches.length; j++) {
+                                                const urlMatch = url_matches[j];
+                                                const urlReg   = new RegExp(`\\b(${urlMatch})\\b`, "g");
+                                                url.html(url.html().replace(urlReg, '<b class="highlightCloud">' + urlMatch + '</b>'));
+
+                                            }
+                                        }
+
+                                        if (h1Tag_matches !== null) {
+                                            for (let j = 0; j < h1Tag_matches.length; j++) {
+                                                const h1TagMatch = h1Tag_matches[j];
+                                                const h1TagReg   = new RegExp(`\\b(${h1TagMatch})\\b`, "g");
+                                                h1Tag.html(h1Tag.html().replace(h1TagReg, '<b class="highlightCloud">' + h1TagMatch + '</b>'));
+
+                                            }
+                                        }
                                     });
 
 
@@ -8397,36 +9075,6 @@ let cf_template = cf_templates[cf_default_template].data;
                 $(`#top_ten_search_location option[value=${value}]`).attr('selected', true);
             }
         },
-
-        getCities: function (country) {
-            let country_code = '';
-
-            if ($('#search_country').find("option[value='" + country + "']").length) {
-                $("#search_country").find("option[value=" + country + "]").attr('selected', true);
-                country_code = $("#search_country").find("option[value=" + country + "]").data('countrycode');
-            } else {
-                country_code = 'US';
-            }
-
-            $('#loading_cities').show();
-            $('#search_location').prop("disabled", true);
-            $("#search_location").empty();
-            //get cities
-            $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
-                let default_city = $('#search_location').attr('data-default');
-                if (d.status == 'success') {
-                    $.each(d.data, function (index, city) {
-                        if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
-                            let selected = city.loc_id == default_city ? 'selected' : '';
-                            $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
-                                                         city.loc_name + '" '+ selected +'>' + city.loc_name_canonical + '</option>');
-                        }
-                    });
-                }
-                $('#search_location').prop("disabled", false);
-                $("#loading_cities").hide();
-            });
-        }
 
     };
 

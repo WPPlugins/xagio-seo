@@ -263,6 +263,9 @@ h3 {
 .xagio-margin-top-remove {
     margin-top: 0 !important;
 }
+.xagio-margin-bottom-remove {
+    margin-bottom: 0 !important;
+}
 
 .xagio-border-right {
     border-right: 1px solid #8fa1ab;
@@ -500,6 +503,9 @@ button.xagio-button.xagio-button-small {
     flex-wrap: wrap;
 }
 .xagio-slider-container:last-child, .xagio-checkbox:last-child {
+    margin-bottom: 0;
+}
+.xagio-ai-crawlers-grid .xagio-slider-container {
     margin-bottom: 0;
 }
 
@@ -919,6 +925,11 @@ input.xagio-input-text-mini:focus-visible, .xagio-input-textarea:focus-visible, 
 .xagio-alert.xagio-alert-danger {
     background: #fea3a6;
     border-color: #f43443;
+    color: black;
+}
+.xagio-alert.xagio-alert-success {
+    background: #b7e4c7;
+    border-color: #2d9d5b;
     color: black;
 }
 .xagio-alert.xagio-alert-ghost {
@@ -1823,6 +1834,10 @@ table.xagio-table-modal {
     font-size: 14px;
 }
 
+.xagio-dropdown-simple .xagio-button-dropdown li:last-of-type {
+    margin-bottom: 0;
+}
+
 li.xagio-nav-header {
     font-size: 14px;
     color: #1e4674 !important;
@@ -2266,4 +2281,7 @@ span.xagio-version {
 
 .xagio-seo-count-danger {
     color: #fb5566;
+}
+.xagio-dropdown-show i {
+    transform: rotate(180deg);
 }

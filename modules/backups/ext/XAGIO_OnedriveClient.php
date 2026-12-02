@@ -79,9 +79,9 @@ if (!class_exists('XAGIO_OnedriveClient')) {
             }
         }
 
-        public function GetFileFolder($location)
+        public function GetFileFolder($xagio_location)
         {
-            return $this->apiCall($location, 'GET');
+            return $this->apiCall($xagio_location, 'GET');
         }
 
         /**
@@ -135,11 +135,11 @@ if (!class_exists('XAGIO_OnedriveClient')) {
 
         private function authCall($path, $request_data = null)
         {
-            $url     = self::AUTH_URL . $path;
+            $xagio_url     = self::AUTH_URL . $path;
             $headers = array(
                 'Content-Type' => 'application/x-www-form-urlencoded'
             );
-            $args    = array(
+            $xagio_args    = array(
                 'method'     => 'POST',
                 'headers'    => $headers,
                 'body'       => http_build_query($request_data),
@@ -149,24 +149,24 @@ if (!class_exists('XAGIO_OnedriveClient')) {
                 'user-agent' => 'Xagio (SSL Connection)'
             );
 
-            $response = wp_remote_post($url, $args);
+            $xagio_response = wp_remote_post($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
+            $body = wp_remote_retrieve_body($xagio_response);
             return json_decode($body, true);
         }
 
         public function apiCall($path, $method = "GET", $fields = null)
         {
-            $url     = self::GRAPH_URL . $path;
+            $xagio_url     = self::GRAPH_URL . $path;
             $headers = array(
                 'Authorization' => 'Bearer ' . $this->accessToken['access_token'],
                 'Content-Type'  => 'application/json'
             );
-            $args    = array(
+            $xagio_args    = array(
                 'method'    => $method,
                 'headers'   => $headers,
                 'sslverify' => false,
@@ -174,58 +174,58 @@ if (!class_exists('XAGIO_OnedriveClient')) {
             );
 
             if ($method === "POST") {
-                $args['body'] = wp_json_encode($fields, JSON_FORCE_OBJECT);
+                $xagio_args['body'] = wp_json_encode($fields, JSON_FORCE_OBJECT);
             }
 
-            $response = wp_remote_request($url, $args);
+            $xagio_response = wp_remote_request($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
+            $body = wp_remote_retrieve_body($xagio_response);
             return json_decode($body, true);
         }
 
-        public function uploadCall($url, $headers, $file)
+        public function uploadCall($xagio_url, $headers, $xagio_file)
         {
-            $args = array(
+            $xagio_args = array(
                 'method'    => 'PUT',
                 'headers'   => $headers,
-                'body'      => $file,
+                'body'      => $xagio_file,
                 'sslverify' => false,
                 'timeout'   => 400,
             );
 
-            $response = wp_remote_request($url, $args);
+            $xagio_response = wp_remote_request($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
+            $body = wp_remote_retrieve_body($xagio_response);
             return json_decode($body, true);
         }
 
-        public function cancelUploadSession($url)
+        public function cancelUploadSession($xagio_url)
         {
-            $args = array(
+            $xagio_args = array(
                 'method'    => 'DELETE',
                 'sslverify' => false,
                 'timeout'   => 400,
             );
 
-            $response = wp_remote_request($url, $args);
+            $xagio_response = wp_remote_request($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
+            $body = wp_remote_retrieve_body($xagio_response);
             return json_decode($body, true);
         }
 
-        public function downloadCall($path, $file = '')
+        public function downloadCall($path, $xagio_file = '')
         {
             global $wp_filesystem;
             if (empty($wp_filesystem)) {
@@ -233,27 +233,27 @@ if (!class_exists('XAGIO_OnedriveClient')) {
                 WP_Filesystem();
             }
 
-            $url     = self::GRAPH_URL . $path;
+            $xagio_url     = self::GRAPH_URL . $path;
             $headers = array(
                 'Authorization' => 'Bearer ' . $this->accessToken['access_token'],
                 'Content-Type'  => 'application/json'
             );
-            $args    = array(
+            $xagio_args    = array(
                 'method'    => 'GET',
                 'headers'   => $headers,
                 'sslverify' => false,
                 'timeout'   => 400,
             );
 
-            $response = wp_remote_get($url, $args);
+            $xagio_response = wp_remote_get($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            $body = wp_remote_retrieve_body($response);
+            $body = wp_remote_retrieve_body($xagio_response);
 
-            if (!$wp_filesystem->put_contents($file, $body, FS_CHMOD_FILE)) {
+            if (!$wp_filesystem->put_contents($xagio_file, $body, FS_CHMOD_FILE)) {
                 return array('error' => 'Failed to write file');
             }
 
@@ -262,25 +262,25 @@ if (!class_exists('XAGIO_OnedriveClient')) {
 
         public function deleteCall($path)
         {
-            $url     = self::GRAPH_URL . $path;
+            $xagio_url     = self::GRAPH_URL . $path;
             $headers = array(
                 'Authorization' => 'Bearer ' . $this->accessToken['access_token'],
                 'Content-Type'  => 'application/json'
             );
-            $args    = array(
+            $xagio_args    = array(
                 'method'    => 'DELETE',
                 'headers'   => $headers,
                 'sslverify' => false,
                 'timeout'   => 400,
             );
 
-            $response = wp_remote_request($url, $args);
+            $xagio_response = wp_remote_request($xagio_url, $xagio_args);
 
-            if (is_wp_error($response)) {
-                return array('error' => $response->get_error_message());
+            if (is_wp_error($xagio_response)) {
+                return array('error' => $xagio_response->get_error_message());
             }
 
-            return wp_remote_retrieve_response_code($response);
+            return wp_remote_retrieve_response_code($xagio_response);
         }
 
         /**
@@ -292,9 +292,11 @@ if (!class_exists('XAGIO_OnedriveClient')) {
         {
             $chunk_size = self::UPLOAD_CHUNK_SIZE;
 
-            // Ensure the file still exists.
+            // Ensure the file still exists. If it is gone, remove every event for it so this
+            // does not fire (and report) again on every page load.
             if (!file_exists($source_file)) {
-                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Local Backup file does not exist, cannot upload.');
+                XAGIO_MODEL_BACKUPS::purgeDeadUploadEvents($source_file);
+                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'Local Backup file does not exist, cannot upload. Upload cancelled.');
                 return;
             }
 
@@ -326,21 +328,25 @@ if (!class_exists('XAGIO_OnedriveClient')) {
             );
 
             // Get Access Tokens
-            $tokens                     = get_option("XAGIO_BACKUP_SETTINGS");
-            $backup_OnedriveAccessToken = $tokens["onedrive"] ?? "";
+            $xagio_tokens                     = get_option("XAGIO_BACKUP_SETTINGS");
+            $backup_OnedriveAccessToken = $xagio_tokens["onedrive"] ?? "";
 
             // Create a new client instance.
             $client = new self();
             $client->SetAccessToken($backup_OnedriveAccessToken);
             $client->renewAccessToken();
 
-            // Upload the current chunk.
-            $response = $client->uploadCall($upload_url, $headers, $chunk);
-            if (isset($response['error'])) {
-                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'There was a problem while uploading backup to OneDrive: ' . $response['error']);
+            // Upload the current chunk, with one retry on a transport error.
+            $xagio_response = $client->uploadCall($upload_url, $headers, $chunk);
+            if (isset($xagio_response['error'])) {
+                sleep(5);
+                $xagio_response = $client->uploadCall($upload_url, $headers, $chunk);
+            }
+            if (isset($xagio_response['error'])) {
+                XAGIO_MODEL_BACKUPS::handleOutput($createID, 'error', 'There was a problem while uploading backup to OneDrive: ' . $xagio_response['error']);
                 return;
             }
-            // (Optional: inspect $response for errors and handle them.)
+            // (Optional: inspect $xagio_response for errors and handle them.)
 
             // Update the offset.
             $offset += $chunk_length;
@@ -355,8 +361,8 @@ if (!class_exists('XAGIO_OnedriveClient')) {
             ];
 
             if ($offset < $file_size) {
-                // Save updated upload data and reschedule the next chunk.
-                wp_schedule_single_event(time() + 10, 'XAGIO_OnedriveClient_Process_Upload', $upload_data);
+                // Schedule the next chunk upload.
+                XAGIO_MODEL_BACKUPS::continueUpload('XAGIO_OnedriveClient_Process_Upload', $upload_data);
             } else {
                 // Remove the files backup
                 wp_delete_file($source_file);

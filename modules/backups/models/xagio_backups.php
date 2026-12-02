@@ -5,6 +5,489 @@ if (!defined('ABSPATH'))
 if (!class_exists("XAGIO_MODEL_BACKUPS")) {
     class XAGIO_MODEL_BACKUPS
     {
+        // Paths that must not outlive the current request
+        private static $tempPaths = [];
+
+        // Shared lock held while this request owns temp files; null when it owns none
+        private static $tempLock = null;
+
+        private static $tempWorkStarted = false;
+        private static $tempHandlersRegistered = false;
+
+        /**
+         * Returns an unguessable path inside backups/ that is deleted when the request ends, however it ends.
+         * The name must stay out of the *_full_*, *_files_* and *_mysql_* patterns the backups page lists.
+         */
+        public static function tempPath($suffix = '')
+        {
+            $path = XAGIO_PATH . '/backups/tmp_' . bin2hex(random_bytes(32)) . $suffix;
+            self::guardTemp($path);
+            return $path;
+        }
+
+        public static function guardTemp($path)
+        {
+            self::beginTempWork();
+            self::$tempPaths[$path] = true;
+        }
+
+        public static function deleteTemp($path)
+        {
+            self::removePath($path);
+            unset(self::$tempPaths[$path]);
+        }
+
+        // Moves mysql.zip out of an extracted backup, so that copying the folder can't put it in the web root
+        public static function takeDump($folder)
+        {
+            $source = rtrim($folder, '/\\') . '/mysql.zip';
+            $target = self::tempPath('.zip');
+
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+            if (is_file($source) && !@rename($source, $target)) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.copy_copy
+                @copy($source, $target);
+                self::removePath($source);
+            }
+
+            return $target;
+        }
+
+        public static function cleanupTemp()
+        {
+            foreach (array_keys(self::$tempPaths) as $path) {
+                self::removePath($path);
+            }
+            self::$tempPaths = [];
+
+            if (self::$tempLock) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+                fclose(self::$tempLock);
+            }
+            self::$tempLock        = null;
+            self::$tempWorkStarted = false;
+        }
+
+        /**
+         * WP's fatal error handler ends in wp_die(), and exiting inside a shutdown function cancels the
+         * remaining ones. This filter fires just before that die, so fatals and timeouts still get cleaned up.
+         */
+        public static function cleanupTempOnFatal($message)
+        {
+            self::cleanupTemp();
+            return $message;
+        }
+
+        /**
+         * Deletes what a dead request left behind. A killed process (OOM, FPM timeout) runs no PHP at all,
+         * so this runs on every request and is what finally catches those leftovers. Backups in progress
+         * hold a shared lock which the OS drops when they die, so holding the exclusive one means nothing
+         * is still using these files.
+         */
+        public static function sweepTemp()
+        {
+            $folder = XAGIO_PATH . '/backups';
+
+            $stale = array_merge(
+                glob($folder . '/tmp_*') ?: [],
+                // ZipArchive's unfinished output files
+                glob($folder . '/*.zip.*') ?: [],
+                glob(ABSPATH . 'mysql.zip.*') ?: []
+            );
+
+            // Fixed locations used by previous versions of the plugin
+            foreach (['backups_mysql', 'restore_mysql', 'restore_full', 'restore_files'] as $legacyFolder) {
+                if (file_exists(XAGIO_PATH . '/' . $legacyFolder)) {
+                    $stale[] = XAGIO_PATH . '/' . $legacyFolder;
+                }
+            }
+            if (self::isOwnDump(ABSPATH . 'mysql.zip')) {
+                $stale[] = ABSPATH . 'mysql.zip';
+            }
+
+            $stale = array_merge($stale, self::expiredBackups());
+
+            if (empty($stale)) {
+                return;
+            }
+
+            $free = !is_dir($folder);
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+            $lock = $free ? false : @fopen($folder . '/index.html', 'c');
+
+            if ($lock) {
+                $wouldBlock = 0;
+                $free       = flock($lock, LOCK_EX | LOCK_NB, $wouldBlock);
+                if (!$free && $wouldBlock) {
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+                    fclose($lock);
+                    return; // A backup is running
+                }
+            }
+
+            foreach ($stale as $path) {
+                // Without working locks, only the age can tell whether a file is abandoned
+                if ($free || @filemtime($path) < time() - 6 * HOUR_IN_SECONDS) {
+                    self::removePath($path);
+                }
+            }
+
+            if ($lock) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+                fclose($lock);
+            }
+        }
+
+        // Finished archives in backups/, whether made by doCloneBackup or doBackup
+        private static function localBackups()
+        {
+            $backups = [];
+            foreach (glob(XAGIO_PATH . '/backups/*.zip') ?: [] as $path) {
+                if (self::isBackupName(basename($path))) {
+                    $backups[] = $path;
+                }
+            }
+            return $backups;
+        }
+
+        private static function isBackupName($name)
+        {
+            return strpos($name, 'tmp_') !== 0 && preg_match('/^[A-Za-z0-9._-]+_(full|files|mysql)_[A-Za-z0-9._-]+\.zip$/', $name) === 1;
+        }
+
+        // A backup still waiting to be uploaded in chunks must keep its name, the cron events refer to it
+        private static function queuedUploads()
+        {
+            $queued     = [];
+            $cron_array = _get_cron_array();
+            if (!is_array($cron_array)) {
+                return $queued;
+            }
+
+            foreach ($cron_array as $cron_hooks) {
+                if (!is_array($cron_hooks)) {
+                    continue;
+                }
+                foreach (self::UPLOAD_HOOKS as $xagio_hook) {
+                    if (empty($cron_hooks[$xagio_hook])) {
+                        continue;
+                    }
+                    foreach ($cron_hooks[$xagio_hook] as $xagio_event) {
+                        if (isset($xagio_event['args'][0])) {
+                            $queued[basename((string) $xagio_event['args'][0])] = true;
+                        }
+                    }
+                }
+            }
+
+            return $queued;
+        }
+
+        private static function expiredBackups()
+        {
+            $expired = [];
+            foreach (self::localBackups() as $path) {
+                if (@filemtime($path) < time() - 72 * HOUR_IN_SECONDS) {
+                    $expired[] = $path;
+                }
+            }
+
+            if (!empty($expired)) {
+                // Backups from before this limit existed get the same 72 hours, counted from the update.
+                // Their old URLs are already dead by then: createTable() has renamed them.
+                $rotatedAt = (int) get_option('XAGIO_BACKUP_NAMES_ROTATED');
+                if (!$rotatedAt || $rotatedAt > time() - 72 * HOUR_IN_SECONDS) {
+                    return [];
+                }
+
+                $queued  = self::queuedUploads();
+                $expired = array_filter($expired, function ($path) use ($queued) {
+                    return !isset($queued[basename($path)]);
+                });
+            }
+
+            return $expired;
+        }
+
+        /**
+         * Apache and LiteSpeed obey this. nginx and IIS do not read it, and we can't change their
+         * configuration from a plugin, so there the only protection is that the file name is secret.
+         * That is why only administrators ever get to see the name.
+         */
+        private static function protectBackupFolder()
+        {
+            $htaccess = XAGIO_PATH . '/backups/.htaccess';
+            if (!file_exists($htaccess)) {
+                xagio_file_put_contents(
+                    $htaccess,
+                    "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order deny,allow\n    Deny from all\n</IfModule>\n"
+                );
+            }
+        }
+
+        // Earlier names carried only 32 random bits and were shown in the admin HTML, so they can't stay
+        private static function rotateBackupNames()
+        {
+            if (get_option('XAGIO_BACKUP_NAMES_ROTATED')) {
+                return;
+            }
+
+            $queued = self::queuedUploads();
+
+            foreach (self::localBackups() as $path) {
+                $name = basename($path);
+                if (isset($queued[$name])) {
+                    continue;
+                }
+
+                $newName = preg_replace('/(_[0-9a-f]{64})?\.zip$/', '', $name) . '_' . bin2hex(random_bytes(32)) . '.zip';
+
+                // A file that can't be renamed keeps its old URL only until the 72 hour limit removes it
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+                @rename($path, dirname($path) . '/' . $newName);
+            }
+
+            update_option('XAGIO_BACKUP_NAMES_ROTATED', time());
+        }
+
+        // Runs on activation and on every version change
+        public static function createTable()
+        {
+            if (is_dir(XAGIO_PATH . '/backups')) {
+                self::protectBackupFolder();
+            }
+            self::rotateBackupNames();
+        }
+
+        /**
+         * A one-time URL for one backup, which doesn't reveal the backup's file name.
+         *
+         * Must keep a single query parameter: older clone.js posts this URL to its own site without
+         * encoding it, so a "&" here would cut the URL short and break cloning from those versions.
+         */
+        private static function createDownloadUrl($backupFile, $deleteAfterDownload)
+        {
+            $token = bin2hex(random_bytes(32));
+
+            set_transient('xagio_backup_dl_' . hash('sha256', $token), [
+                'file'   => basename($backupFile),
+                'delete' => $deleteAfterDownload,
+            ], HOUR_IN_SECONDS);
+
+            return add_query_arg('xagio_backup_download', $token, home_url('/'));
+        }
+
+        // The token is the credential: the site doing the clone downloads this anonymously
+        public static function serveDownloadToken()
+        {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if (empty($_GET['xagio_backup_download'])) {
+                return;
+            }
+
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            $token = sanitize_text_field(wp_unslash($_GET['xagio_backup_download']));
+            $key   = 'xagio_backup_dl_' . hash('sha256', $token);
+            $entry = false;
+
+            // A HEAD from a link scanner must not use up the token
+            if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+                $entry = get_transient($key);
+            }
+
+            if (!is_array($entry) || empty($entry['file'])) {
+                self::backupNotFound();
+            }
+
+            delete_transient($key);
+
+            $path = XAGIO_PATH . '/backups/' . basename($entry['file']);
+            if (!is_file($path)) {
+                self::backupNotFound();
+            }
+
+            self::streamBackup($path, !empty($entry['delete']));
+        }
+
+        public static function localDownloadUrl($name)
+        {
+            return add_query_arg([
+                'action'       => 'xagio_download_local_backup',
+                'name'         => rawurlencode($name),
+                '_xagio_nonce' => wp_create_nonce('xagio_nonce'),
+            ], admin_url('admin-post.php'));
+        }
+
+        public static function downloadLocalBackup()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error(['message' => 'Permission denied'], 403);
+            }
+
+            $name = isset($_GET['name']) ? basename(sanitize_text_field(wp_unslash($_GET['name']))) : '';
+            $path = XAGIO_PATH . '/backups/' . $name;
+
+            if (!self::isBackupName($name) || !is_file($path)) {
+                self::backupNotFound();
+            }
+
+            self::streamBackup($path, false);
+        }
+
+        private static function backupNotFound()
+        {
+            status_header(404);
+            nocache_headers();
+            exit;
+        }
+
+        private static function streamBackup($path, $deleteAfterDownload)
+        {
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(0);
+            }
+            if (!defined('DONOTCACHEPAGE')) {
+                define('DONOTCACHEPAGE', true);
+            }
+            @ini_set('zlib.output_compression', 'Off');
+            while (ob_get_level()) {
+                ob_end_clean();
+            }
+
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+            $handle = @fopen($path, 'rb');
+            if (!$handle) {
+                self::backupNotFound();
+            }
+
+            $size = filesize($path);
+
+            nocache_headers();
+            header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+            header('CDN-Cache-Control: no-store');
+            header('X-Robots-Tag: noindex, nofollow');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Type: application/zip');
+            header('Content-Length: ' . $size);
+            // The saved file doesn't need the secret part of the name
+            header('Content-Disposition: attachment; filename="' . preg_replace('/_[0-9a-f]{64}\.zip$/', '.zip', basename($path)) . '"');
+
+            $sent = 0;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_feof
+            while (!feof($handle)) {
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+                $chunk = fread($handle, 1024 * 1024);
+                if ($chunk === false) {
+                    break;
+                }
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+                echo $chunk;
+                flush();
+                $sent += strlen($chunk);
+            }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($handle);
+
+            // A dropped connection ends PHP inside the loop above, so the archive survives for the 72 hour limit
+            if ($deleteAfterDownload && $sent === $size && !connection_aborted()) {
+                self::removePath($path);
+            }
+
+            exit;
+        }
+
+        private static function beginTempWork()
+        {
+            if (self::$tempWorkStarted) {
+                return;
+            }
+            self::$tempWorkStarted = true;
+
+            self::sweepTemp();
+
+            $folder = XAGIO_PATH . '/backups';
+            if (!file_exists($folder)) {
+                xagio_mkdir($folder);
+            }
+            if (!file_exists($folder . '/index.html')) {
+                xagio_file_put_contents($folder . '/index.html', 'Access Denied');
+            }
+            self::protectBackupFolder();
+
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+            $lock = @fopen($folder . '/index.html', 'c');
+            if ($lock) {
+                flock($lock, LOCK_SH);
+                self::$tempLock = $lock;
+            }
+
+            if (!self::$tempHandlersRegistered) {
+                self::$tempHandlersRegistered = true;
+                register_shutdown_function(['XAGIO_MODEL_BACKUPS', 'cleanupTemp']);
+                add_filter('wp_php_error_message', ['XAGIO_MODEL_BACKUPS', 'cleanupTempOnFatal']);
+            }
+        }
+
+        // Tells our dump from a mysql.zip the site owner put there: dumps start with 000000_<table>.sql
+        private static function isOwnDump($file)
+        {
+            if (!is_file($file) || !class_exists('ZipArchive')) {
+                return false;
+            }
+
+            $zip = new ZipArchive();
+            if ($zip->open($file) !== true) {
+                return false;
+            }
+            $firstEntry = $zip->getNameIndex(0);
+            $zip->close();
+
+            return is_string($firstEntry) && preg_match('/^\d{6}_.+\.sql$/', $firstEntry) === 1;
+        }
+
+        // Plain PHP on purpose: this runs while the request is dying, when WP_Filesystem may be unusable
+        private static function removePath($path)
+        {
+            try {
+                // ZipArchive writes to "<name>.XXXXXX" until it closes
+                foreach (glob($path . '.*') ?: [] as $partial) {
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+                    @unlink($partial);
+                }
+
+                if (is_dir($path) && !is_link($path)) {
+                    $items = new RecursiveIteratorIterator(
+                        new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST
+                    );
+                    foreach ($items as $item) {
+                        if ($item->isDir() && !$item->isLink()) {
+                            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+                            @rmdir($item->getPathname());
+                        } else {
+                            // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+                            @unlink($item->getPathname());
+                        }
+                    }
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+                    @rmdir($path);
+                } elseif (file_exists($path) || is_link($path)) {
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+                    @unlink($path);
+                }
+
+                // Sites on FTP filesystems may own these files under a different user
+                global $wp_filesystem;
+                if (file_exists($path) && !empty($wp_filesystem)) {
+                    $wp_filesystem->delete($path, true);
+                }
+            } catch (Exception $ex) {
+                // Whatever survives here gets picked up by the next sweep
+                unset($ex);
+            }
+        }
+
         private static function defines()
         {
             define('XAGIO_BACKUPS_IGNORE_DOMAINS', filter_var(get_option('XAGIO_BACKUPS_IGNORE_DOMAINS'), FILTER_VALIDATE_BOOLEAN));
@@ -12,12 +495,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         public static function scriptData()
         {
-            $bs = get_option('XAGIO_BACKUP_SPEED', []);
+            $xagio_bs = get_option('XAGIO_BACKUP_SPEED', []);
             $bz = get_option('XAGIO_BACKUP_SIZE', '');
 
             $backup_speed = [
-                'grade'      => isset($bs['grade']) ? esc_html($bs['grade']) : '',
-                'time_taken' => isset($bs['time_taken']) ? esc_html($bs['time_taken']) : ''
+                'grade'      => isset($xagio_bs['grade']) ? esc_html($xagio_bs['grade']) : '',
+                'time_taken' => isset($xagio_bs['time_taken']) ? esc_html($xagio_bs['time_taken']) : ''
             ];
 
             wp_localize_script('xagio_backup', 'xagio_backup', [
@@ -26,15 +509,98 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             ]);
         }
 
+        // Upload action hooks shared by processUploadQueues() and purgeDeadUploadEvents().
+        // The first argument of every one of these events is the local backup path.
+        const UPLOAD_HOOKS = array(
+            'XAGIO_OnedriveClient_Process_Upload',
+            'XAGIO_GoogleDrive_Process_Upload',
+            'XAGIO_Dropbox_Process_Upload',
+            'XAGIO_S3_Process_Upload',
+        );
+
+        /**
+         * Remove every scheduled upload event whose local backup file no longer exists.
+         *
+         * wp_unschedule_event() keys on md5(serialize($args)) and silently misses when the
+         * stored key no longer matches, which leaves an event that fires on every page load
+         * and reports the same error to the Panel each time. This rewrites the cron array
+         * directly, so it does not depend on the args hash.
+         *
+         * @param string|null $only_path Limit the purge to events for this file. NULL purges all dead upload events.
+         *
+         * @return int Number of events removed.
+         */
+        public static function purgeDeadUploadEvents($only_path = null)
+        {
+            $cron_array = _get_cron_array();
+            if (empty($cron_array) || !is_array($cron_array)) {
+                return 0;
+            }
+
+            $removed = 0;
+
+            foreach ($cron_array as $xagio_timestamp => $cron_hooks) {
+                // The cron option carries a top-level 'version' key next to the timestamp buckets.
+                if (!is_int($xagio_timestamp) || !is_array($cron_hooks)) {
+                    continue;
+                }
+
+                foreach (self::UPLOAD_HOOKS as $xagio_hook) {
+                    if (empty($cron_hooks[$xagio_hook])) {
+                        continue;
+                    }
+
+                    foreach ($cron_hooks[$xagio_hook] as $xagio_unique_id => $xagio_event) {
+                        $xagio_path = isset($xagio_event['args'][0]) ? (string) $xagio_event['args'][0] : '';
+
+                        if ($only_path !== null && $xagio_path !== $only_path) {
+                            continue;
+                        }
+
+                        if ($xagio_path !== '' && file_exists($xagio_path)) {
+                            continue;
+                        }
+
+                        unset($cron_array[$xagio_timestamp][$xagio_hook][$xagio_unique_id]);
+                        $removed++;
+                    }
+
+                    if (empty($cron_array[$xagio_timestamp][$xagio_hook])) {
+                        unset($cron_array[$xagio_timestamp][$xagio_hook]);
+                    }
+                }
+
+                if (empty($cron_array[$xagio_timestamp])) {
+                    unset($cron_array[$xagio_timestamp]);
+                }
+            }
+
+            if ($removed > 0) {
+                _set_cron_array($cron_array);
+            }
+
+            return $removed;
+        }
+
+        /**
+         * Schedule the next upload chunk. One chunk per cron run; the next one runs on the next
+         * cron tick (or the admin-load fallback in processUploadQueues()).
+         *
+         * @param string $hook        Upload hook name.
+         * @param array  $upload_data Arguments for the next chunk.
+         */
+        public static function continueUpload($hook, array $upload_data)
+        {
+            wp_schedule_single_event(time() + 10, $hook, $upload_data);
+        }
+
         public static function processUploadQueues()
         {
+            // Drop upload events whose local file is gone before anything can fire them.
+            self::purgeDeadUploadEvents();
+
             // List of upload action hooks to check.
-            $upload_hooks = array(
-                'XAGIO_OnedriveClient_Process_Upload',
-                'XAGIO_GoogleDrive_Process_Upload',
-                'XAGIO_Dropbox_Process_Upload',
-                'XAGIO_S3_Process_Upload',
-            );
+            $upload_hooks = self::UPLOAD_HOOKS;
 
             // Retrieve the current cron array.
             $cron_array = _get_cron_array();
@@ -47,24 +613,24 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $delay_threshold = 600; // 10 minutes in seconds
 
             // Loop through each scheduled timestamp.
-            foreach ($cron_array as $timestamp => $cron_hooks) {
+            foreach ($cron_array as $xagio_timestamp => $cron_hooks) {
                 // Only process events that are at least 10 minutes overdue.
-                if ($timestamp > $current_time - $delay_threshold) {
+                if ($xagio_timestamp > $current_time - $delay_threshold) {
                     continue;
                 }
 
                 // Loop through each of our defined hooks.
-                foreach ($upload_hooks as $hook) {
-                    if (!empty($cron_hooks[$hook])) {
-                        foreach ($cron_hooks[$hook] as $unique_id => $event) {
+                foreach ($upload_hooks as $xagio_hook) {
+                    if (!empty($cron_hooks[$xagio_hook])) {
+                        foreach ($cron_hooks[$xagio_hook] as $xagio_unique_id => $xagio_event) {
                             // Retrieve the event's arguments, if any.
-                            $args = isset($event['args']) ? $event['args'] : array();
+                            $xagio_args = isset($xagio_event['args']) ? $xagio_event['args'] : array();
 
                             // Unschedule the event so it doesn't run again.
-                            wp_unschedule_event($timestamp, $hook, $args);
+                            wp_unschedule_event($xagio_timestamp, $xagio_hook, $xagio_args);
 
                             // Run the action immediately with its arguments.
-                            do_action($hook, ...$args);
+                            do_action($xagio_hook, ...$xagio_args);
                         }
                     }
                 }
@@ -74,6 +640,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         public static function initialize()
         {
+            self::sweepTemp();
+
+            self::serveDownloadToken();
+
             self::loadClasses();
 
             add_action('admin_enqueue_scripts', function () {
@@ -140,9 +710,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             // Load Backup Keys
             self::loadKeys();
 
-            // Measure backup speeds
-            self::measureBackupSpeed();
-
             self::processUploadQueues();
 
             if (!XAGIO_HAS_ADMIN_PERMISSIONS)
@@ -151,6 +718,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             add_action("admin_post_xagio_create_backup", [
                 "XAGIO_MODEL_BACKUPS",
                 "createBackup"
+            ]);
+            add_action("admin_post_xagio_download_local_backup", [
+                "XAGIO_MODEL_BACKUPS",
+                "downloadLocalBackup"
             ]);
             add_action("admin_post_xagio_remove_backup", [
                 "XAGIO_MODEL_BACKUPS",
@@ -212,23 +783,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             ]);
         }
 
-        public static function measureBackupSpeed()
-        {
-            if (!get_option('XAGIO_BACKUP_SPEED')) {
-
-                // Update option with blank data, just in case if the process below fails
-                update_option('XAGIO_BACKUP_SPEED', [
-                    'time_taken' => 0,
-                    'grade'      => 0
-                ]);
-
-                update_option('XAGIO_BACKUP_SPEED', xagio_backup_speed());
-                update_option("XAGIO_BACKUP_SIZE", xagio_calculate_backup_size());
-            }
-        }
-
         public static function checkSpeed()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             update_option('XAGIO_BACKUP_SPEED', xagio_backup_speed());
         }
 
@@ -292,10 +850,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
 
             $storage = sanitize_text_field(wp_unslash($_POST['storage']));
-            $backup  = sanitize_text_field(wp_unslash($_POST['backup']));
+            $xagio_backup  = sanitize_text_field(wp_unslash($_POST['backup']));
             $id      = sanitize_text_field(wp_unslash($_POST['id']));
 
-            if (empty($storage) || $backup == NULL || $id == NULL) {
+            if (empty($storage) || $xagio_backup == NULL || $id == NULL) {
                 xagio_json('error', 'Fields are empty. Bye.');
                 exit;
             }
@@ -308,15 +866,15 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 switch ($storage) {
 
                     case 'dropbox':
-                        xagio_jsonc(self::downloadBackup_Dropbox($domain, $backup));
+                        xagio_jsonc(self::downloadBackup_Dropbox($domain, $xagio_backup));
                         break;
 
                     case 'onedrive':
-                        xagio_jsonc(self::downloadBackup_Onedrive($domain, $backup));
+                        xagio_jsonc(self::downloadBackup_Onedrive($domain, $xagio_backup));
                         break;
 
                     case 'googledrive':
-                        xagio_jsonc(self::downloadBackup_GoogleDrive($backup));
+                        xagio_jsonc(self::downloadBackup_GoogleDrive($xagio_backup));
                         break;
 
                     case 'amazons3':
@@ -345,10 +903,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
 
             $storage = sanitize_text_field(wp_unslash($_POST['storage']));
-            $backup  = sanitize_text_field(wp_unslash($_POST['backup']));
+            $xagio_backup  = sanitize_text_field(wp_unslash($_POST['backup']));
             $id      = sanitize_text_field(wp_unslash($_POST['id']));
 
-            if (empty($storage) || $backup == NULL) {
+            if (empty($storage) || $xagio_backup == NULL) {
                 xagio_json('error', 'Fields are empty. Bye.');
                 exit;
             }
@@ -361,11 +919,11 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 switch ($storage) {
 
                     case 'dropbox':
-                        xagio_jsonc(self::deleteBackup_Dropbox($domain, $backup));
+                        xagio_jsonc(self::deleteBackup_Dropbox($domain, $xagio_backup));
                         break;
 
                     case 'onedrive':
-                        xagio_jsonc(self::deleteBackup_Onedrive($domain, $backup));
+                        xagio_jsonc(self::deleteBackup_Onedrive($domain, $xagio_backup));
                         break;
 
                     case 'googledrive':
@@ -392,12 +950,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         /*
          *  Downloading Backups
          */
-        private static function downloadBackup_Dropbox($domain, $backup)
+        private static function downloadBackup_Dropbox($domain, $xagio_backup)
         {
-            $tokens = self::loadTokens('XAGIO_DropboxClient');
+            $xagio_tokens = self::loadTokens('XAGIO_DropboxClient');
 
             // check the token
-            $backup_DropboxAccessToken = isset($tokens["dropbox"]) ? $tokens["dropbox"] : "";
+            $backup_DropboxAccessToken = isset($xagio_tokens["dropbox"]) ? $xagio_tokens["dropbox"] : "";
 
             // check if empty
             if (empty($backup_DropboxAccessToken)) {
@@ -414,13 +972,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             $folder = self::getName(site_url());
 
-            $result = $XAGIO_DropboxClient->GetLink('/' . $folder . '/' . $backup);
+            $xagio_result = $XAGIO_DropboxClient->GetLink('/' . $folder . '/' . $xagio_backup);
 
-            if (isset($result['link'])) {
+            if (isset($xagio_result['link'])) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Successfully retrieved backup temporary URL!',
-                    'data'    => $result['link']
+                    'data'    => $xagio_result['link']
                 );
             } else {
                 return array(
@@ -431,12 +989,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         }
 
-        private static function downloadBackup_Onedrive($domain, $backup)
+        private static function downloadBackup_Onedrive($domain, $xagio_backup)
         {
-            $tokens = self::loadTokens('XAGIO_OnedriveClient');
+            $xagio_tokens = self::loadTokens('XAGIO_OnedriveClient');
 
             // check the token
-            $backup_OnedriveAccessToken = isset($tokens["onedrive"]) ? $tokens["onedrive"] : "";
+            $backup_OnedriveAccessToken = isset($xagio_tokens["onedrive"]) ? $xagio_tokens["onedrive"] : "";
 
             // check if empty
             if (empty($backup_OnedriveAccessToken)) {
@@ -455,13 +1013,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             $XAGIO_OnedriveClient->renewAccessToken();
 
-            $result = $XAGIO_OnedriveClient->GetFileFolder('/drive/root:/xagio/' . $backup);
+            $xagio_result = $XAGIO_OnedriveClient->GetFileFolder('/drive/root:/xagio/' . $xagio_backup);
 
-            if (isset($result["@microsoft.graph.downloadUrl"])) {
+            if (isset($xagio_result["@microsoft.graph.downloadUrl"])) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Successfully retrieved backup temporary URL!',
-                    'data'    => $result["@microsoft.graph.downloadUrl"]
+                    'data'    => $xagio_result["@microsoft.graph.downloadUrl"]
                 );
             } else {
                 return array(
@@ -473,12 +1031,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         }
 
-        private static function downloadBackup_GoogleDrive($backup)
+        private static function downloadBackup_GoogleDrive($xagio_backup)
         {
-            $tokens = self::loadTokens('XAGIO_GoogleDrive');
+            $xagio_tokens = self::loadTokens('XAGIO_GoogleDrive');
 
             // check the token
-            $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+            $backup_XAGIO_GoogleDriveAccessToken = isset($xagio_tokens["googledrive"]) ? $xagio_tokens["googledrive"] : "";
 
             // check if empty
             if (empty($backup_XAGIO_GoogleDriveAccessToken)) {
@@ -493,13 +1051,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $backup_XAGIO_GoogleDriveAccessToken
             );
 
-            $result = $XAGIO_GoogleDriveClient->FindFiles($backup);
+            $xagio_result = $XAGIO_GoogleDriveClient->FindFiles($xagio_backup);
 
-            if (isset($result['items'][0])) {
+            if (isset($xagio_result['items'][0])) {
                 return array(
                     'status'  => 'redirect',
                     'message' => 'Successfully retrieved backup temporary URL!',
-                    'data'    => $result['items'][0]['webContentLink']
+                    'data'    => $xagio_result['items'][0]['webContentLink']
                 );
             } else {
                 return array(
@@ -512,12 +1070,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function downloadBackup_AmazonS3($id)
         {
-            $tokens = self::loadTokens('XAGIO_S3');
+            $xagio_tokens = self::loadTokens('XAGIO_S3');
 
-            $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
-            $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
-            $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
-            $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+            $backup_AmazonAccessKey = isset($xagio_tokens["amazon"]["access_key"]) ? $xagio_tokens["amazon"]["access_key"] : "";
+            $backup_AmazonSecretKey = isset($xagio_tokens["amazon"]["secret_key"]) ? $xagio_tokens["amazon"]["secret_key"] : "";
+            $backup_AmazonBucket    = isset($xagio_tokens["amazon"]["bucket"]) ? $xagio_tokens["amazon"]["bucket"] : "";
+            $backup_AmazonRegion    = isset($xagio_tokens["amazon"]["region"]) ? $xagio_tokens["amazon"]["region"] : "";
 
             // if any of these is empty, return error
             if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
@@ -544,12 +1102,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         /*
          *  Deleting Backups
          */
-        private static function deleteBackup_Dropbox($domain, $backup)
+        private static function deleteBackup_Dropbox($domain, $xagio_backup)
         {
-            $tokens = self::loadTokens('XAGIO_DropboxClient');
+            $xagio_tokens = self::loadTokens('XAGIO_DropboxClient');
 
             // check the token
-            $backup_DropboxAccessToken = isset($tokens["dropbox"]) ? $tokens["dropbox"] : "";
+            $backup_DropboxAccessToken = isset($xagio_tokens["dropbox"]) ? $xagio_tokens["dropbox"] : "";
 
             // check if empty
             if (empty($backup_DropboxAccessToken)) {
@@ -565,9 +1123,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             );
 
             $folder = self::getName(site_url());
-            $result = $XAGIO_DropboxClient->Delete('/' . $folder . '/' . $backup);
+            $xagio_result = $XAGIO_DropboxClient->Delete('/' . $folder . '/' . $xagio_backup);
 
-            if (isset($result['name'])) {
+            if (isset($xagio_result['name'])) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Successfully deleted backup!'
@@ -581,12 +1139,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         }
 
-        private static function deleteBackup_Onedrive($domain, $backup)
+        private static function deleteBackup_Onedrive($domain, $xagio_backup)
         {
-            $tokens = self::loadTokens('XAGIO_OnedriveClient');
+            $xagio_tokens = self::loadTokens('XAGIO_OnedriveClient');
 
             // check the token
-            $backup_OnedriveAccessToken = isset($tokens["onedrive"]) ? $tokens["onedrive"] : "";
+            $backup_OnedriveAccessToken = isset($xagio_tokens["onedrive"]) ? $xagio_tokens["onedrive"] : "";
 
             // check if empty
             if (empty($backup_OnedriveAccessToken)) {
@@ -604,9 +1162,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             );
             $XAGIO_OnedriveClient->renewAccessToken();
 
-            $result = $XAGIO_OnedriveClient->deleteCall('/drive/root:/xagio/' . $backup);
+            $xagio_result = $XAGIO_OnedriveClient->deleteCall('/drive/root:/xagio/' . $xagio_backup);
 
-            if ($result === 204) {
+            if ($xagio_result === 204) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Successfully deleted backup!'
@@ -623,10 +1181,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function deleteBackup_GoogleDrive($id)
         {
-            $tokens = self::loadTokens('XAGIO_GoogleDrive');
+            $xagio_tokens = self::loadTokens('XAGIO_GoogleDrive');
 
             // check the token
-            $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+            $backup_XAGIO_GoogleDriveAccessToken = isset($xagio_tokens["googledrive"]) ? $xagio_tokens["googledrive"] : "";
 
             // check if empty
             if (empty($backup_XAGIO_GoogleDriveAccessToken)) {
@@ -658,12 +1216,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function deleteBackup_AmazonS3($id)
         {
-            $tokens = self::loadTokens('XAGIO_S3');
+            $xagio_tokens = self::loadTokens('XAGIO_S3');
 
-            $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
-            $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
-            $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
-            $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+            $backup_AmazonAccessKey = isset($xagio_tokens["amazon"]["access_key"]) ? $xagio_tokens["amazon"]["access_key"] : "";
+            $backup_AmazonSecretKey = isset($xagio_tokens["amazon"]["secret_key"]) ? $xagio_tokens["amazon"]["secret_key"] : "";
+            $backup_AmazonBucket    = isset($xagio_tokens["amazon"]["bucket"]) ? $xagio_tokens["amazon"]["bucket"] : "";
+            $backup_AmazonRegion    = isset($xagio_tokens["amazon"]["region"]) ? $xagio_tokens["amazon"]["region"] : "";
 
             // if any of these is empty, return error
             if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
@@ -697,10 +1255,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
          */
         private static function getBackups_Dropbox($domain)
         {
-            $tokens = self::loadTokens('XAGIO_DropboxClient');
+            $xagio_tokens = self::loadTokens('XAGIO_DropboxClient');
 
             // check the token
-            $backup_DropboxAccessToken = isset($tokens["dropbox"]) ? $tokens["dropbox"] : "";
+            $backup_DropboxAccessToken = isset($xagio_tokens["dropbox"]) ? $xagio_tokens["dropbox"] : "";
 
             // check if empty
             if (empty($backup_DropboxAccessToken)) {
@@ -717,26 +1275,26 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             $folder = self::getName(site_url());
 
-            $files = $XAGIO_DropboxClient->ListFolder($folder);
+            $xagio_files = $XAGIO_DropboxClient->ListFolder($folder);
 
-            if ($files == false) {
+            if ($xagio_files == false) {
                 return array(
                     'status'  => 'info',
                     'message' => 'There are still no backups for this website. Please try again later.'
                 );
             } else {
-                $output = array();
-                foreach ($files['entries'] as $file) {
-                    if ($file['.tag'] == 'file' && strpos($file['name'], $folder) !== false) {
-                        $output[] = array(
-                            'file' => $file['name'],
-                            'size' => $file['size'],
-                            'date' => $file['client_modified'],
-                            'id'   => $file['id']
+                $xagio_output = array();
+                foreach ($xagio_files['entries'] as $xagio_file) {
+                    if ($xagio_file['.tag'] == 'file' && strpos($xagio_file['name'], $folder) !== false) {
+                        $xagio_output[] = array(
+                            'file' => $xagio_file['name'],
+                            'size' => $xagio_file['size'],
+                            'date' => $xagio_file['client_modified'],
+                            'id'   => $xagio_file['id']
                         );
                     }
                 }
-                usort($output, function ($a, $b) {
+                usort($xagio_output, function ($a, $b) {
                     if ($a['date'] == $b['date']) {
                         return 0;
                     }
@@ -745,17 +1303,17 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Retrieved backups from Dropbox.',
-                    'files'   => $output
+                    'files'   => $xagio_output
                 );
             }
         }
 
         private static function getBackups_Onedrive($domain)
         {
-            $tokens = self::loadTokens('XAGIO_OnedriveClient');
+            $xagio_tokens = self::loadTokens('XAGIO_OnedriveClient');
 
             // check the token
-            $backup_OnedriveAccessToken = isset($tokens["onedrive"]) ? $tokens["onedrive"] : "";
+            $backup_OnedriveAccessToken = isset($xagio_tokens["onedrive"]) ? $xagio_tokens["onedrive"] : "";
 
             // check if empty
             if (empty($backup_OnedriveAccessToken)) {
@@ -774,41 +1332,41 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $XAGIO_OnedriveClient->renewAccessToken();
 
             $folder = self::getName(site_url());
-            $files  = $XAGIO_OnedriveClient->GetFileFolder("/drive/root:/xagio:/children?\$filter=startswith(name, '$folder')");
+            $xagio_files  = $XAGIO_OnedriveClient->GetFileFolder("/drive/root:/xagio:/children?\$filter=startswith(name, '$folder')");
 
-            if (isset($files['error']) || sizeof(@$files["value"]) == 0) {
+            if (isset($xagio_files['error']) || sizeof(@$xagio_files["value"]) == 0) {
                 return array(
                     'status'  => 'info',
                     'message' => 'There are still no backups for this website. Please try again later.'
                 );
             } else {
-                $backups = $files["value"];
-                $output  = array();
-                foreach ($backups as $backup) {
-                    $mystring = $backup["name"];
+                $xagio_backups = $xagio_files["value"];
+                $xagio_output  = array();
+                foreach ($xagio_backups as $xagio_backup) {
+                    $mystring = $xagio_backup["name"];
                     $pos      = strpos($mystring, $folder);
                     if ($pos === false) {
                         continue;
                     } else {
                         if ($pos == 0) {
-                            $output[] = array(
-                                'file' => $backup["name"],
-                                'size' => $backup['size'],
-                                'date' => gmdate('Y-m-d H:i:s', strtotime($backup["lastModifiedDateTime"])),
-                                'id'   => $backup['id']
+                            $xagio_output[] = array(
+                                'file' => $xagio_backup["name"],
+                                'size' => $xagio_backup['size'],
+                                'date' => gmdate('Y-m-d H:i:s', strtotime($xagio_backup["lastModifiedDateTime"])),
+                                'id'   => $xagio_backup['id']
                             );
                         } else {
                             continue;
                         }
                     }
                 }
-                if (sizeof($output) == 0) {
+                if (sizeof($xagio_output) == 0) {
                     return array(
                         'status'  => 'info',
                         'message' => 'There are still no backups for this website. Please try again later.'
                     );
                 } else {
-                    usort($output, function ($a, $b) {
+                    usort($xagio_output, function ($a, $b) {
                         if ($a['date'] == $b['date']) {
                             return 0;
                         }
@@ -817,7 +1375,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     return array(
                         'status'  => 'success',
                         'message' => 'Retrieved backups from OneDrive.',
-                        'files'   => $output
+                        'files'   => $xagio_output
                     );
                 }
             }
@@ -826,10 +1384,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function getBackups_GoogleDrive($domain)
         {
-            $tokens = self::loadTokens('XAGIO_GoogleDrive');
+            $xagio_tokens = self::loadTokens('XAGIO_GoogleDrive');
 
             // check the token
-            $backup_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+            $backup_GoogleDriveAccessToken = isset($xagio_tokens["googledrive"]) ? $xagio_tokens["googledrive"] : "";
 
             // check if empty
             if (empty($backup_GoogleDriveAccessToken)) {
@@ -845,25 +1403,25 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             );
 
             $folder = self::getName(site_url());
-            $files  = $XAGIO_GoogleDriveClient->ListFiles($folder);
+            $xagio_files  = $XAGIO_GoogleDriveClient->ListFiles($folder);
 
-            if (isset($files['error']) || $files == false) {
+            if (isset($xagio_files['error']) || $xagio_files == false) {
                 return array(
                     'status'  => 'info',
                     'message' => 'There are still no backups for this website. Please try again later.'
                 );
             } else {
-                $output = array();
+                $xagio_output = array();
 
-                foreach ($files['items'] as $file) {
-                    $output[] = array(
-                        'file' => $file['title'],
-                        'size' => $file['fileSize'],
-                        'date' => $file['createdDate'],
-                        'id'   => $file['id']
+                foreach ($xagio_files['items'] as $xagio_file) {
+                    $xagio_output[] = array(
+                        'file' => $xagio_file['title'],
+                        'size' => $xagio_file['fileSize'],
+                        'date' => $xagio_file['createdDate'],
+                        'id'   => $xagio_file['id']
                     );
                 }
-                usort($output, function ($a, $b) {
+                usort($xagio_output, function ($a, $b) {
                     if ($a['date'] == $b['date']) {
                         return 0;
                     }
@@ -872,7 +1430,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Retrieved backups from Google Drive.',
-                    'files'   => $output
+                    'files'   => $xagio_output
                 );
             }
 
@@ -881,12 +1439,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
         private static function getBackups_AmazonS3($domain)
         {
-            $tokens = self::loadTokens('XAGIO_S3');
+            $xagio_tokens = self::loadTokens('XAGIO_S3');
 
-            $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
-            $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
-            $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
-            $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+            $backup_AmazonAccessKey = isset($xagio_tokens["amazon"]["access_key"]) ? $xagio_tokens["amazon"]["access_key"] : "";
+            $backup_AmazonSecretKey = isset($xagio_tokens["amazon"]["secret_key"]) ? $xagio_tokens["amazon"]["secret_key"] : "";
+            $backup_AmazonBucket    = isset($xagio_tokens["amazon"]["bucket"]) ? $xagio_tokens["amazon"]["bucket"] : "";
+            $backup_AmazonRegion    = isset($xagio_tokens["amazon"]["region"]) ? $xagio_tokens["amazon"]["region"] : "";
 
             // if any of these is empty, return error
             if (empty($backup_AmazonAccessKey) || empty($backup_AmazonSecretKey) || empty($backup_AmazonBucket) || empty($backup_AmazonRegion)) {
@@ -905,23 +1463,23 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             if (!is_wp_error($contents)) {
 
-                $output = array();
+                $xagio_output = array();
 
-                foreach ($contents as $file) {
+                foreach ($contents as $xagio_file) {
 
-                    $name = str_replace($domain . '/', '', $file['Key']);
-                    if (empty($name))
+                    $xagio_name = str_replace($domain . '/', '', $xagio_file['Key']);
+                    if (empty($xagio_name))
                         continue;
 
-                    $output[] = array(
-                        'file' => str_replace($domain . '/', '', $file['Key']),
-                        'size' => $file['Size'],
-                        'date' => gmdate('Y-m-d H:i:s', strtotime($file['LastModified'])),
-                        'id'   => $file['Key']
+                    $xagio_output[] = array(
+                        'file' => str_replace($domain . '/', '', $xagio_file['Key']),
+                        'size' => $xagio_file['Size'],
+                        'date' => gmdate('Y-m-d H:i:s', strtotime($xagio_file['LastModified'])),
+                        'id'   => $xagio_file['Key']
                     );
                 }
 
-                usort($output, function ($a, $b) {
+                usort($xagio_output, function ($a, $b) {
                     if ($a['date'] == $b['date']) {
                         return 0;
                     }
@@ -931,7 +1489,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 return array(
                     'status'  => 'success',
                     'message' => 'Retrieved backups from Amazon S3.',
-                    'files'   => $output
+                    'files'   => $xagio_output
                 );
 
             } else {
@@ -968,21 +1526,21 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             require_once $class_dir . 'XAGIO_S3.php';
         }
 
-        private static function checkIfBackupLocationIsSet($location)
+        private static function checkIfBackupLocationIsSet($xagio_location)
         {
 
-            $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+            $xagio_tokens = get_option("XAGIO_BACKUP_SETTINGS");
 
-            if ($location === "dropbox") {
-                if (empty($tokens["dropbox"]["access_token"])) {
+            if ($xagio_location === "dropbox") {
+                if (empty($xagio_tokens["dropbox"]["access_token"])) {
                     return false;
                 }
-            } else if ($location === "onedrive") {
-                if (empty($tokens["onedrive"]["access_token"])) {
+            } else if ($xagio_location === "onedrive") {
+                if (empty($xagio_tokens["onedrive"]["access_token"])) {
                     return false;
                 }
-            } else if ($location === "googledrive") {
-                if (empty($tokens["googledrive"]['access_token'])) {
+            } else if ($xagio_location === "googledrive") {
+                if (empty($xagio_tokens["googledrive"]['access_token'])) {
                     return false;
                 }
             }
@@ -1022,17 +1580,17 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 xagio_json('error', 'Failed to connect to Amazon S3. Please check your credentials and try again.');
             }
 
-            $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+            $xagio_tokens = get_option("XAGIO_BACKUP_SETTINGS");
 
             // Update the settings
-            $tokens["amazon"] = [
+            $xagio_tokens["amazon"] = [
                 "access_key" => $backup_AmazonAccessKey,
                 "secret_key" => $backup_AmazonSecretKey,
                 "bucket"     => $backup_AmazonBucket,
                 "region"     => $backup_AmazonRegion
             ];
 
-            update_option("XAGIO_BACKUP_SETTINGS", $tokens);
+            update_option("XAGIO_BACKUP_SETTINGS", $xagio_tokens);
 
             XAGIO_SYNC::updateBackupSettings();
 
@@ -1048,31 +1606,31 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $location  = sanitize_text_field(wp_unslash($_POST["location"]));
-            $copies    = sanitize_text_field(wp_unslash($_POST["copies"]));
-            $frequency = sanitize_text_field(wp_unslash($_POST["frequency"]));
+            $xagio_location  = sanitize_text_field(wp_unslash($_POST["location"]));
+            $xagio_copies    = sanitize_text_field(wp_unslash($_POST["copies"]));
+            $xagio_frequency = sanitize_text_field(wp_unslash($_POST["frequency"]));
 
-            if (empty($location) || empty($copies) || empty($frequency)) {
+            if (empty($xagio_location) || empty($xagio_copies) || empty($xagio_frequency)) {
                 return;
             }
 
-            if (!self::checkIfBackupLocationIsSet($location)) {
+            if (!self::checkIfBackupLocationIsSet($xagio_location)) {
                 xagio_json('error', 'This location is not set up yet. Please set it up first.');
             }
 
-            update_option("XAGIO_BACKUP_LOCATION", $location);
-            update_option("XAGIO_BACKUP_LIMIT", $copies);
-            update_option("XAGIO_BACKUP_DATE", $frequency);
+            update_option("XAGIO_BACKUP_LOCATION", $xagio_location);
+            update_option("XAGIO_BACKUP_LIMIT", $xagio_copies);
+            update_option("XAGIO_BACKUP_DATE", $xagio_frequency);
 
 
-            if ($frequency == 'never') {
+            if ($xagio_frequency == 'never') {
                 $next_timestamp = wp_next_scheduled('xagio_doBackup');
                 if ($next_timestamp !== false) {
                     wp_unschedule_event($next_timestamp, 'xagio_doBackup');
                 }
             } else {
                 if (!wp_next_scheduled('xagio_doBackup')) {
-                    wp_schedule_event(time(), $frequency, 'xagio_doBackup');
+                    wp_schedule_event(time(), $xagio_frequency, 'xagio_doBackup');
                 }
             }
 
@@ -1099,10 +1657,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         }
 
         // Function that handles the restoration of backups remotely
-        public static function restoreBackupHandler($storage, $backup, $backup_id)
+        public static function restoreBackupHandler($storage, $xagio_backup, $backup_id)
         {
             // Get the needed AccessTokens
-            $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+            $xagio_tokens = get_option("XAGIO_BACKUP_SETTINGS");
 
             if (!function_exists('WP_Filesystem')) {
                 require_once(ABSPATH . 'wp-admin/includes/file.php');
@@ -1128,8 +1686,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 // check the token
                 $backup_DropboxAccessToken = isset(
-                    $tokens["dropbox"]["access_token"]
-                ) ? $tokens["dropbox"]["access_token"] : "";
+                    $xagio_tokens["dropbox"]["access_token"]
+                ) ? $xagio_tokens["dropbox"]["access_token"] : "";
 
                 if (!empty($backup_DropboxAccessToken)) {
                     if (!XAGIO_DROPBOX_KEY || !XAGIO_DROPBOX_SECRET) {
@@ -1141,12 +1699,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                     // Initialize the class
                     $XAGIO_DropboxClient = new XAGIO_DropboxClient(
-                        $tokens["dropbox"]
+                        $xagio_tokens["dropbox"]
                     );
 
                     // Try to create a folder
                     $XAGIO_DropboxClient->Download(
-                        "/" . $siteName . "/" . $backup, $backupFolder . "/" . $backup
+                        "/" . $siteName . "/" . $xagio_backup, $backupFolder . "/" . $xagio_backup
                     );
                 } else {
                     return [
@@ -1162,8 +1720,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 // check the token
                 $backup_OnedriveAccessToken = isset(
-                    $tokens["onedrive"]["access_token"]
-                ) ? $tokens["onedrive"]["access_token"] : "";
+                    $xagio_tokens["onedrive"]["access_token"]
+                ) ? $xagio_tokens["onedrive"]["access_token"] : "";
 
                 if (!empty($backup_OnedriveAccessToken)) {
                     if (!XAGIO_ONEDRIVE_KEY || !XAGIO_ONEDRIVE_SECRET) {
@@ -1176,12 +1734,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     // Initialize the class
                     $XAGIO_OnedriveClient = new XAGIO_OnedriveClient();
 
-                    $XAGIO_OnedriveClient->SetAccessToken($tokens["onedrive"]);
+                    $XAGIO_OnedriveClient->SetAccessToken($xagio_tokens["onedrive"]);
                     $XAGIO_OnedriveClient->renewAccessToken();
 
                     // Try to create a folder
                     $XAGIO_OnedriveClient->downloadCall(
-                        "/drive/root:/xagio/" . $backup . ":/content", $backupFolder . "/" . $backup
+                        "/drive/root:/xagio/" . $xagio_backup . ":/content", $backupFolder . "/" . $xagio_backup
                     );
                 } else {
                     return [
@@ -1196,7 +1754,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             if ($storage === "googledrive") {
 
                 // check the token
-                $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+                $backup_XAGIO_GoogleDriveAccessToken = isset($xagio_tokens["googledrive"]) ? $xagio_tokens["googledrive"] : "";
 
                 if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
                     if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
@@ -1213,7 +1771,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                     // Try to create a folder
                     $XAGIO_GoogleDriveClient->Download(
-                        $backup_id, $backupFolder . "/" . $backup
+                        $backup_id, $backupFolder . "/" . $xagio_backup
                     );
                 } else {
                     return [
@@ -1225,14 +1783,18 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             /* XAGIO_GoogleDrive */
 
             // Check if backup was successful
-            if (!file_exists($backupFolder . "/" . $backup)) {
+            if (!file_exists($backupFolder . "/" . $xagio_backup)) {
                 return [
                     "status"  => "error",
                     "message" => "Failed to restore the backup! Unable to download it to " . $realSiteName . " website!",
                 ];
             }
 
-            // unzip the backup to the root path
+            self::guardTemp($backupFolder . "/" . $xagio_backup);
+
+            // unzip the backup next to it first: extracting straight into the root would expose the database dump
+            $extractFolder = self::tempPath();
+            xagio_mkdir($extractFolder);
 
             if (!class_exists("ZipArchive")) {
                 return [
@@ -1241,9 +1803,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 ];
             } else {
                 $zip = new xagio_ZipArchiveX();
-                $res = $zip->open($backupFolder . "/" . $backup);
+                $res = $zip->open($backupFolder . "/" . $xagio_backup);
                 if ($res === true) {
-                    $res = $zip->extractTo(ABSPATH);
+                    $res = $zip->extractTo($extractFolder);
                     $zip->close();
                 } else {
                     return [
@@ -1261,16 +1823,24 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 ];
             }
 
-            // remove the backup zip file
-            wp_delete_file($backupFolder . "/" . $backup);
+            // A database-only archive holds loose .sql files, which must not be copied into the root either
+            if (glob($extractFolder . "/*.sql")) {
+                $dumpFile = $backupFolder . "/" . $xagio_backup;
+            } else {
+                $dumpFile = self::takeDump($extractFolder);
+
+                XAGIO_MODEL_CLONE::recurseCopy(
+                    rtrim($extractFolder, DIRECTORY_SEPARATOR), rtrim(ABSPATH, DIRECTORY_SEPARATOR)
+                );
+            }
+            self::deleteTemp($extractFolder);
 
             // most tricky part, restore MySQL
-            $mysql_result = XAGIO_MODEL_BACKUPS::restoreMySQL(
-                ABSPATH . "mysql.zip"
-            );
+            $mysql_result = XAGIO_MODEL_BACKUPS::restoreMySQL($dumpFile);
 
-            // remove the backup mysql file
-            wp_delete_file(ABSPATH . "mysql.zip");
+            // remove the backup zip file and the mysql file
+            self::deleteTemp($dumpFile);
+            self::deleteTemp($backupFolder . "/" . $xagio_backup);
 
             if ($mysql_result !== true) {
                 return $mysql_result;
@@ -1278,7 +1848,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             return [
                 "status"  => "success",
-                "message" => "Successfully restored " . $backup . " on " . $realSiteName . "!",
+                "message" => "Successfully restored " . $xagio_backup . " on " . $realSiteName . "!",
             ];
         }
 
@@ -1292,9 +1862,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             $length = strlen($sql);
 
-            for ($i = 0; $i < $length; $i++) {
-                $char     = $sql[$i];
-                $nextChar = ($i + 1 < $length) ? $sql[$i + 1] : null;
+            for ($xagio_i = 0; $xagio_i < $length; $xagio_i++) {
+                $char     = $sql[$xagio_i];
+                $nextChar = ($xagio_i + 1 < $length) ? $sql[$xagio_i + 1] : null;
 
                 // Handle string literals
                 if ($inString) {
@@ -1320,18 +1890,18 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 // Handle comments (single-line and multi-line)
                 if ($char === '-' && $nextChar === '-') {
                     // Single-line comment
-                    while ($char !== "\n" && $i < $length) {
-                        $char = $sql[++$i];
+                    while ($char !== "\n" && $xagio_i < $length) {
+                        $char = $sql[++$xagio_i];
                     }
                     $buffer .= "\n";
                     continue;
                 } elseif ($char === '/' && $nextChar === '*') {
                     // Multi-line comment
-                    $i += 2; // Skip '/*'
-                    while (!($sql[$i] === '*' && $sql[$i + 1] === '/') && $i < $length) {
-                        $i++;
+                    $xagio_i += 2; // Skip '/*'
+                    while (!($sql[$xagio_i] === '*' && $sql[$xagio_i + 1] === '/') && $xagio_i < $length) {
+                        $xagio_i++;
                     }
-                    $i++; // Skip '*/'
+                    $xagio_i++; // Skip '*/'
                     continue;
                 }
 
@@ -1353,9 +1923,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         }
 
         // Function that restores MySQL backup
-        public static function restoreMySQL($location, &$log = [])
+        public static function restoreMySQL($xagio_location, &$log = [])
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error(['message' => 'Permission denied'], 403);
+            }
 
             global $wpdb;
             $log["performance"] = [];
@@ -1367,15 +1941,12 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             WP_Filesystem();
             global $wp_filesystem;
 
-            // Check if the restore folder exists
-            $restoreFolder = XAGIO_PATH . "/restore_mysql";
-            if ($wp_filesystem->is_dir($restoreFolder)) {
-                xagio_removeRecursiveDir($restoreFolder);
-            }
+            // The extracted dump is plain SQL, so its folder gets a random name too
+            $restoreFolder = self::tempPath();
             $wp_filesystem->mkdir($restoreFolder);
 
             // Determine if the backup is a zip file
-            $isZip = pathinfo($location, PATHINFO_EXTENSION) === "zip";
+            $isZip = pathinfo($xagio_location, PATHINFO_EXTENSION) === "zip";
 
             // If necessary, verify file type
             if (!$isZip && !empty($_FILES["file"]["type"][0])) {
@@ -1392,7 +1963,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     ];
                 } else {
                     $zip = new xagio_ZipArchiveX();
-                    $res = $zip->open($location);
+                    $res = $zip->open($xagio_location);
                     if ($res === true) {
                         $zip->extractTo($restoreFolder);
                         $zip->close();
@@ -1454,10 +2025,17 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     foreach ($queries as $query) {
 
                         $query = trim($query); // Remove extra whitespace
+                        // $wpdb->prepare() treats % as placeholders; this SQL comes from our own backup format.
                         $query = str_replace('%', '%%', $query);
                         if (!empty($query)) { // Ensure the query isn't empty
 
                             // Send Query
+                            /*
+                                * Executing SQL statements from a plugin-generated backup file.
+                                * These statements are not user input and are required to restore the database dump.
+                                * $wpdb->prepare() is intentionally used only to neutralize % placeholders, not to inject values.
+                                */
+                            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
                             $wpdb->query($wpdb->prepare("$query"));
 
                             if ($wpdb->last_error) {
@@ -1491,6 +2069,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             $log["errors"] = $errors;
 
+            self::deleteTemp($restoreFolder);
+
             if (!empty($errors)) {
                 return [
                     "status"  => "error",
@@ -1498,8 +2078,6 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     "errors"  => $errors
                 ];
             }
-
-            xagio_removeRecursiveDir($restoreFolder);
 
             return true;
         }
@@ -1512,18 +2090,18 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $url = sanitize_url(wp_unslash($_POST["url"]));
-            if (empty($url)) {
+            $xagio_url = sanitize_url(wp_unslash($_POST["url"]));
+            if (empty($xagio_url)) {
                 xagio_jsonc([
                     "status"  => "error",
                     "message" => "Please provide a valid backup.",
                 ]);
             }
 
-            $file_name = basename($url);
+            $file_name = basename($xagio_url);
             // check if file exists
-            $file = XAGIO_PATH . "/backups/" . $file_name;
-            if (!file_exists($file)) {
+            $xagio_file = XAGIO_PATH . "/backups/" . $file_name;
+            if (!file_exists($xagio_file)) {
                 xagio_jsonc([
                     "status"  => "error",
                     "message" => "Backup file does not exist.",
@@ -1531,16 +2109,16 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
 
             // Determine the type of backup
-            $backupType = pathinfo($file);
+            $backupType = pathinfo($xagio_file);
             $backupType = $backupType["filename"];
 
             // Check if the backup is a full backup
             if (strpos($backupType, "full") !== false) {
-                XAGIO_MODEL_BACKUPS::restoreFullBackup($file);
+                XAGIO_MODEL_BACKUPS::restoreFullBackup($xagio_file);
             } elseif (strpos($backupType, "files") !== false) {
-                XAGIO_MODEL_BACKUPS::restoreFileBackup($file);
+                XAGIO_MODEL_BACKUPS::restoreFileBackup($xagio_file);
             } elseif (strpos($backupType, "mysql") !== false) {
-                XAGIO_MODEL_BACKUPS::restoreMySQLBackup($file);
+                XAGIO_MODEL_BACKUPS::restoreMySQLBackup($xagio_file);
             }
         }
 
@@ -1548,11 +2126,15 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            $backup = null;
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error(['message' => 'Permission denied'], 403);
+            }
+
+            $xagio_backup = null;
 
             if ($preuploaded_file != null) {
 
-                $backup = $preuploaded_file;
+                $xagio_backup = $preuploaded_file;
 
             } else {
 
@@ -1568,21 +2150,14 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     ]);
                 }
 
-                // Check if the restore folder exists
-                $restoreFolder = XAGIO_PATH . "/restore_files";
-                if (file_exists($restoreFolder)) {
-                    xagio_removeRecursiveDir($restoreFolder);
-                }
-
-                xagio_mkdir($restoreFolder);
-
                 $upload_overrides = array('test_form' => false);
 
                 // Use wp_handle_upload to manage file uploads
                 $uploaded_file = wp_handle_upload($_FILES['file'], $upload_overrides);
 
                 if ($uploaded_file && !isset($uploaded_file['error'])) {
-                    $backup = $uploaded_file['file'];
+                    $xagio_backup = $uploaded_file['file'];
+                    self::guardTemp($xagio_backup);
                 } else {
                     // Handle upload error
                     xagio_jsonc([
@@ -1593,6 +2168,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             }
 
+            $restoreFolder = self::tempPath();
+            xagio_mkdir($restoreFolder);
+
             if (!class_exists("ZipArchive")) {
                 xagio_jsonc([
                     "status"  => "error",
@@ -1600,7 +2178,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 ]);
             } else {
                 $zip = new xagio_ZipArchiveX();
-                $res = $zip->open($backup);
+                $res = $zip->open($xagio_backup);
                 if ($res === true) {
                     $zip->extractTo($restoreFolder);
                     $zip->close();
@@ -1612,22 +2190,23 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 }
             }
 
-            if (!file_exists($restoreFolder . "/index.php")) {
+            // Not index.php: the backup archive deliberately leaves out WordPress core files from the root
+            if (!file_exists($restoreFolder . "/wp-content")) {
                 xagio_jsonc([
                     "status"  => "error",
-                    "message" => "Failed to upload file backup. Make sure that you have write permissions on your web root.",
+                    "message" => "This archive is not a valid file backup: the wp-content folder is missing from it.",
                 ]);
             }
+
+            // Remove MySQL Backup if any, before it can reach the root
+            self::removePath($restoreFolder . "/mysql.zip");
 
             // Copy over the files
             XAGIO_MODEL_CLONE::recurseCopy(
                 rtrim($restoreFolder, DIRECTORY_SEPARATOR), rtrim(ABSPATH, DIRECTORY_SEPARATOR)
             );
 
-            // Remove MySQL Backup if any
-            wp_delete_file(ABSPATH . "mysql.zip");
-
-            xagio_removeRecursiveDir($restoreFolder);
+            self::deleteTemp($restoreFolder);
 
             xagio_jsonc([
                 "status"  => "success",
@@ -1641,12 +2220,16 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error(['message' => 'Permission denied'], 403);
+            }
+
             $start_time = new DateTime();
-            $backup     = null;
+            $xagio_backup     = null;
 
             if ($preuploaded_file != null) {
 
-                $backup = $preuploaded_file;
+                $xagio_backup = $preuploaded_file;
 
             } else {
 
@@ -1668,7 +2251,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $uploaded_file = wp_handle_upload($_FILES['file'], $upload_overrides);
 
                 if ($uploaded_file && !isset($uploaded_file['error'])) {
-                    $backup = $uploaded_file['file'];
+                    $xagio_backup = $uploaded_file['file'];
+                    self::guardTemp($xagio_backup);
                 } else {
                     // Handle upload error
                     xagio_jsonc([
@@ -1680,16 +2264,16 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
 
 
-            $file_size = xagio_filesize($backup);
+            $file_size = xagio_filesize($xagio_backup);
 
             // Restore MySQL
             $log          = [];
             $mysql_result = XAGIO_MODEL_BACKUPS::restoreMySQL(
-                $backup, $log
+                $xagio_backup, $log
             );
 
             // Delete the uploaded file after processing
-            wp_delete_file($backup);
+            wp_delete_file($xagio_backup);
 
             if ($mysql_result !== true) {
                 xagio_jsonc($mysql_result);
@@ -1714,11 +2298,15 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            $backup = null;
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error(['message' => 'Permission denied'], 403);
+            }
+
+            $xagio_backup = null;
 
             if ($preuploaded_file != null) {
 
-                $backup = $preuploaded_file;
+                $xagio_backup = $preuploaded_file;
 
             } else {
 
@@ -1740,7 +2328,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $uploaded_file = wp_handle_upload($_FILES['file'], $upload_overrides);
 
                 if ($uploaded_file && !isset($uploaded_file['error'])) {
-                    $backup = $uploaded_file['file'];
+                    $xagio_backup = $uploaded_file['file'];
+                    self::guardTemp($xagio_backup);
 
                 } else {
                     // Handle upload error
@@ -1752,11 +2341,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
             }
 
-            // Check if the restore folder exists
-            $restoreFolder = XAGIO_PATH . "/restore_full";
-            if (file_exists($restoreFolder)) {
-                xagio_removeRecursiveDir($restoreFolder);
-            }
+            $restoreFolder = self::tempPath();
             xagio_mkdir($restoreFolder);
 
             // Unzip the backup to the restore folder
@@ -1767,7 +2352,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 ]);
             } else {
                 $zip = new xagio_ZipArchiveX();
-                $res = $zip->open($backup);
+                $res = $zip->open($xagio_backup);
                 if ($res === true) {
                     $res = $zip->extractTo($restoreFolder);
                     $zip->close();
@@ -1803,19 +2388,20 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 }
             }
 
+            // Take the dump out first, so it is never copied into the root
+            $dumpFile = self::takeDump($restoreFolder);
+
             // Copy over the files
             XAGIO_MODEL_CLONE::recurseCopy(
                 rtrim($restoreFolder, DIRECTORY_SEPARATOR), rtrim(ABSPATH, DIRECTORY_SEPARATOR)
             );
 
             // Restore MySQL
-            $mysql_result = XAGIO_MODEL_BACKUPS::restoreMySQL(
-                ABSPATH . "mysql.zip"
-            );
-            wp_delete_file(ABSPATH . "mysql.zip");
+            $mysql_result = XAGIO_MODEL_BACKUPS::restoreMySQL($dumpFile);
+            self::deleteTemp($dumpFile);
 
             // Remove files
-            xagio_removeRecursiveDir($restoreFolder);
+            self::deleteTemp($restoreFolder);
 
             if ($mysql_result !== true) {
                 xagio_jsonc($mysql_result);
@@ -1844,7 +2430,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
 
                 // Get the needed AccessTokens
-                $tokens = get_option("XAGIO_BACKUP_SETTINGS");
+                $xagio_tokens = get_option("XAGIO_BACKUP_SETTINGS");
 
                 // Domain folder name
                 $folder = self::getName(site_url());
@@ -1854,8 +2440,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                     // check the token
                     $backup_DropboxAccessToken = isset(
-                        $tokens["dropbox"]["access_token"]
-                    ) ? $tokens["dropbox"]["access_token"] : "";
+                        $xagio_tokens["dropbox"]["access_token"]
+                    ) ? $xagio_tokens["dropbox"]["access_token"] : "";
 
                     if (!empty($backup_DropboxAccessToken)) {
                         if (!XAGIO_DROPBOX_KEY || !XAGIO_DROPBOX_SECRET) {
@@ -1864,39 +2450,39 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                         // Initialize the class
                         $XAGIO_DropboxClient = new XAGIO_DropboxClient(
-                            $tokens["dropbox"]
+                            $xagio_tokens["dropbox"]
                         );
 
-                        $files = $XAGIO_DropboxClient->ListFolder($folder);
-                        if ($files !== false) {
-                            $output = [];
-                            foreach ($files["entries"] as $file) {
-                                if ($file[".tag"] == "file" && strpos($file["name"], $folder) !== false) {
-                                    $output[] = [
-                                        "file" => $file["name"],
-                                        "size" => $file["size"],
-                                        "date" => $file["client_modified"],
-                                        "id"   => $file["id"],
+                        $xagio_files = $XAGIO_DropboxClient->ListFolder($folder);
+                        if ($xagio_files !== false) {
+                            $xagio_output = [];
+                            foreach ($xagio_files["entries"] as $xagio_file) {
+                                if ($xagio_file[".tag"] == "file" && strpos($xagio_file["name"], $folder) !== false) {
+                                    $xagio_output[] = [
+                                        "file" => $xagio_file["name"],
+                                        "size" => $xagio_file["size"],
+                                        "date" => $xagio_file["client_modified"],
+                                        "id"   => $xagio_file["id"],
                                     ];
                                 }
                             }
-                            usort($output, function ($a, $b) {
+                            usort($xagio_output, function ($a, $b) {
                                 if ($a["date"] == $b["date"]) {
                                     return false;
                                 }
                                 return $a["date"] > $b["date"] ? -1 : 1;
                             });
 
-                            if (sizeof($output) > $limit) {
-                                $trimBy            = sizeof($output) - $limit;
+                            if (sizeof($xagio_output) > $limit) {
+                                $trimBy            = sizeof($xagio_output) - $limit;
                                 $backupsForRemoval = array_slice(
-                                    $output, -$trimBy, $trimBy, true
+                                    $xagio_output, -$trimBy, $trimBy, true
                                 );
 
                                 // Remove backups
-                                foreach ($backupsForRemoval as $backup) {
+                                foreach ($backupsForRemoval as $xagio_backup) {
                                     $XAGIO_DropboxClient->Delete(
-                                        "/" . $folder . "/" . $backup["file"]
+                                        "/" . $folder . "/" . $xagio_backup["file"]
                                     );
                                 }
                             }
@@ -1911,8 +2497,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                     // check the token
                     $backup_OnedriveAccessToken = isset(
-                        $tokens["onedrive"]["access_token"]
-                    ) ? $tokens["onedrive"]["access_token"] : "";
+                        $xagio_tokens["onedrive"]["access_token"]
+                    ) ? $xagio_tokens["onedrive"]["access_token"] : "";
 
                     if (!empty($backup_OnedriveAccessToken)) {
                         if (!XAGIO_ONEDRIVE_KEY || !XAGIO_ONEDRIVE_SECRET) {
@@ -1922,57 +2508,57 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                         // Initialize the class
                         $XAGIO_OnedriveClient = new XAGIO_OnedriveClient();
 
-                        $XAGIO_OnedriveClient->SetAccessToken($tokens["onedrive"]);
+                        $XAGIO_OnedriveClient->SetAccessToken($xagio_tokens["onedrive"]);
                         $XAGIO_OnedriveClient->renewAccessToken();
 
-                        $files = $XAGIO_OnedriveClient->GetFileFolder(
+                        $xagio_files = $XAGIO_OnedriveClient->GetFileFolder(
                             "/drive/root:/xagio:/children"
                         );
 
                         // Find all backups
-                        if (sizeof($files["value"]) !== 0) {
-                            $backups = $files["value"];
-                            $output  = [];
-                            foreach ($backups as $backup) {
-                                $mystring = $backup["name"];
+                        if (sizeof($xagio_files["value"]) !== 0) {
+                            $xagio_backups = $xagio_files["value"];
+                            $xagio_output  = [];
+                            foreach ($xagio_backups as $xagio_backup) {
+                                $mystring = $xagio_backup["name"];
                                 $pos      = strpos($mystring, $folder);
                                 if ($pos === false) {
                                     continue;
                                 } else {
                                     if ($pos == 0) {
-                                        $output[] = [
-                                            "file" => $backup["name"],
-                                            "size" => $backup["size"],
+                                        $xagio_output[] = [
+                                            "file" => $xagio_backup["name"],
+                                            "size" => $xagio_backup["size"],
                                             "date" => gmdate(
                                                 "Y-m-d H:i:s", strtotime(
-                                                    $backup["lastModifiedDateTime"]
+                                                    $xagio_backup["lastModifiedDateTime"]
                                                 )
                                             ),
-                                            "id"   => $backup["id"],
+                                            "id"   => $xagio_backup["id"],
                                         ];
                                     } else {
                                         continue;
                                     }
                                 }
                             }
-                            if (sizeof($output) !== 0) {
-                                usort($output, function ($a, $b) {
+                            if (sizeof($xagio_output) !== 0) {
+                                usort($xagio_output, function ($a, $b) {
                                     if ($a["date"] == $b["date"]) {
                                         return 0;
                                     }
                                     return $a["date"] > $b["date"] ? -1 : 1;
                                 });
 
-                                if (sizeof($output) > $limit) {
-                                    $trimBy            = sizeof($output) - $limit;
+                                if (sizeof($xagio_output) > $limit) {
+                                    $trimBy            = sizeof($xagio_output) - $limit;
                                     $backupsForRemoval = array_slice(
-                                        $output, -$trimBy, $trimBy, true
+                                        $xagio_output, -$trimBy, $trimBy, true
                                     );
 
                                     // Remove backups
-                                    foreach ($backupsForRemoval as $backup) {
+                                    foreach ($backupsForRemoval as $xagio_backup) {
                                         $XAGIO_OnedriveClient->deleteCall(
-                                            "/drive/root:/xagio/" . $backup["file"]
+                                            "/drive/root:/xagio/" . $xagio_backup["file"]
                                         );
                                     }
                                 }
@@ -1987,7 +2573,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 if ($backupLocation === "googledrive") {
 
                     // check the token
-                    $backup_XAGIO_GoogleDriveAccessToken = isset($tokens["googledrive"]) ? $tokens["googledrive"] : "";
+                    $backup_XAGIO_GoogleDriveAccessToken = isset($xagio_tokens["googledrive"]) ? $xagio_tokens["googledrive"] : "";
 
                     if (!empty($backup_XAGIO_GoogleDriveAccessToken)) {
                         if (!XAGIO_GOOGLEDRIVE_KEY || !XAGIO_GOOGLEDRIVE_SECRET) {
@@ -1999,20 +2585,20 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                             $backup_XAGIO_GoogleDriveAccessToken
                         );
 
-                        $files = $XAGIO_GoogleDriveClient->ListFiles($folder);
+                        $xagio_files = $XAGIO_GoogleDriveClient->ListFiles($folder);
 
-                        if ($files !== false) {
-                            $output = [];
+                        if ($xagio_files !== false) {
+                            $xagio_output = [];
 
-                            foreach ($files["items"] as $file) {
-                                $output[] = [
-                                    "file" => $file["title"],
-                                    "size" => $file["fileSize"],
-                                    "date" => $file["createdDate"],
-                                    "id"   => $file["id"],
+                            foreach ($xagio_files["items"] as $xagio_file) {
+                                $xagio_output[] = [
+                                    "file" => $xagio_file["title"],
+                                    "size" => $xagio_file["fileSize"],
+                                    "date" => $xagio_file["createdDate"],
+                                    "id"   => $xagio_file["id"],
                                 ];
                             }
-                            usort($output, function ($a, $b) {
+                            usort($xagio_output, function ($a, $b) {
                                 if ($a["date"] == $b["date"]) {
                                     return 0;
                                 }
@@ -2020,15 +2606,15 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                             });
 
 
-                            if (sizeof($output) > $limit) {
-                                $trimBy            = sizeof($output) - $limit;
+                            if (sizeof($xagio_output) > $limit) {
+                                $trimBy            = sizeof($xagio_output) - $limit;
                                 $backupsForRemoval = array_slice(
-                                    $output, -$trimBy, $trimBy, true
+                                    $xagio_output, -$trimBy, $trimBy, true
                                 );
 
                                 // Remove backups
-                                foreach ($backupsForRemoval as $backup) {
-                                    $XAGIO_GoogleDriveClient->Delete($backup["id"]);
+                                foreach ($backupsForRemoval as $xagio_backup) {
+                                    $XAGIO_GoogleDriveClient->Delete($xagio_backup["id"]);
                                 }
                             }
                             return true;
@@ -2040,10 +2626,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 /* AMAZON S3 */
                 if ($backupLocation === "amazons3") {
 
-                    $backup_AmazonAccessKey = isset($tokens["amazon"]["access_key"]) ? $tokens["amazon"]["access_key"] : "";
-                    $backup_AmazonSecretKey = isset($tokens["amazon"]["secret_key"]) ? $tokens["amazon"]["secret_key"] : "";
-                    $backup_AmazonBucket    = isset($tokens["amazon"]["bucket"]) ? $tokens["amazon"]["bucket"] : "";
-                    $backup_AmazonRegion    = isset($tokens["amazon"]["region"]) ? $tokens["amazon"]["region"] : "";
+                    $backup_AmazonAccessKey = isset($xagio_tokens["amazon"]["access_key"]) ? $xagio_tokens["amazon"]["access_key"] : "";
+                    $backup_AmazonSecretKey = isset($xagio_tokens["amazon"]["secret_key"]) ? $xagio_tokens["amazon"]["secret_key"] : "";
+                    $backup_AmazonBucket    = isset($xagio_tokens["amazon"]["bucket"]) ? $xagio_tokens["amazon"]["bucket"] : "";
+                    $backup_AmazonRegion    = isset($xagio_tokens["amazon"]["region"]) ? $xagio_tokens["amazon"]["region"] : "";
 
                     if (!empty($backup_AmazonAccessKey) && !empty($backup_AmazonSecretKey) && !empty($backup_AmazonRegion) && !empty($backup_AmazonBucket)) {
 
@@ -2056,42 +2642,42 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                         $contents = $S3->list_files($folder);
 
                         if (!is_wp_error($contents)) {
-                            $output = [];
+                            $xagio_output = [];
 
-                            foreach ($contents as $file) {
-                                $name = str_replace(
-                                    $folder . "/", "", $file["Key"]
+                            foreach ($contents as $xagio_file) {
+                                $xagio_name = str_replace(
+                                    $folder . "/", "", $xagio_file["Key"]
                                 );
-                                if (empty($name))
+                                if (empty($xagio_name))
                                     continue;
-                                if (strpos($file["Key"], $folder) !== false) {
-                                    $output[] = [
-                                        "file" => $name,
-                                        "size" => $file["Size"],
+                                if (strpos($xagio_file["Key"], $folder) !== false) {
+                                    $xagio_output[] = [
+                                        "file" => $xagio_name,
+                                        "size" => $xagio_file["Size"],
                                         "date" => gmdate(
-                                            "Y-m-d H:i:s", strtotime($file['LastModified'])
+                                            "Y-m-d H:i:s", strtotime($xagio_file['LastModified'])
                                         ),
-                                        "id"   => $file["Key"],
+                                        "id"   => $xagio_file["Key"],
                                     ];
                                 }
                             }
 
-                            usort($output, function ($a, $b) {
+                            usort($xagio_output, function ($a, $b) {
                                 if ($a["date"] == $b["date"]) {
                                     return 0;
                                 }
                                 return $a["date"] > $b["date"] ? -1 : 1;
                             });
 
-                            if (sizeof($output) > $limit) {
-                                $trimBy            = sizeof($output) - $limit;
+                            if (sizeof($xagio_output) > $limit) {
+                                $trimBy            = sizeof($xagio_output) - $limit;
                                 $backupsForRemoval = array_slice(
-                                    $output, -$trimBy, $trimBy, true
+                                    $xagio_output, -$trimBy, $trimBy, true
                                 );
 
                                 // Remove backups
-                                foreach ($backupsForRemoval as $backup) {
-                                    $S3->remove_file($backup["id"]);
+                                foreach ($backupsForRemoval as $xagio_backup) {
+                                    $S3->remove_file($xagio_backup["id"]);
                                 }
                             }
                         }
@@ -2111,24 +2697,24 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             if (XAGIO_BACKUPS_IGNORE_DOMAINS == true) {
                 $domains  = [];
                 $new_list = [];
-                foreach ($listOfFiles as $file) {
-                    if (is_dir($file)) {
-                        $test = str_replace(ABSPATH, "", $file);
+                foreach ($listOfFiles as $xagio_file) {
+                    if (is_dir($xagio_file)) {
+                        $test = str_replace(ABSPATH, "", $xagio_file);
                         if (preg_match(
                             "/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]/", $test
                         )) {
                             $domains[] = $test;
                         } else {
-                            $new_list[] = $file;
+                            $new_list[] = $xagio_file;
                         }
                     } else {
                         foreach ($domains as $domain) {
-                            if (strpos($file, $domain) !== false) {
+                            if (strpos($xagio_file, $domain) !== false) {
                                 continue 2;
                             }
                         }
 
-                        $new_list[] = $file;
+                        $new_list[] = $xagio_file;
                     }
                 }
 
@@ -2149,10 +2735,10 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $backup_type        = sanitize_text_field(wp_unslash($_POST["type"]));
             $backup_destination = sanitize_text_field(wp_unslash($_POST["destination"]));
 
-            $output = null;
+            $xagio_output = null;
 
             if ($backup_destination == "local") {
-                $output = self::doCloneBackup($backup_type);
+                $xagio_output = self::doCloneBackup($backup_type);
             } else {
                 if (!self::checkIfBackupLocationIsSet($backup_destination)) {
                     xagio_json('error', 'This location is not set up yet. Please set it up first.');
@@ -2162,11 +2748,11 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
                 update_option("XAGIO_BACKUP_LOCATION", $backup_destination);
                 $_POST['create_id'] = 0;
-                $output             = self::doBackup($backup_type);
+                $xagio_output             = self::doBackup($backup_type);
                 update_option("XAGIO_BACKUP_LOCATION", $backupLocation);
             }
 
-            xagio_jsonc($output);
+            xagio_jsonc($xagio_output);
         }
 
         public static function removeBackup()
@@ -2177,14 +2763,23 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $name         = sanitize_text_field(wp_unslash($_POST["name"]));
+            $xagio_name         = basename(sanitize_text_field(wp_unslash($_POST["name"])));
             $backupFolder = XAGIO_PATH . "/backups/";
-            if (file_exists($backupFolder . $name)) {
-                wp_delete_file($backupFolder . $name);
+            if (file_exists($backupFolder . $xagio_name)) {
+                wp_delete_file($backupFolder . $xagio_name);
             }
         }
 
-        public static function doCloneBackup($type = "full")
+        public static function doCloneBackup($type = "full", $deleteAfterDownload = false)
+        {
+            try {
+                return self::runCloneBackup($type, $deleteAfterDownload);
+            } finally {
+                self::cleanupTemp();
+            }
+        }
+
+        private static function runCloneBackup($type, $deleteAfterDownload)
         {
             // Check whether the folders exist (if not, make them)
             $backupFolder = XAGIO_PATH . "/backups";
@@ -2201,41 +2796,39 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $backupName = strtolower($backupName["host"]);
             $backupName = str_replace(".", "_", $backupName) . "_" . $type . "_" . gmdate("H_i_s__Y_m_d");
 
-            // Append a short secure random string to make it unique
-            $randomSuffix = hash('sha256', bin2hex(random_bytes(4))); // 8 hex characters
-            $backupName   .= "_" . $randomSuffix;
+            // On nginx this secret is all that stands between the archive and the public web
+            $backupName .= "_" . bin2hex(random_bytes(32));
 
             // Backup ZIP File
             $backupFile = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
 
-            // Backup SQL File
-            $backupSQL = $wordPressHomeDir . "mysql.zip";
+            // A backup that doesn't finish must not leave anything behind
+            self::guardTemp($backupFile);
 
-            if (file_exists($backupSQL)) {
-                wp_delete_file($backupSQL);
-            }
             // Start the MySQL backup process
             if ($type == "mysql") {
 
-                $output = self::doBackupMySQL($backupFile);
-                if (!$output) {
+                $xagio_output = self::doBackupMySQL($backupFile);
+                if (!$xagio_output) {
                     return [
                         "status"  => "error",
                         "message" => "Failed to create backup. Make sure you have enough space on the disk, or write permissions."
                     ];
                 }
 
+                unset(self::$tempPaths[$backupFile]);
+
                 return [
                     "status"  => "success",
                     "message" => "Successfully created database backup.",
-                    "data"    => content_url(
-                        DIRECTORY_SEPARATOR . "plugins" . DIRECTORY_SEPARATOR . "xagio-seo" . DIRECTORY_SEPARATOR . "backups" . DIRECTORY_SEPARATOR . basename($backupFile)
-                    ),
+                    "data"    => self::createDownloadUrl($backupFile, $deleteAfterDownload),
                 ];
             } elseif ($type == "full") {
 
-                $output = self::doBackupMySQL($backupSQL);
-                if (!$output) {
+                $backupSQL = self::tempPath(".zip");
+
+                $xagio_output = self::doBackupMySQL($backupSQL);
+                if (!$xagio_output) {
                     return [
                         "status"  => "error",
                         "message" => "Failed to create backup. Make sure you have enough space on the disk, or write permissions."
@@ -2249,7 +2842,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     glob($wordPressHomeDir . "*")
                 );
             } else {
-                $listOfFilesAndFolders = [$backupSQL];
+                $listOfFilesAndFolders = [];
             }
 
             if (!class_exists("ZipArchive")) {
@@ -2272,6 +2865,15 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 // Zip the whole thing
                 $archive->pack($listOfFilesAndFolders, $wordPressHomeDir);
 
+                // Restore expects the dump at the top of the archive, under this exact name
+                if ($type == "full" && !$archive->addFile($backupSQL, "mysql.zip")) {
+                    $archive->close();
+                    return [
+                        "status"  => "error",
+                        "message" => "Failed to add the database to the backup archive.",
+                    ];
+                }
+
                 $archive->close();
             }
 
@@ -2283,31 +2885,38 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 ];
             }
 
-            // Remote the MySQL backup from Root Dir (VERY IMPORTANT)
-            wp_delete_file($backupSQL);
+            unset(self::$tempPaths[$backupFile]);
 
             return [
                 "status"  => "success",
                 "message" => "Successfully created backup.",
-                "data"    => content_url(
-                    DIRECTORY_SEPARATOR . "plugins" . DIRECTORY_SEPARATOR . "xagio-seo" . DIRECTORY_SEPARATOR . "backups" . DIRECTORY_SEPARATOR . basename($backupFile)
-                ),
+                "data"    => self::createDownloadUrl($backupFile, $deleteAfterDownload),
             ];
         }
 
         // Function that handles the overall backup process
         public static function doBackup($type = "full")
         {
+            $createID = isset($_POST['create_id']) ? intval($_POST["create_id"]) : 0;
+
             try {
+                // Zipping a whole site in one request takes minutes and a lot of memory.
+                // Lift the PHP defaults where the host allows it; hard host caps still apply.
+                if (function_exists('set_time_limit')) {
+                    @set_time_limit(0);
+                }
+                if (function_exists('wp_raise_memory_limit')) {
+                    wp_raise_memory_limit('admin');
+                }
+
                 // Update keys first
                 XAGIO_SYNC::getBackupSettings();
 
-                $createID       = isset($_POST['create_id']) ? intval($_POST["create_id"]) : 0;
                 $backupLocation = get_option("XAGIO_BACKUP_LOCATION");
-                $tokens         = get_option("XAGIO_BACKUP_SETTINGS");
+                $xagio_tokens         = get_option("XAGIO_BACKUP_SETTINGS");
 
                 // Check if tokens and location are set
-                if (empty($tokens) || empty($backupLocation) || $backupLocation == "none") {
+                if (empty($xagio_tokens) || empty($backupLocation) || $backupLocation == "none") {
                     $message = "Please set your Storage Method and credentials for the preferred method.";
                     return self::handleOutput($createID, 'error', $message);
                 }
@@ -2321,25 +2930,26 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 // WordPress Directory and Backup Names
                 $wordPressHomeDir = ABSPATH;
+                $backupSQL        = null;
                 $siteName         = self::getName(site_url());
                 $backupName       = $siteName . "_backup_{$type}_" . gmdate("m-d-Y_H-i");
 
-                // Append a short secure random string to make it unique
-                $randomSuffix = hash('sha256', bin2hex(random_bytes(4))); // 8 hex characters
-                $backupName   .= "_" . $randomSuffix;
+                // On nginx this secret is all that stands between the archive and the public web
+                $backupName .= "_" . bin2hex(random_bytes(32));
 
                 $backupFile = $backupFolder . DIRECTORY_SEPARATOR . $backupName . ".zip";
-                $backupSQL  = $wordPressHomeDir . "mysql.zip";
+
+                // A backup that doesn't finish must not leave anything behind
+                self::guardTemp($backupFile);
 
                 if ($type == "full" || $type == "mysql") {
 
-                    if (file_exists($backupSQL)) {
-                        wp_delete_file($backupSQL);
-                    }
+                    // A database-only backup is the dump itself, a full one carries it inside the archive
+                    $backupSQL = $type == "mysql" ? $backupFile : self::tempPath(".zip");
 
                     // Start the MySQL backup process
-                    $output = self::doBackupMySQL($backupSQL);
-                    if (!$output) {
+                    $xagio_output = self::doBackupMySQL($backupSQL);
+                    if (!$xagio_output) {
                         return self::handleOutput($createID, "error", "Failed to create database backup. Make sure you have enough space on the disk, or write permissions.");
                     }
 
@@ -2358,26 +2968,33 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     }
 
                     $archive->pack($listOfFilesAndFolders, $wordPressHomeDir);
+
+                    // Restore expects the dump at the top of the archive, under this exact name
+                    if ($type == "full" && !$archive->addFile($backupSQL, "mysql.zip")) {
+                        $archive->close();
+                        return self::handleOutput($createID, "error", "Failed to add the database to the backup archive.");
+                    }
+
                     $archive->close();
-
-                } else if ($type == "mysql") {
-
-                    xagio_rename($backupSQL, $backupFile);
 
                 }
 
 
                 if (!file_exists($backupFile)) {
-                    return self::handleOutput($createID, "error", "Failed to create a backup. Could not zip the files.");
+                    return self::handleOutput($createID, "error", "Failed to create a backup. Could not zip the files (archive was not finalized, usually a PHP time or memory limit).");
                 }
 
-                if ($type == "full" || $type == "mysql") {
-                    // Remove the MySQL backup from Root Dir
-                    wp_delete_file($backupSQL);
+                if (filesize($backupFile) === 0) {
+                    wp_delete_file($backupFile);
+                    return self::handleOutput($createID, "error", "Failed to create a backup. The zip archive is empty.");
                 }
+
+                // Done with the temp files, don't keep them around during a long upload
+                unset(self::$tempPaths[$backupFile]);
+                self::cleanupTemp();
 
                 // Start uploading the backup to the remote server
-                $upload_status = self::uploadToRemoteServer($backupLocation, $tokens, $backupFile, $siteName, $createID);
+                $upload_status = self::uploadToRemoteServer($backupLocation, $xagio_tokens, $backupFile, $siteName, $createID);
 
                 // Check if upload was successful
                 if (is_string($upload_status)) {
@@ -2389,9 +3006,13 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 return $upload_status;
 
-            } catch (Exception $ex) {
+            } catch (Throwable $ex) {
 
                 return self::handleOutput($createID, 'error', 'Backup failed. Error: ' . $ex->getMessage());
+
+            } finally {
+
+                self::cleanupTemp();
 
             }
         }
@@ -2417,28 +3038,28 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             ];
         }
 
-        private static function uploadToRemoteServer($backupLocation, $tokens, $backupFile, $siteName, $createID)
+        private static function uploadToRemoteServer($backupLocation, $xagio_tokens, $backupFile, $siteName, $createID)
         {
             switch ($backupLocation) {
                 case "dropbox":
-                    return self::uploadToDropbox($tokens, $backupFile, $siteName, $createID);
+                    return self::uploadToDropbox($xagio_tokens, $backupFile, $siteName, $createID);
                 case "onedrive":
-                    return self::uploadToOnedrive($tokens, $backupFile, $siteName, $createID);
+                    return self::uploadToOnedrive($xagio_tokens, $backupFile, $siteName, $createID);
                 case "googledrive":
-                    return self::uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID);
+                    return self::uploadToGoogleDrive($xagio_tokens, $backupFile, $siteName, $createID);
                 case "amazons3":
-                    return self::uploadToAmazonS3($tokens, $backupFile, $siteName, $createID);
+                    return self::uploadToAmazonS3($xagio_tokens, $backupFile, $siteName, $createID);
                 default:
                     return self::handleOutput($createID, "error", "Unsupported backup location.");
             }
         }
 
-        private static function uploadToAmazonS3($tokens, $backupFile, $siteName, $createID)
+        private static function uploadToAmazonS3($xagio_tokens, $backupFile, $siteName, $createID)
         {
-            $backup_AmazonAccessKey = $tokens["amazon"]["access_key"] ?? "";
-            $backup_AmazonSecretKey = $tokens["amazon"]["secret_key"] ?? "";
-            $backup_AmazonBucket    = $tokens["amazon"]["bucket"] ?? "";
-            $backup_AmazonRegion    = $tokens["amazon"]["region"] ?? "";
+            $backup_AmazonAccessKey = $xagio_tokens["amazon"]["access_key"] ?? "";
+            $backup_AmazonSecretKey = $xagio_tokens["amazon"]["secret_key"] ?? "";
+            $backup_AmazonBucket    = $xagio_tokens["amazon"]["bucket"] ?? "";
+            $backup_AmazonRegion    = $xagio_tokens["amazon"]["region"] ?? "";
 
             if (!empty($backup_AmazonAccessKey) && !empty($backup_AmazonSecretKey) && !empty($backup_AmazonBucket) && !empty($backup_AmazonRegion)) {
 
@@ -2463,9 +3084,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
         }
 
-        private static function uploadToDropbox($tokens, $backupFile, $siteName, $createID)
+        private static function uploadToDropbox($xagio_tokens, $backupFile, $siteName, $createID)
         {
-            $backup_DropboxAccessToken = $tokens["dropbox"] ?? "";
+            $backup_DropboxAccessToken = $xagio_tokens["dropbox"] ?? "";
 
             if (!empty($backup_DropboxAccessToken) && XAGIO_DROPBOX_KEY && XAGIO_DROPBOX_SECRET) {
                 $XAGIO_DropboxClient = new XAGIO_DropboxClient($backup_DropboxAccessToken);
@@ -2474,7 +3095,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 $dropboxOutput = $XAGIO_DropboxClient->upload($backupFile, "/" . $siteName, $createID);
 
                 if (isset($dropboxOutput["error"])) {
-                    return "Failed to upload backup to Dropbox. Info: " . $dropboxOutput["error"];
+                    // "error" is Dropbox's error object, which used to be printed as "Array" (T-138).
+                    return "Failed to upload backup to Dropbox. Info: " . ($dropboxOutput["error_text"] ?? XAGIO_DropboxClient::describe($dropboxOutput));
                 }
 
                 return [
@@ -2487,9 +3109,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
         }
 
-        private static function uploadToOnedrive($tokens, $backupFile, $siteName, $createID)
+        private static function uploadToOnedrive($xagio_tokens, $backupFile, $siteName, $createID)
         {
-            $backup_OnedriveAccessToken = $tokens["onedrive"] ?? "";
+            $backup_OnedriveAccessToken = $xagio_tokens["onedrive"] ?? "";
 
             if (!empty($backup_OnedriveAccessToken) && XAGIO_ONEDRIVE_KEY && XAGIO_ONEDRIVE_SECRET) {
                 $XAGIO_OnedriveClient = new XAGIO_OnedriveClient();
@@ -2514,9 +3136,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             }
         }
 
-        private static function uploadToGoogleDrive($tokens, $backupFile, $siteName, $createID)
+        private static function uploadToGoogleDrive($xagio_tokens, $backupFile, $siteName, $createID)
         {
-            $backup_XAGIO_GoogleDriveAccessToken = $tokens["googledrive"] ?? "";
+            $backup_XAGIO_GoogleDriveAccessToken = $xagio_tokens["googledrive"] ?? "";
 
             if (!empty($backup_XAGIO_GoogleDriveAccessToken) && XAGIO_GOOGLEDRIVE_KEY && XAGIO_GOOGLEDRIVE_SECRET) {
                 $XAGIO_GoogleDriveClient = new XAGIO_GoogleDrive($backup_XAGIO_GoogleDriveAccessToken);
@@ -2540,9 +3162,9 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
         }
 
         // Function that handle MySQL backup
-        public static function doBackupMySQL($location)
+        public static function doBackupMySQL($xagio_location)
         {
-            if (!xagio_is_writable(dirname($location))) {
+            if (!xagio_is_writable(dirname($xagio_location))) {
                 return false;
             }
 
@@ -2554,23 +3176,19 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 WP_Filesystem();
             }
 
-            // Create the folder for storing MySQL backup
-            $backupFolder = XAGIO_PATH . "/backups_mysql";
-
-            if ($wp_filesystem->exists($backupFolder)) {
-                xagio_removeRecursiveDir($backupFolder);
-            }
+            // Create the folder for storing MySQL backup. It holds plain SQL, so its name has to be unguessable
+            $backupFolder = self::tempPath();
 
             xagio_mkdir($backupFolder);
 
             // Get all tables in the current database
             $tables = $wpdb->get_results("SHOW TABLES", ARRAY_N);
 
-            $i = 0;
+            $xagio_i = 0;
 
             foreach ($tables as $table) {
                 $table  = $table[0];
-                $i_file = str_pad($i, 6, "0", STR_PAD_LEFT);
+                $i_file = str_pad($xagio_i, 6, "0", STR_PAD_LEFT);
 
                 // Create table structure file
                 $tableDump   = "DROP TABLE IF EXISTS `{$table}`;\n";
@@ -2613,8 +3231,8 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                     $insertData = '';
                     foreach ($rows as $row) {
-                        $values = array_map(function ($value) use ($wpdb) {
-                            return isset($value) ? "'" . addslashes($value) . "'" : "NULL";
+                        $values = array_map(function ($xagio_value) use ($wpdb) {
+                            return isset($xagio_value) ? "'" . addslashes($xagio_value) . "'" : "NULL";
                         }, array_values($row));
 
                         $insertData .= "INSERT INTO `$table` VALUES (" . implode(", ", $values) . ");\n";
@@ -2642,7 +3260,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
 
                 // Close the file handle
                 call_user_func_array('fclose', array($fileHandle));
-                $i++;
+                $xagio_i++;
             }
 
             $listOfFilesAndFolders = glob($backupFolder . "/*");
@@ -2654,7 +3272,7 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 // Start the ZIP creation process
                 $archive = new xagio_ZipArchiveX();
                 if ($archive->open(
-                        $location, ZipArchive::CREATE | ZipArchive::OVERWRITE
+                        $xagio_location, ZipArchive::CREATE | ZipArchive::OVERWRITE
                     ) !== true) {
                     return false;
                 }
@@ -2666,37 +3284,37 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                 }
             }
 
-            xagio_removeRecursiveDir($backupFolder);
+            self::deleteTemp($backupFolder);
 
-            return $location;
+            return $xagio_location;
         }
 
         // Functions that handle SQL files
-        public static function remove_comments(&$output)
+        public static function remove_comments(&$xagio_output)
         {
-            $lines  = explode("\n", $output);
-            $output = "";
+            $lines  = explode("\n", $xagio_output);
+            $xagio_output = "";
 
             // try to keep mem. use down
             $linecount = count($lines);
 
             $in_comment = false;
-            for ($i = 0; $i < $linecount; $i++) {
-                if (preg_match("/^\/\*/", preg_quote($lines[$i]))) {
+            for ($xagio_i = 0; $xagio_i < $linecount; $xagio_i++) {
+                if (preg_match("/^\/\*/", preg_quote($lines[$xagio_i]))) {
                     $in_comment = true;
                 }
 
                 if (!$in_comment) {
-                    $output .= $lines[$i] . "\n";
+                    $xagio_output .= $lines[$xagio_i] . "\n";
                 }
 
-                if (preg_match("/\*\/$/", preg_quote($lines[$i]))) {
+                if (preg_match("/\*\/$/", preg_quote($lines[$xagio_i]))) {
                     $in_comment = false;
                 }
             }
 
             unset($lines);
-            return $output;
+            return $xagio_output;
         }
 
         public static function remove_remarks($sql)
@@ -2707,48 +3325,48 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
             $sql = "";
 
             $linecount = count($lines);
-            $output    = "";
+            $xagio_output    = "";
 
-            for ($i = 0; $i < $linecount; $i++) {
-                if ($i != $linecount - 1 || strlen($lines[$i]) > 0) {
-                    if (isset($lines[$i][0]) && $lines[$i][0] != "#") {
-                        $output .= $lines[$i] . "\n";
+            for ($xagio_i = 0; $xagio_i < $linecount; $xagio_i++) {
+                if ($xagio_i != $linecount - 1 || strlen($lines[$xagio_i]) > 0) {
+                    if (isset($lines[$xagio_i][0]) && $lines[$xagio_i][0] != "#") {
+                        $xagio_output .= $lines[$xagio_i] . "\n";
                     } else {
-                        $output .= "\n";
+                        $xagio_output .= "\n";
                     }
                     // Trading a bit of speed for lower mem. use here.
-                    $lines[$i] = "";
+                    $lines[$xagio_i] = "";
                 }
             }
 
-            return $output;
+            return $xagio_output;
         }
 
         public static function split_sql_file($sql, $delimiter)
         {
             // Split up our string into "possible" SQL statements.
-            $tokens = explode($delimiter, $sql);
+            $xagio_tokens = explode($delimiter, $sql);
 
             // try to save mem.
             $sql    = "";
-            $output = [];
+            $xagio_output = [];
 
             // we don't actually care about the matches preg gives us.
             $matches = [];
 
             // this is faster than calling count($oktens) every time thru the loop.
-            $token_count = count($tokens);
-            for ($i = 0; $i < $token_count; $i++) {
+            $token_count = count($xagio_tokens);
+            for ($xagio_i = 0; $xagio_i < $token_count; $xagio_i++) {
                 // Don't wanna add an empty string as the last thing in the array.
-                if ($i != $token_count - 1 || strlen($tokens[$i] > 0)) {
+                if ($xagio_i != $token_count - 1 || strlen($xagio_tokens[$xagio_i] > 0)) {
                     // This is the total number of single quotes in the token.
                     $total_quotes = preg_match_all(
-                        "/'/", $tokens[$i], $matches
+                        "/'/", $xagio_tokens[$xagio_i], $matches
                     );
                     // Counts single quotes that are preceded by an odd number of backslashes,
                     // which means they're escaped quotes.
                     $escaped_quotes = preg_match_all(
-                        "/(?<!\\\\)(\\\\\\\\)*\\\\'/", $tokens[$i], $matches
+                        "/(?<!\\\\)(\\\\\\\\)*\\\\'/", $xagio_tokens[$xagio_i], $matches
                     );
 
                     $unescaped_quotes = $total_quotes - $escaped_quotes;
@@ -2756,28 +3374,28 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                     // If the number of unescaped quotes is even, then the delimiter did NOT occur inside a string literal.
                     if ($unescaped_quotes % 2 == 0) {
                         // It's a complete sql statement.
-                        $output[] = $tokens[$i];
+                        $xagio_output[] = $xagio_tokens[$xagio_i];
                         // save memory.
-                        $tokens[$i] = "";
+                        $xagio_tokens[$xagio_i] = "";
                     } else {
                         // incomplete sql statement. keep adding tokens until we have a complete one.
                         // $temp will hold what we have so far.
-                        $temp = $tokens[$i] . $delimiter;
+                        $temp = $xagio_tokens[$xagio_i] . $delimiter;
                         // save memory..
-                        $tokens[$i] = "";
+                        $xagio_tokens[$xagio_i] = "";
 
                         // Do we have a complete statement yet?
                         $complete_stmt = false;
 
-                        for ($j = $i + 1; !$complete_stmt && $j < $token_count; $j++) {
+                        for ($j = $xagio_i + 1; !$complete_stmt && $j < $token_count; $j++) {
                             // This is the total number of single quotes in the token.
                             $total_quotes = preg_match_all(
-                                "/'/", $tokens[$j], $matches
+                                "/'/", $xagio_tokens[$j], $matches
                             );
                             // Counts single quotes that are preceded by an odd number of backslashes,
                             // which means they're escaped quotes.
                             $escaped_quotes = preg_match_all(
-                                "/(?<!\\\\)(\\\\\\\\)*\\\\'/", $tokens[$j], $matches
+                                "/(?<!\\\\)(\\\\\\\\)*\\\\'/", $xagio_tokens[$j], $matches
                             );
 
                             $unescaped_quotes = $total_quotes - $escaped_quotes;
@@ -2785,40 +3403,40 @@ if (!class_exists("XAGIO_MODEL_BACKUPS")) {
                             if ($unescaped_quotes % 2 == 1) {
                                 // odd number of unescaped quotes. In combination with the previous incomplete
                                 // statement(s), we now have a complete statement. (2 odds always make an even)
-                                $output[] = $temp . $tokens[$j];
+                                $xagio_output[] = $temp . $xagio_tokens[$j];
 
                                 // save memory.
-                                $tokens[$j] = "";
+                                $xagio_tokens[$j] = "";
                                 $temp       = "";
 
                                 // exit the loop.
                                 $complete_stmt = true;
                                 // make sure the outer loop continues at the right point.
-                                $i = $j;
+                                $xagio_i = $j;
                             } else {
                                 // even number of unescaped quotes. We still don't have a complete statement.
                                 // (1 odd and 1 even always make an odd)
-                                $temp .= $tokens[$j] . $delimiter;
+                                $temp .= $xagio_tokens[$j] . $delimiter;
                                 // save memory.
-                                $tokens[$j] = "";
+                                $xagio_tokens[$j] = "";
                             }
                         } // for..
                     } // else
                 }
             }
 
-            return $output;
+            return $xagio_output;
         }
 
-        public static function getName($url, $only_host = false)
+        public static function getName($xagio_url, $only_host = false)
         {
-            $parts = wp_parse_url($url);
+            $parts = wp_parse_url($xagio_url);
             if ($only_host) {
-                $name = $parts["host"];
+                $xagio_name = $parts["host"];
             } else {
-                $name = str_replace(".", "_", $parts["host"]);
+                $xagio_name = str_replace(".", "_", $parts["host"]);
             }
-            return $name;
+            return $xagio_name;
         }
 
         private static function loadKeys()

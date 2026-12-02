@@ -45,11 +45,21 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
                 'XAGIO_MODEL_DASHBOARD',
                 'deactivate'
             ]);
+
+			if (XAGIO_CONNECTED) {
+		        $account_details = get_option('XAGIO_ACCOUNT_DETAILS');
+		        $has_placeholder = is_array($account_details) &&
+		            (strtolower((string) ($account_details['first_name'] ?? '')) === 'n/a' ||
+		             strtolower((string) ($account_details['last_name']  ?? '')) === 'n/a');
+		        if (!$account_details || $has_placeholder) {
+			        XAGIO_SYNC::getMembershipInfo();
+		        }
+			}
         }
 
-        public static function enqueue_assets($hook)
+        public static function enqueue_assets($xagio_hook)
         {
-            if ('plugins.php' !== $hook) {
+            if ('plugins.php' !== $xagio_hook) {
                 return;
             }
 
@@ -73,7 +83,7 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
 
             if (isset($_POST['xagio_remove_data_remote'])) {
                 $disconnect = XAGIO_API::apiRequest(
-                    $apiEndpoint = 'license', $method = 'DELETE', $args = ['delete' => 'all'], $http_code, $without_license = FALSE
+                    $apiEndpoint = 'license', $method = 'DELETE', $xagio_args = ['delete' => 'all'], $xagio_http_code, $without_license = FALSE
                 );
 
                 delete_option('XAGIO_LICENSE_EMAIL');
@@ -84,7 +94,7 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
 
             if (isset($_POST['xagio_remove_license']) && !$alreadyRemoved) {
                 XAGIO_API::apiRequest(
-                    $apiEndpoint = 'license', $method = 'DELETE', $args = [], $http_code, $without_license = FALSE
+                    $apiEndpoint = 'license', $method = 'DELETE', $xagio_args = [], $xagio_http_code, $without_license = FALSE
                 );
                 delete_option('XAGIO_LICENSE_EMAIL');
                 delete_option('XAGIO_LICENSE_KEY');
@@ -92,6 +102,12 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
 
             if (isset($_POST['xagio_remove_data'])) {
                 XAGIO_CORE::loadModels('removeTable');
+
+	            global $wpdb;
+				$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '%XAGIO%'");
+
+	            // 10 sec transient to prevent xagio default options save again
+	            set_transient('xagio_deactivating', true, 10);
             }
 
             xagio_jsonc([
@@ -108,10 +124,10 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $url      = sanitize_url(wp_unslash($_POST['url']));
-            $redirect = sanitize_text_field(wp_unslash($_POST['redirect']));
-            $email    = sanitize_email(wp_unslash($_POST['email']));
-            $api_key  = XAGIO_API::getAPIKey(true);
+            $xagio_url = sanitize_url(wp_unslash($_POST['url']));
+            $redirect  = sanitize_text_field(wp_unslash($_POST['redirect']));
+            $email     = sanitize_email(wp_unslash($_POST['email']));
+            $api_key   = XAGIO_API::getAPIKey(true);
 
             if ($api_key != false) {
 
@@ -119,7 +135,7 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
                     'status'  => 'success',
                     'message' => 'API key generated.',
                     'data'    => [
-                        'url'      => $url,
+                        'url'      => $xagio_url,
                         'redirect' => $redirect . $api_key,
                         'email'    => $email
                     ]
@@ -137,11 +153,13 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
 
         public static function disconnectAccount()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $disconnect = XAGIO_API::apiRequest(
-                $apiEndpoint = 'license', $method = 'DELETE', $args = [], $http_code, $without_license = FALSE
+                $apiEndpoint = 'license', $method = 'DELETE', $xagio_args = [], $xagio_http_code, $without_license = FALSE
             );
 
-            if ($http_code == 200) {
+            if ($xagio_http_code == 200) {
                 update_option('XAGIO_LICENSE_EMAIL', false);
                 update_option('XAGIO_LICENSE_KEY', false);
                 delete_option('XAGIO_ACCOUNT_DETAILS');
@@ -157,6 +175,8 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
 
         public static function xagioFixRequirement()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $action = sanitize_text_field(wp_unslash($_POST['fix_action']));
 
             $requirements_array = [
@@ -176,8 +196,8 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
                 "xagio_requirements_syntax_highlighting"
             ];
 
-            if(in_array($action, $requirements_array)){
-                if(method_exists(self::class, $action)) {
+            if (in_array($action, $requirements_array)) {
+                if (method_exists(self::class, $action)) {
                     self::$action();
                 } else {
                     xagio_json('redirect', 'Check out help docs for more information.', 'https://docs.xagio.com/');
@@ -185,13 +205,15 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
             }
         }
 
-        public static function xagio_requirements_syntax_highlighting() {
+        public static function xagio_requirements_syntax_highlighting()
+        {
             $user_id = get_current_user_id();
-            update_user_meta( $user_id, 'syntax_highlighting', 'true' );
+            update_user_meta($user_id, 'syntax_highlighting', 'true');
             xagio_json('success', 'Syntax Highlighting Enabled. Refreshing Page');
         }
 
-        public static function xagio_requirements_wordpress_permalinks() {
+        public static function xagio_requirements_wordpress_permalinks()
+        {
             global $wp_rewrite;
             $wp_rewrite->set_permalink_structure('/%postname%/');
             $wp_rewrite->flush_rules();
@@ -200,44 +222,50 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
 
         public static function getXagioLinksDashboard()
         {
-            $result = XAGIO_API::apiRequest($endpoint = 'info', $method = 'GET', [
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            $xagio_result = XAGIO_API::apiRequest($endpoint = 'info', $method = 'GET', [
                 'type' => 'xagio_links',
-            ], $http_code);
+            ], $xagio_http_code);
 
             // Cache the result for 1 day (86400 seconds)
-            set_transient('xagio_links_transient', $result, 86400);
+            set_transient('xagio_links_transient', $xagio_result, 86400);
 
             // Set content type to JSON
-            xagio_jsonc($result);
+            xagio_jsonc($xagio_result);
         }
 
         public static function getXagioLinks()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $transient_key = 'xagio_links_transient';
             $cached_result = get_transient($transient_key);
 
             if ($cached_result != false) {
                 // If we have a cached result, use it
-                $result = $cached_result;
+                $xagio_result = $cached_result;
             } else {
                 // Otherwise, make the API request
-                $http_code = 0;
-                $result    = XAGIO_API::apiRequest($endpoint = 'info', $method = 'GET', [
+                $xagio_http_code = 0;
+                $xagio_result    = XAGIO_API::apiRequest($endpoint = 'info', $method = 'GET', [
                     'type' => 'xagio_links',
-                ], $http_code);
+                ], $xagio_http_code);
 
                 // Cache the result for 1 day (86400 seconds)
-                set_transient($transient_key, $result, 86400);
+                set_transient($transient_key, $xagio_result, 86400);
             }
 
             // Set content type to JSON
-            xagio_jsonc($result);
+            xagio_jsonc($xagio_result);
         }
 
         public static function getAnnouncements()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $announcements = XAGIO_API::apiRequest(
-                $apiEndpoint = 'announcements', $method = 'GET', $args = [], $http_code, $without_license = TRUE
+                $apiEndpoint = 'announcements', $method = 'GET', $xagio_args = [], $xagio_http_code, $without_license = TRUE
             );
 
             // set content type to json
@@ -248,74 +276,74 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
         {
             // Define requirements
             $requirements = [
-                'PHP Version is too low' => [
-                    'condition' => version_compare(PHP_VERSION, '7.0.0', '>='),
-                    'action'    => 'xagio_requirements_php_version',
+                'PHP Version is too low'                                         => [
+                    'condition'   => version_compare(PHP_VERSION, '7.0.0', '>='),
+                    'action'      => 'xagio_requirements_php_version',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'PHP Post Max Size is too low' => [
-                    'condition' => (self::convertToBytes(ini_get('post_max_size')) >= 8 * 1024 * 1024),
-                    'action'    => 'xagio_requirements_php_post_max_size',
+                'PHP Post Max Size is too low'                                   => [
+                    'condition'   => (self::convertToBytes(ini_get('post_max_size')) >= 8 * 1024 * 1024),
+                    'action'      => 'xagio_requirements_php_post_max_size',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'PHP Max Upload Size is too low' => [
-                    'condition' => (self::convertToBytes(ini_get('upload_max_filesize')) >= 2 * 1024 * 1024),
-                    'action'    => 'xagio_requirements_php_max_upload_size',
+                'PHP Max Upload Size is too low'                                 => [
+                    'condition'   => (self::convertToBytes(ini_get('upload_max_filesize')) >= 2 * 1024 * 1024),
+                    'action'      => 'xagio_requirements_php_max_upload_size',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'PHP Time Limit is too low' => [
-                    'condition' => (ini_get('max_execution_time') == 0 || ini_get('max_execution_time') >= 15),
-                    'action'    => 'xagio_requirements_php_time_limit',
+                'PHP Time Limit is too low'                                      => [
+                    'condition'   => (ini_get('max_execution_time') == 0 || ini_get('max_execution_time') >= 15),
+                    'action'      => 'xagio_requirements_php_time_limit',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'PHP Max Input Vars is too low' => [
-                    'condition' => (ini_get('max_input_vars') >= 500),
-                    'action'    => 'xagio_requirements_php_max_input_vars',
+                'PHP Max Input Vars is too low'                                  => [
+                    'condition'   => (ini_get('max_input_vars') >= 500),
+                    'action'      => 'xagio_requirements_php_max_input_vars',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'PHP Memory Limit is too low' => [
-                    'condition' => (self::convertToBytes(ini_get('memory_limit')) >= 64 * 1024 * 1024 || ini_get('memory_limit') == -1),
-                    'action'    => 'xagio_requirements_php_memory_limit',
+                'PHP Memory Limit is too low'                                    => [
+                    'condition'   => (self::convertToBytes(ini_get('memory_limit')) >= 64 * 1024 * 1024 || ini_get('memory_limit') == -1),
+                    'action'      => 'xagio_requirements_php_memory_limit',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'OpenSSL not installed' => [
-                    'condition' => extension_loaded('openssl'),
-                    'action'    => 'xagio_requirements_openssl',
+                'OpenSSL not installed'                                          => [
+                    'condition'   => extension_loaded('openssl'),
+                    'action'      => 'xagio_requirements_openssl',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'cURL not installed' => [
-                    'condition' => extension_loaded('curl'),
-                    'action'    => 'xagio_requirements_curl',
+                'cURL not installed'                                             => [
+                    'condition'   => extension_loaded('curl'),
+                    'action'      => 'xagio_requirements_curl',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'ZipArchive not installed' => [
-                    'condition' => class_exists('ZipArchive'),
-                    'action'    => 'xagio_requirements_ziparchive',
+                'ZipArchive not installed'                                       => [
+                    'condition'   => class_exists('ZipArchive'),
+                    'action'      => 'xagio_requirements_ziparchive',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'DOMDocument not installed' => [
-                    'condition' => class_exists('DOMDocument'),
-                    'action'    => 'xagio_requirements_domdocument',
+                'DOMDocument not installed'                                      => [
+                    'condition'   => class_exists('DOMDocument'),
+                    'action'      => 'xagio_requirements_domdocument',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'WP Remote Get not found' => [
-                    'condition' => function_exists('wp_remote_get'),
-                    'action'    => 'xagio_requirements_wp_remote_get',
+                'WP Remote Get not found'                                        => [
+                    'condition'   => function_exists('wp_remote_get'),
+                    'action'      => 'xagio_requirements_wp_remote_get',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'WP Remote Post not found' => [
-                    'condition' => function_exists('wp_remote_post'),
-                    'action'    => 'xagio_requirements_wp_remote_post',
+                'WP Remote Post not found'                                       => [
+                    'condition'   => function_exists('wp_remote_post'),
+                    'action'      => 'xagio_requirements_wp_remote_post',
                     'button_text' => 'Visit Help Docs'
                 ],
-                'WordPress Permalinks not set to Post name or Custom' => [
-                    'condition' => self::isPermalinkStructureCorrect(),
-                    'action'    => 'xagio_requirements_wordpress_permalinks',
+                'WordPress Permalinks not set to Post name or Custom'            => [
+                    'condition'   => self::isPermalinkStructureCorrect(),
+                    'action'      => 'xagio_requirements_wordpress_permalinks',
                     'button_text' => 'Fix This Issue'
                 ],
                 'Syntax Highlighting is disabled, please check Profile Settings' => [
-                    'condition' => ('false' !== wp_get_current_user()->syntax_highlighting),
-                    'action'    => 'xagio_requirements_syntax_highlighting',
+                    'condition'   => ('false' !== wp_get_current_user()->syntax_highlighting),
+                    'action'      => 'xagio_requirements_syntax_highlighting',
                     'button_text' => 'Fix This Issue'
                 ],
             ];
@@ -331,36 +359,36 @@ if (!class_exists('XAGIO_MODEL_DASHBOARD')) {
             }
 
             // Prepare warning results
-            $result = '<div class="xagio-panel xagio-margin-bottom-medium">';
-            $result .= '<div class="xagio-panel-title">Your server does not meet all requirements to run Xagio properly!</div>';
-            $result .= '<div class="xagio-table-responsive">';
-            $result .= '<table class="xagio-system-status-table">';
-            $result .= '<tbody>';
+            $xagio_result = '<div class="xagio-panel xagio-margin-bottom-medium">';
+            $xagio_result .= '<div class="xagio-panel-title">Your server does not meet all requirements to run Xagio properly!</div>';
+            $xagio_result .= '<div class="xagio-table-responsive">';
+            $xagio_result .= '<table class="xagio-system-status-table">';
+            $xagio_result .= '<tbody>';
 
             foreach ($requirements as $requirement => $status) {
                 $action_name = $status['action'];
 
                 if (!$status['condition']) {
-                    $result .= '<tr>';
-                    $result .= '<td class="xagio-requirement-cell"><i class="xagio-icon xagio-icon-warning xagio-warning"></i> ' . esc_html($requirement) . '</td>';
-                    $result .= '<td class="xagio-requirement-button"><button class="xagio-button xagio-button-small xagio-button-primary xagio-fix-requirement" data-xagio-action="'. esc_attr($action_name) .'">'.esc_attr($status['button_text']).'</button></td>';
-                    $result .= '</tr>';
+                    $xagio_result .= '<tr>';
+                    $xagio_result .= '<td class="xagio-requirement-cell"><i class="xagio-icon xagio-icon-warning xagio-warning"></i> ' . esc_html($requirement) . '</td>';
+                    $xagio_result .= '<td class="xagio-requirement-button"><button class="xagio-button xagio-button-small xagio-button-primary xagio-fix-requirement" data-xagio-action="' . esc_attr($action_name) . '">' . esc_attr($status['button_text']) . '</button></td>';
+                    $xagio_result .= '</tr>';
                 }
             }
 
-            $result .= '</tbody>';
-            $result .= '</table>';
-            $result .= '</div>';
-            $result .= '<p>The Xagio plugin may not function correctly or communicate with the Dashboard as intended. Please address the above issues before using Xagio.</p>';
-            $result .= '</div>';
+            $xagio_result .= '</tbody>';
+            $xagio_result .= '</table>';
+            $xagio_result .= '</div>';
+            $xagio_result .= '<p>The Xagio plugin may not function correctly or communicate with the Dashboard as intended. Please address the above issues before using Xagio.</p>';
+            $xagio_result .= '</div>';
 
-            echo wp_kses_post($result);
+            echo wp_kses_post($xagio_result);
         }
 
-        private static function convertToBytes($value)
+        private static function convertToBytes($xagio_value)
         {
-            $unit  = strtolower(substr($value, -1));
-            $bytes = (int)$value;
+            $unit  = strtolower(substr($xagio_value, -1));
+            $bytes = (int)$xagio_value;
 
             switch ($unit) {
                 case 'g':

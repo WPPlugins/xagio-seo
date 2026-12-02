@@ -15,9 +15,9 @@
 if (!defined('ABSPATH'))
     exit; // Exit if accessed directly
 
-$post_types = get_option('XAGIO_SEO_DEFAULT_POST_TYPES');
-$og         = get_option('XAGIO_SEO_DEFAULT_OG');
-$ogs        = [
+$xagio_post_types = get_option('XAGIO_SEO_DEFAULT_POST_TYPES');
+$xagio_og         = get_option('XAGIO_SEO_DEFAULT_OG');
+$xagio_ogs        = [
     'homepage'     => 'Homepage',
     'post'         => 'Posts',
     'page'         => 'Pages',
@@ -27,7 +27,7 @@ $ogs        = [
     'archive_post' => 'Archive Post',
     'not_found'    => 'Not Found'
 ];
-$MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+$XAGIO_MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 ?>
 
 <div class="xagio-main-header xagio-main-header-big-gaps">
@@ -36,7 +36,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         SEO Settings
     </h2>
 
-    <?php if(isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
+    <?php if(isset($XAGIO_MEMBERSHIP_INFO["membership"]) && $XAGIO_MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
         <div class="xagio-header-actions">
             <a href="https://xagio.com/?goto=wppremfeatures" target="_blank" class="xagio-button xagio-button-secondary xagio-button-premium-button">
                 See Xagio Premium Features
@@ -68,6 +68,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         <li><a href="">Open Graph</a></li>
         <li><a href="">Taxonomies</a></li>
         <li><a href="">Scripts</a></li>
+        <li><a href="">Robots.txt</a></li>
     </ul>
 
     <div class="xagio-tab-content-holder">
@@ -647,9 +648,9 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         <!-- Open Graph -->
         <div class="xagio-tab-content">
 
-            <?php foreach ($ogs as $key => $title): ?>
+            <?php foreach ($xagio_ogs as $xagio_key => $title): ?>
 
-                <div class="xagio-accordion xagio-margin-bottom-medium <?php echo $key == 'homepage' ? 'xagio-accordion-opened' : ''; ?>">
+                <div class="xagio-accordion xagio-margin-bottom-medium <?php echo $xagio_key == 'homepage' ? 'xagio-accordion-opened' : ''; ?>">
                     <h3 class="xagio-accordion-title xagio-accordion-panel-title">
                         <span><?php echo esc_html($title); ?></span>
                         <i class="xagio-icon xagio-icon-arrow-down"></i>
@@ -671,14 +672,14 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <!-- Title -->
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input XAGIO_OG_TITLE"
-                                               name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($key); ?>][XAGIO_SEO_FACEBOOK_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$key]['XAGIO_SEO_FACEBOOK_TITLE']))); ?>"/>
+                                               name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($xagio_key); ?>][XAGIO_SEO_FACEBOOK_TITLE]"
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''))); ?>"/>
 
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5"
                                                   class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION"
-                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($key); ?>][XAGIO_SEO_FACEBOOK_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$key]['XAGIO_SEO_FACEBOOK_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($xagio_key); ?>][XAGIO_SEO_FACEBOOK_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                         <!-- Image -->
                                         <h3 class="pop">Image</h3>
@@ -686,13 +687,13 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <div class="input-group">
                                             <input type="text"
                                                    class="xagio-input-text-mini defaults-input XAGIO_OG_IMAGE"
-                                                   id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($key); ?>_XAGIO_SEO_FACEBOOK_IMAGE"
-                                                   name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($key); ?>][XAGIO_SEO_FACEBOOK_IMAGE]"
-                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$key]['XAGIO_SEO_FACEBOOK_IMAGE']))); ?>"/>
+                                                   id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($xagio_key); ?>_XAGIO_SEO_FACEBOOK_IMAGE"
+                                                   name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($xagio_key); ?>][XAGIO_SEO_FACEBOOK_IMAGE]"
+                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? ''))); ?>"/>
 
                                             <button class="xagio-button xagio-button-primary xagio-select-image"
                                                     type="button"
-                                                    data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($key); ?>_XAGIO_SEO_FACEBOOK_IMAGE">
+                                                    data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($xagio_key); ?>_XAGIO_SEO_FACEBOOK_IMAGE">
                                                 <i
                                                         class="xagio-icon xagio-icon-folder-open"></i> Browse
                                             </button>
@@ -711,11 +712,11 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                     <i class="xagio-icon xagio-icon-dots-horizontal"></i>
                                                 </div>
                                             </div>
-                                            <img src="<?php echo filter_var(@$og[$key]['XAGIO_SEO_FACEBOOK_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$og[$key]['XAGIO_SEO_FACEBOOK_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>" class="facebook-image-preview">
+                                            <img src="<?php echo filter_var($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>" class="facebook-image-preview">
                                             <div class="facebook-preview-content">
                                                 <div class="facebook-preview-url"><?php echo esc_url(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                                <div class="facebook-preview-title"><?php echo esc_html(@$og[$key]['XAGIO_SEO_FACEBOOK_TITLE']); ?></div>
-                                                <div class="facebook-preview-description"><?php echo esc_html(@$og[$key]['XAGIO_SEO_FACEBOOK_DESCRIPTION']); ?></div>
+                                                <div class="facebook-preview-title"><?php echo esc_html($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''); ?></div>
+                                                <div class="facebook-preview-description"><?php echo esc_html($xagio_og[$xagio_key]['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''); ?></div>
                                             </div>
                                         </div>
 
@@ -727,14 +728,14 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <!-- Title -->
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input XAGIO_OG_TITLE"
-                                               name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($key); ?>][XAGIO_SEO_TWITTER_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$key]['XAGIO_SEO_TWITTER_TITLE']))); ?>"/>
+                                               name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($xagio_key); ?>][XAGIO_SEO_TWITTER_TITLE]"
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_TITLE'] ?? ''))); ?>"/>
 
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5"
                                                   class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION"
-                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($key); ?>][XAGIO_SEO_TWITTER_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$key]['XAGIO_SEO_TWITTER_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($xagio_key); ?>][XAGIO_SEO_TWITTER_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                         <!-- Image -->
                                         <h3 class="pop">Image</h3>
@@ -742,15 +743,14 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <div class="input-group">
                                             <input type="text"
                                                    class="xagio-input-text-mini defaults-input XAGIO_OG_IMAGE"
-                                                   id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($key); ?>_XAGIO_SEO_TWITTER_IMAGE"
-                                                   name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($key); ?>][XAGIO_SEO_TWITTER_IMAGE]"
-                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$key]['XAGIO_SEO_TWITTER_IMAGE']))); ?>"/>
+                                                   id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($xagio_key); ?>_XAGIO_SEO_TWITTER_IMAGE"
+                                                   name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($xagio_key); ?>][XAGIO_SEO_TWITTER_IMAGE]"
+                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_IMAGE'] ?? ''))); ?>"/>
 
                                             <button class="xagio-button xagio-button-primary xagio-select-image"
                                                     type="button"
-                                                    data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($key); ?>_XAGIO_SEO_TWITTER_IMAGE">
-                                                <i
-                                                        class="xagio-icon xagio-icon-folder-open"></i> Browse
+                                                    data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($xagio_key); ?>_XAGIO_SEO_TWITTER_IMAGE">
+                                                <i class="xagio-icon xagio-icon-folder-open"></i> Browse
                                             </button>
                                         </div>
 
@@ -770,12 +770,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                             <div class="twitter-preview-holder">
                                                 <div class="twitter-image-preview-holder">
-                                                    <img src="<?php echo filter_var(@$og[$key]['XAGIO_SEO_TWITTER_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$og[$key]['XAGIO_SEO_TWITTER_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>" class="twitter-image-preview">
+                                                    <img src="<?php echo filter_var($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>" class="twitter-image-preview">
                                                 </div>
                                                 <div class="twitter-preview-content">
                                                     <div class="twitter-preview-url"><?php echo esc_url(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                                    <div class="twitter-preview-title"><?php echo esc_html(@$og[$key]['XAGIO_SEO_TWITTER_TITLE']); ?></div>
-                                                    <div class="twitter-preview-description"><?php echo esc_html(@$og[$key]['XAGIO_SEO_TWITTER_DESCRIPTION']); ?></div>
+                                                    <div class="twitter-preview-title"><?php echo esc_html($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_TITLE'] ?? ''); ?></div>
+                                                    <div class="twitter-preview-description"><?php echo esc_html($xagio_og[$xagio_key]['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''); ?></div>
                                                 </div>
                                             </div>
                                         </div>
@@ -792,13 +792,13 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
             <?php foreach (XAGIO_MODEL_SEO::getOtherPostObjects() as $post_type) {
                 /* Code for get post label from post object */
-                $post_name = (is_array($post_type) ? $post_type['label'] : $post_type);
+                $xagio_post_name = (is_array($post_type) ? $post_type['label'] : $post_type);
                 $post_type = (is_array($post_type) ? $post_type['name'] : $post_type);
                 ?>
 
                 <div class="xagio-accordion xagio-margin-bottom-medium">
                     <h3 class="xagio-accordion-title xagio-accordion-panel-title">
-                        <span><?php echo esc_html($post_name); ?></span>
+                        <span><?php echo esc_html($xagio_post_name); ?></span>
                         <i class="xagio-icon xagio-icon-arrow-down"></i>
                     </h3>
                     <div class="xagio-accordion-content">
@@ -824,13 +824,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input XAGIO_OG_TITLE"
                                                name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_FACEBOOK_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$post_type]['XAGIO_SEO_FACEBOOK_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''))); ?>"/>
 
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
-                                        <textarea rows="5"
-                                                  class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION"
-                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_FACEBOOK_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$post_type]['XAGIO_SEO_FACEBOOK_DESCRIPTION']))); ?></textarea>
+                                        <textarea rows="5" class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION" name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_FACEBOOK_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''))); ?>
+                                        </textarea>
 
                                         <!-- Image -->
                                         <h3 class="pop">Image</h3>
@@ -840,13 +839,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                    class="xagio-input-text-mini defaults-input XAGIO_OG_IMAGE"
                                                    id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($post_type); ?>_XAGIO_SEO_FACEBOOK_IMAGE"
                                                    name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_FACEBOOK_IMAGE]"
-                                                   value="<?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$post_type]['XAGIO_SEO_FACEBOOK_IMAGE']))); ?>"/>
+                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? ''))); ?>"/>
 
                                             <button class="xagio-button xagio-button-primary xagio-select-image"
                                                     type="button"
                                                     data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($post_type); ?>_XAGIO_SEO_FACEBOOK_IMAGE">
-                                                <i
-                                                        class="xagio-icon xagio-icon-folder-open"></i> Browse
+                                                <i class="xagio-icon xagio-icon-folder-open"></i> Browse
                                             </button>
                                         </div>
 
@@ -863,11 +861,11 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                     <i class="xagio-icon xagio-icon-dots-horizontal"></i>
                                                 </div>
                                             </div>
-                                            <img src="<?php echo filter_var(@$og[$post_type]['XAGIO_SEO_FACEBOOK_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$og[$post_type]['XAGIO_SEO_FACEBOOK_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>" class="facebook-image-preview">
+                                            <img src="<?php echo filter_var($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp'; ?>" class="facebook-image-preview">
                                             <div class="facebook-preview-content">
                                                 <div class="facebook-preview-url"><?php echo esc_url(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                                <div class="facebook-preview-title"><?php echo esc_html(@$og[$post_type]['XAGIO_SEO_FACEBOOK_TITLE']); ?></div>
-                                                <div class="facebook-preview-description"><?php echo esc_html(@$og[$post_type]['XAGIO_SEO_FACEBOOK_DESCRIPTION']); ?></div>
+                                                <div class="facebook-preview-title"><?php echo esc_html($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''); ?></div>
+                                                <div class="facebook-preview-description"><?php echo esc_html($xagio_og[$post_type]['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''); ?></div>
                                             </div>
                                         </div>
 
@@ -881,13 +879,15 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input XAGIO_OG_TITLE"
                                                name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_TWITTER_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$post_type]['XAGIO_SEO_TWITTER_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$post_type]['XAGIO_SEO_TWITTER_TITLE'] ?? ''))); ?>"/>
 
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5"
                                                   class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION"
-                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_TWITTER_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$post_type]['XAGIO_SEO_TWITTER_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_TWITTER_DESCRIPTION]">
+                                                <?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$post_type]['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''))); ?>
+                                                </textarea>
 
                                         <!-- Image -->
                                         <h3 class="pop">Image</h3>
@@ -897,13 +897,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                    class="xagio-input-text-mini defaults-input XAGIO_OG_IMAGE"
                                                    id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($post_type); ?>_XAGIO_SEO_TWITTER_IMAGE"
                                                    name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_TWITTER_IMAGE]"
-                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$post_type]['XAGIO_SEO_TWITTER_IMAGE']))); ?>"/>
+                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$post_type]['XAGIO_SEO_TWITTER_IMAGE'] ?? ''))); ?>"/>
 
                                             <button class="xagio-button xagio-button-primary xagio-select-image"
                                                     type="button"
                                                     data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($post_type); ?>_XAGIO_SEO_TWITTER_IMAGE">
-                                                <i
-                                                        class="xagio-icon xagio-icon-folder-open"></i> Browse
+                                                <i class="xagio-icon xagio-icon-folder-open"></i> Browse
                                             </button>
                                         </div>
 
@@ -923,12 +922,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                             <div class="twitter-preview-holder">
                                                 <div class="twitter-image-preview-holder">
-                                                    <img src="<?php echo  filter_var(@$og[$post_type]['XAGIO_SEO_TWITTER_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$og[$post_type]['XAGIO_SEO_TWITTER_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>" class="twitter-image-preview">
+                                                    <img src="<?php echo filter_var($xagio_og[$post_type]['XAGIO_SEO_TWITTER_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_og[$post_type]['XAGIO_SEO_TWITTER_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp'; ?>" class="twitter-image-preview">
                                                 </div>
                                                 <div class="twitter-preview-content">
                                                     <div class="twitter-preview-url"><?php echo esc_url(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                                    <div class="twitter-preview-title"><?php echo esc_html(@$og[$post_type]['XAGIO_SEO_TWITTER_TITLE']); ?></div>
-                                                    <div class="twitter-preview-description"><?php echo esc_html(@$og[$post_type]['XAGIO_SEO_TWITTER_DESCRIPTION']); ?></div>
+                                                    <div class="twitter-preview-title"><?php echo esc_html($xagio_og[$post_type]['XAGIO_SEO_TWITTER_TITLE'] ?? ''); ?></div>
+                                                    <div class="twitter-preview-description"><?php echo esc_html($xagio_og[$post_type]['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''); ?></div>
                                                 </div>
                                             </div>
                                         </div>
@@ -943,7 +942,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
             <?php } ?>
 
-            <?php $taxonomies = get_option('XAGIO_SEO_DEFAULT_TAXONOMIES'); ?>
+            <?php $xagio_taxonomies = get_option('XAGIO_SEO_DEFAULT_TAXONOMIES'); ?>
             <?php foreach (XAGIO_MODEL_SEO::getAllTaxonomies() as $taxonomy) {
                 // Extract the taxonomy real name
                 $tax = get_taxonomy($taxonomy);
@@ -977,13 +976,13 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input XAGIO_OG_TITLE"
                                                name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_FACEBOOK_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''))); ?>"/>
 
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5"
                                                   class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION"
-                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_FACEBOOK_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_FACEBOOK_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                         <!-- Image -->
                                         <h3 class="pop">Image</h3>
@@ -993,13 +992,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                    class="xagio-input-text-mini defaults-input XAGIO_OG_IMAGE"
                                                    id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($taxonomy); ?>_XAGIO_SEO_FACEBOOK_IMAGE"
                                                    name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_FACEBOOK_IMAGE]"
-                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_IMAGE']))); ?>"/>
+                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? ''))); ?>"/>
 
                                             <button class="xagio-button xagio-button-primary xagio-select-image"
                                                     type="button"
                                                     data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($taxonomy); ?>_XAGIO_SEO_FACEBOOK_IMAGE">
-                                                <i
-                                                        class="xagio-icon xagio-icon-folder-open"></i> Browse
+                                                <i class="xagio-icon xagio-icon-folder-open"></i> Browse
                                             </button>
                                         </div>
 
@@ -1016,11 +1014,11 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                     <i class="xagio-icon xagio-icon-dots-horizontal"></i>
                                                 </div>
                                             </div>
-                                            <img src="<?php echo filter_var(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>" class="facebook-image-preview">
+                                            <img src="<?php echo filter_var($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>" class="facebook-image-preview">
                                             <div class="facebook-preview-content">
                                                 <div class="facebook-preview-url"><?php echo esc_url(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                                <div class="facebook-preview-title"><?php echo esc_html(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_TITLE']); ?></div>
-                                                <div class="facebook-preview-description"><?php echo esc_html(@$og[$taxonomy]['XAGIO_SEO_FACEBOOK_DESCRIPTION']); ?></div>
+                                                <div class="facebook-preview-title"><?php echo esc_html($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''); ?></div>
+                                                <div class="facebook-preview-description"><?php echo esc_html($xagio_og[$taxonomy]['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''); ?></div>
                                             </div>
                                         </div>
 
@@ -1033,13 +1031,13 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input XAGIO_OG_TITLE"
                                                name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_TWITTER_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$taxonomy]['XAGIO_SEO_TWITTER_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_TITLE'] ?? ''))); ?>"/>
 
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5"
                                                   class="xagio-input-textarea defaults-input XAGIO_OG_DESCRIPTION"
-                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_TWITTER_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$taxonomy]['XAGIO_SEO_TWITTER_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_TWITTER_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                         <!-- Image -->
                                         <h3 class="pop">Image</h3>
@@ -1049,13 +1047,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                    class="xagio-input-text-mini defaults-input XAGIO_OG_IMAGE"
                                                    id="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($taxonomy); ?>_XAGIO_SEO_TWITTER_IMAGE"
                                                    name="XAGIO_SEO_DEFAULT_OG[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_TWITTER_IMAGE]"
-                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$og[$taxonomy]['XAGIO_SEO_TWITTER_IMAGE']))); ?>"/>
+                                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_IMAGE'] ?? ''))); ?>"/>
 
                                             <button class="xagio-button xagio-button-primary xagio-select-image"
                                                     type="button"
                                                     data-target="XAGIO_SEO_DEFAULT_OG_<?php echo esc_attr($taxonomy); ?>_XAGIO_SEO_TWITTER_IMAGE">
-                                                <i
-                                                        class="xagio-icon xagio-icon-folder-open"></i> Browse
+                                                <i class="xagio-icon xagio-icon-folder-open"></i> Browse
                                             </button>
                                         </div>
 
@@ -1075,12 +1072,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                             <div class="twitter-preview-holder">
                                                 <div class="twitter-image-preview-holder">
-                                                    <img src="<?php echo  filter_var(@$og[$taxonomy]['XAGIO_SEO_TWITTER_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$og[$taxonomy]['XAGIO_SEO_TWITTER_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>" class="twitter-image-preview">
+                                                    <img src="<?php echo filter_var($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>" class="twitter-image-preview">
                                                 </div>
                                                 <div class="twitter-preview-content">
                                                     <div class="twitter-preview-url"><?php echo esc_url(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                                    <div class="twitter-preview-title"><?php echo esc_html(@$og[$taxonomy]['XAGIO_SEO_TWITTER_TITLE']); ?></div>
-                                                    <div class="twitter-preview-description"><?php echo esc_html(@$og[$taxonomy]['XAGIO_SEO_TWITTER_DESCRIPTION']); ?></div>
+                                                    <div class="twitter-preview-title"><?php echo esc_html($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_TITLE'] ?? ''); ?></div>
+                                                    <div class="twitter-preview-description"><?php echo esc_html($xagio_og[$taxonomy]['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''); ?></div>
                                                 </div>
                                             </div>
                                         </div>
@@ -1118,29 +1115,28 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             <h3 class="pop">Title</h3>
                             <input type="text" class="xagio-input-text-mini defaults-input"
                                    name="XAGIO_SEO_DEFAULT_POST_TYPES[homepage][XAGIO_SEO_TITLE]"
-                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types['homepage']['XAGIO_SEO_TITLE']))); ?>"/>
+                                   value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types['homepage']['XAGIO_SEO_TITLE'] ?? ''))); ?>"/>
 
                             <!-- Description -->
                             <h3 class="pop">Description</h3>
                             <textarea rows="5" class="xagio-input-textarea defaults-input"
-                                      name="XAGIO_SEO_DEFAULT_POST_TYPES[homepage][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types['homepage']['XAGIO_SEO_DESCRIPTION']))); ?></textarea>
+                                      name="XAGIO_SEO_DEFAULT_POST_TYPES[homepage][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types['homepage']['XAGIO_SEO_DESCRIPTION'] ?? ''))); ?></textarea>
 
                             <div class="xagio-save-changes-holder xagio-margin-top-large">
                                 <div class="xagio-slider-container">
                                     <input type="hidden" class="defaults-input"
                                            name="XAGIO_SEO_DEFAULT_POST_TYPES[homepage][XAGIO_SEO_ROBOTS]"
                                            id="ps_seo_slider-homepage"
-                                           value="<?php echo (@$post_types['homepage']['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
+                                           value="<?php echo ($xagio_post_types['homepage']['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 1 : 0; ?>">
                                     <div class="xagio-slider-frame">
-                                        <span class="xagio-slider-button <?php echo (@$post_types['homepage']['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
-                                              data-element="ps_seo_slider-homepage"></span>
+            <span class="xagio-slider-button <?php echo ($xagio_post_types['homepage']['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 'on' : ''; ?>"
+                  data-element="ps_seo_slider-homepage"></span>
                                     </div>
                                     <p class="xagio-slider-label">Don't Index & Follow <i
                                                 class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip
                                                 data-xagio-title="Do not index these kind of post types but add meta robots follow to them."></i>
                                     </p>
                                 </div>
-
                             </div>
                         </div>
                     </div>
@@ -1160,29 +1156,27 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                     <input type="text" class="xagio-input-text-mini defaults-input"
                                            name="XAGIO_SEO_DEFAULT_POST_TYPES[post][XAGIO_SEO_TITLE]"
-                                           value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types['post']['XAGIO_SEO_TITLE']))); ?>"/>
+                                           value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types['post']['XAGIO_SEO_TITLE'] ?? ''))); ?>"/>
                                     <!-- Description -->
                                     <h3 class="pop">Description</h3>
                                     <textarea rows="6" class="xagio-input-textarea defaults-input"
-                                              name="XAGIO_SEO_DEFAULT_POST_TYPES[post][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types['post']['XAGIO_SEO_DESCRIPTION']))); ?></textarea>
+                                              name="XAGIO_SEO_DEFAULT_POST_TYPES[post][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types['post']['XAGIO_SEO_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                     <div class="xagio-save-changes-holder xagio-margin-top-large">
                                         <div class="xagio-slider-container">
                                             <input type="hidden" class="defaults-input"
                                                    name="XAGIO_SEO_DEFAULT_POST_TYPES[post][XAGIO_SEO_ROBOTS]"
                                                    id="ps_seo_slider-post"
-                                                   value="<?php echo (@$post_types['post']['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
+                                                   value="<?php echo ($xagio_post_types['post']['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 1 : 0; ?>">
                                             <div class="xagio-slider-frame">
-                                                <span class="xagio-slider-button <?php echo (@$post_types['post']['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
-                                                      data-element="ps_seo_slider-post"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_post_types['post']['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 'on' : ''; ?>"
+                      data-element="ps_seo_slider-post"></span>
                                             </div>
                                             <p class="xagio-slider-label">Don't Index & Follow <i
                                                         class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip
                                                         data-xagio-title="Do not index these kind of post types but add meta robots follow to them."></i>
                                             </p>
                                         </div>
-
-
                                     </div>
                                 </div>
                             </div>
@@ -1191,12 +1185,12 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                     <?php foreach (XAGIO_MODEL_SEO::getOtherPostObjects() as $post_type) {
                         /* Code for get post label from post object */
-                        $post_name = (is_array($post_type) ? $post_type['label'] : $post_type);
+                        $xagio_post_name = (is_array($post_type) ? $post_type['label'] : $post_type);
                         $post_type = (is_array($post_type) ? $post_type['name'] : $post_type);
                         ?>
                         <div class="xagio-accordion xagio-margin-bottom-medium">
                             <h3 class="xagio-accordion-title xagio-accordion-panel-title">
-                                <span><?php echo esc_html(ucfirst($post_name)); ?></span><i
+                                <span><?php echo esc_html(ucfirst($xagio_post_name)); ?></span><i
                                         class="xagio-icon xagio-icon-arrow-down"></i></h3>
                             <div class="xagio-accordion-content">
                                 <div>
@@ -1205,21 +1199,22 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input"
                                                name="XAGIO_SEO_DEFAULT_POST_TYPES[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types[$post_type]['XAGIO_SEO_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types[$post_type]['XAGIO_SEO_TITLE'] ?? ''))); ?>"/>
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="6" class="xagio-input-textarea defaults-input"
-                                                  name="XAGIO_SEO_DEFAULT_POST_TYPES[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types[$post_type]['XAGIO_SEO_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_POST_TYPES[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_DESCRIPTION]">
+                                                <?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types[$post_type]['XAGIO_SEO_DESCRIPTION'] ?? ''))); ?>
+                                                </textarea>
 
                                         <div class="xagio-save-changes-holder xagio-margin-top-large">
                                             <div class="xagio-slider-container">
                                                 <input type="hidden" class="defaults-input"
                                                        name="XAGIO_SEO_DEFAULT_POST_TYPES[<?php echo esc_attr($post_type); ?>][XAGIO_SEO_ROBOTS]"
                                                        id="ps_seo_slider-<?php echo esc_attr($post_type); ?>"
-                                                       value="<?php echo (@$post_types[$post_type]['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
+                                                       value="<?php echo (($xagio_post_types[$post_type]['XAGIO_SEO_ROBOTS'] ?? 0) == 1) ? 1 : 0; ?>">
                                                 <div class="xagio-slider-frame">
-                                                    <span class="xagio-slider-button <?php echo (@$post_types[$post_type]['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
-                                                          data-element="ps_seo_slider-<?php echo esc_attr($post_type); ?>"></span>
+                                                    <span class="xagio-slider-button <?php echo (($xagio_post_types[$post_type]['XAGIO_SEO_ROBOTS'] ?? 0) == 1) ? 'on' : ''; ?>" data-element="ps_seo_slider-<?php echo esc_attr($post_type); ?>"></span>
                                                 </div>
                                                 <p class="xagio-slider-label">Don't Index & Follow <i
                                                             class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip
@@ -1236,8 +1231,8 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                     <?php } ?>
 
-                    <?php $miscellaneous = get_option('XAGIO_SEO_DEFAULT_MISCELLANEOUS'); ?>
-                    <?php $special_pages = [
+                    <?php $xagio_miscellaneous = get_option('XAGIO_SEO_DEFAULT_MISCELLANEOUS'); ?>
+                    <?php $xagio_special_pages = [
                         'search',
                         'author',
                         'archive',
@@ -1245,13 +1240,13 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         'not_found'
                     ]; ?>
 
-                    <?php foreach ($special_pages as $post_type) {
+                    <?php foreach ($xagio_special_pages as $post_type) {
                         /* Code for get post label from post object */
-                        $post_name = ucfirst(str_replace("_", " ", $post_type));
+                        $xagio_post_name = ucfirst(str_replace("_", " ", $post_type));
                         ?>
                         <div class="xagio-accordion xagio-margin-bottom-medium">
                             <h3 class="xagio-accordion-title xagio-accordion-panel-title">
-                                <span><?php echo esc_html(ucfirst($post_name)); ?></span><i
+                                <span><?php echo esc_html(ucfirst($xagio_post_name)); ?></span><i
                                         class="xagio-icon xagio-icon-arrow-down"></i></h3>
                             <div class="xagio-accordion-content">
                                 <div>
@@ -1260,28 +1255,27 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input"
                                                name="XAGIO_SEO_DEFAULT_MISCELLANEOUS[<?php echo esc_attr($post_type) ?>][XAGIO_SEO_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$miscellaneous[$post_type]['XAGIO_SEO_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_miscellaneous[$post_type]['XAGIO_SEO_TITLE'] ?? ''))); ?>"/>
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5" class="xagio-input-textarea defaults-input"
-                                                  name="XAGIO_SEO_DEFAULT_MISCELLANEOUS[<?php echo esc_attr($post_type) ?>][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$miscellaneous[$post_type]['XAGIO_SEO_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_MISCELLANEOUS[<?php echo esc_attr($post_type) ?>][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_miscellaneous[$post_type]['XAGIO_SEO_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                         <div class="xagio-save-changes-holder xagio-margin-top-large">
                                             <div class="xagio-slider-container">
                                                 <input type="hidden" class="defaults-input"
                                                        name="XAGIO_SEO_DEFAULT_MISCELLANEOUS[<?php echo esc_attr($post_type) ?>][XAGIO_SEO_ROBOTS]"
                                                        id="ps_seo_slider-<?php echo esc_attr($post_type) ?>"
-                                                       value="<?php echo (@$miscellaneous[$post_type]['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
+                                                       value="<?php echo ($xagio_miscellaneous[$post_type]['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 1 : 0; ?>">
                                                 <div class="xagio-slider-frame">
-                                                    <span class="xagio-slider-button <?php echo (@$miscellaneous[$post_type]['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
-                                                          data-element="ps_seo_slider-<?php echo esc_attr($post_type) ?>"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_miscellaneous[$post_type]['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 'on' : ''; ?>"
+                      data-element="ps_seo_slider-<?php echo esc_attr($post_type) ?>"></span>
                                                 </div>
                                                 <p class="xagio-slider-label">Don't Index & Follow <i
                                                             class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip
                                                             data-xagio-title="Do not index these kind of post types but add meta robots follow to them."></i>
                                                 </p>
                                             </div>
-
                                         </div>
                                     </div>
                                 </div>
@@ -1301,35 +1295,34 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                     <h3 class="pop">Title</h3>
                                     <input type="text" class="xagio-input-text-mini defaults-input"
                                            name="XAGIO_SEO_DEFAULT_POST_TYPES[page][XAGIO_SEO_TITLE]"
-                                           value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types['page']['XAGIO_SEO_TITLE']))); ?>"/>
+                                           value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types['page']['XAGIO_SEO_TITLE'] ?? ''))); ?>"/>
                                     <!-- Description -->
                                     <h3 class="pop">Description</h3>
                                     <textarea rows="6" class="xagio-input-textarea defaults-input"
-                                              name="XAGIO_SEO_DEFAULT_POST_TYPES[page][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$post_types['page']['XAGIO_SEO_DESCRIPTION']))); ?></textarea>
+                                              name="XAGIO_SEO_DEFAULT_POST_TYPES[page][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_post_types['page']['XAGIO_SEO_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                     <div class="xagio-save-changes-holder xagio-margin-top-large">
                                         <div class="xagio-slider-container">
                                             <input type="hidden" class="defaults-input"
                                                    name="XAGIO_SEO_DEFAULT_POST_TYPES[page][XAGIO_SEO_ROBOTS]"
                                                    id="ps_seo_slider-page"
-                                                   value="<?php echo (@$post_types['page']['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
+                                                   value="<?php echo ($xagio_post_types['page']['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 1 : 0; ?>">
                                             <div class="xagio-slider-frame">
-                                                <span class="xagio-slider-button <?php echo (@$post_types['page']['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
-                                                      data-element="ps_seo_slider-page"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_post_types['page']['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 'on' : ''; ?>"
+                      data-element="ps_seo_slider-page"></span>
                                             </div>
                                             <p class="xagio-slider-label">Don't Index & Follow <i
                                                         class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip
                                                         data-xagio-title="Do not index these kind of post types but add meta robots follow to them."></i>
                                             </p>
                                         </div>
-
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <?php $taxonomies = get_option('XAGIO_SEO_DEFAULT_TAXONOMIES'); ?>
+                    <?php $xagio_taxonomies = get_option('XAGIO_SEO_DEFAULT_TAXONOMIES'); ?>
                     <?php foreach (XAGIO_MODEL_SEO::getAllTaxonomies() as $taxonomy) {
                         // Extract the taxonomy real name
                         $tax = get_taxonomy($taxonomy);
@@ -1346,29 +1339,27 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         <h3 class="pop">Title</h3>
                                         <input type="text" class="xagio-input-text-mini defaults-input"
                                                name="XAGIO_SEO_DEFAULT_TAXONOMIES[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_TITLE]"
-                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag(@$taxonomies[$taxonomy]['XAGIO_SEO_TITLE']))); ?>"/>
+                                               value="<?php echo esc_attr(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_taxonomies[$taxonomy]['XAGIO_SEO_TITLE'] ?? ''))); ?>"/>
                                         <!-- Description -->
                                         <h3 class="pop">Description</h3>
                                         <textarea rows="5" class="xagio-input-textarea defaults-input"
-                                                  name="XAGIO_SEO_DEFAULT_TAXONOMIES[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag(@$taxonomies[$taxonomy]['XAGIO_SEO_DESCRIPTION']))); ?></textarea>
+                                                  name="XAGIO_SEO_DEFAULT_TAXONOMIES[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_DESCRIPTION]"><?php echo esc_textarea(stripslashes_deep(xagio_stripUnwantedCharTag($xagio_taxonomies[$taxonomy]['XAGIO_SEO_DESCRIPTION'] ?? ''))); ?></textarea>
 
                                         <div class="xagio-save-changes-holder xagio-margin-top-large">
                                             <div class="xagio-slider-container">
                                                 <input type="hidden" class="defaults-input"
                                                        name="XAGIO_SEO_DEFAULT_TAXONOMIES[<?php echo esc_attr($taxonomy); ?>][XAGIO_SEO_ROBOTS]"
                                                        id="ps_seo_slider-<?php echo esc_attr($taxonomy); ?>"
-                                                       value="<?php echo (@$taxonomies[$taxonomy]['XAGIO_SEO_ROBOTS'] == 1) ? 1 : 0; ?>">
+                                                       value="<?php echo ($xagio_taxonomies[$taxonomy]['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 1 : 0; ?>">
                                                 <div class="xagio-slider-frame">
-                                                    <span class="xagio-slider-button <?php echo (@$taxonomies[$taxonomy]['XAGIO_SEO_ROBOTS'] == 1) ? 'on' : ''; ?>"
-                                                          data-element="ps_seo_slider-<?php echo esc_attr($taxonomy); ?>"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_taxonomies[$taxonomy]['XAGIO_SEO_ROBOTS'] ?? 0) == 1 ? 'on' : ''; ?>"
+                      data-element="ps_seo_slider-<?php echo esc_attr($taxonomy); ?>"></span>
                                                 </div>
                                                 <p class="xagio-slider-label">Don't Index & Follow <i
                                                             class="xagio-icon xagio-icon-info help-icon" data-xagio-tooltip
                                                             data-xagio-title="Do not index these kind of post types but add meta robots follow to them."></i>
                                                 </p>
                                             </div>
-
-
                                         </div>
                                     </div>
                                 </div>
@@ -1454,6 +1445,159 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- Robots.txt -->
+        <div class="xagio-tab-content">
+
+            <?php if (file_exists(ABSPATH . 'robots.txt')) : ?>
+            <div class="xagio-alert xagio-alert-danger m-b-20">
+                <i class="xagio-icon xagio-icon-warning"></i>
+                A static <strong>robots.txt</strong> file exists on disk. WordPress serves that file directly, so the robots.txt rules managed by Xagio will <strong>not</strong> apply until the static file is removed.
+            </div>
+            <?php endif; ?>
+
+            <?php
+            $robots_content = XAGIO_MODEL_ROBOTS::getEffectiveRobots();
+            $xagio_ai_crawlers = XAGIO_MODEL_ROBOTS::aiCrawlers();
+            $xagio_ai_rules    = XAGIO_MODEL_ROBOTS::getAiRules();
+            $xagio_cs_keys     = XAGIO_MODEL_ROBOTS::contentSignalKeys();
+            $xagio_cs          = XAGIO_MODEL_ROBOTS::getContentSignal();
+            $xagio_cs_ids      = [
+                'search'   => 'XAGIO_CS_SEARCH',
+                'ai-input' => 'XAGIO_CS_AI_INPUT',
+                'ai-train' => 'XAGIO_CS_AI_TRAIN',
+            ];
+            ?>
+
+            <form class="robots">
+                <input type="hidden" name="action" value="xagio_robots_save"/>
+
+                <div class="xagio-panel xagio-margin-bottom-medium">
+                    <div class="xagio-flex-space-between">
+                        <h5 class="xagio-panel-title xagio-margin-bottom-remove">Robots.txt Editor</h5>
+                        <a href="<?php echo esc_url(home_url('/robots.txt')); ?>" target="_blank" rel="noopener"
+                           class="xagio-button xagio-button-primary">
+                            <i class="xagio-icon xagio-icon-external-link"></i>
+                            Open /robots.txt
+                        </a>
+                    </div>
+
+                    <div class="xagio-alert xagio-alert-primary m-b-20 xagio-margin-top-medium">
+                        <i class="xagio-icon xagio-icon-info"></i> Edit your site's virtual robots.txt rules below. AI-crawler blocks managed in the panel below are appended automatically.
+                    </div>
+
+                    <textarea name="XAGIO_ROBOTS_TXT_CUSTOM" id="XAGIO_ROBOTS_TXT_CUSTOM" class="xagio-input-textarea" rows="15" spellcheck="false"><?php echo esc_textarea($robots_content); ?></textarea>
+
+                    <div class="xagio-flex-row xagio-margin-top-medium">
+                        <button type="button" class="xagio-button xagio-button-outline robots-reset">
+                            <i class="xagio-icon xagio-icon-refresh"></i>
+                            Reset to Default
+                        </button>
+                        <button type="button" class="xagio-button xagio-button-primary robots-save">
+                            <i class="xagio-icon xagio-icon-check"></i>
+                            Save
+                        </button>
+                    </div>
+                </div>
+
+                <div class="xagio-panel xagio-margin-bottom-medium">
+                    <h5 class="xagio-panel-title">AI Crawlers</h5>
+
+                    <div class="xagio-alert xagio-alert-primary m-b-20">
+                        <i class="xagio-icon xagio-icon-info"></i> Default is allow - most sites want AI engines (ChatGPT, Claude, Perplexity, Gemini) to cite their content. Toggle a crawler <strong>off</strong> to write a <code>Disallow: /</code> block for that bot into your robots.txt.
+                    </div>
+
+                    <div class="xagio-3-columns xagio-ai-crawlers-grid">
+                        <?php foreach ($xagio_ai_crawlers as $xagio_ua => $xagio_ua_label):
+                            $xagio_ua_id = 'XAGIO_AI_' . strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', $xagio_ua));
+                            $xagio_ua_on = ($xagio_ai_rules[$xagio_ua] ?? 'allow') === 'allow';
+                        ?>
+                            <div class="xagio-slider-container">
+                                <input type="hidden"
+                                       name="XAGIO_AI_CRAWLER_RULES[<?php echo esc_attr($xagio_ua); ?>]"
+                                       id="<?php echo esc_attr($xagio_ua_id); ?>"
+                                       value="<?php echo $xagio_ua_on ? 1 : 0; ?>"
+                                       data-ai-crawler="1"/>
+                                <div class="xagio-slider-frame">
+                                    <span class="xagio-slider-button <?php echo $xagio_ua_on ? 'on' : ''; ?>"
+                                          data-element="<?php echo esc_attr($xagio_ua_id); ?>"></span>
+                                </div>
+                                <p class="xagio-slider-label"><?php echo esc_html($xagio_ua_label); ?></p>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="xagio-panel xagio-margin-bottom-medium">
+                    <h5 class="xagio-panel-title">Content Signal</h5>
+
+                    <div class="xagio-alert xagio-alert-primary m-b-20">
+                        <i class="xagio-icon xagio-icon-info"></i> The <a href="https://contentsignals.org" target="_blank" rel="noopener noreferrer"><code>Content-Signal</code></a> directive (Cloudflare-backed) lets you say <strong>how</strong> AI may use content it's allowed to read - separately from whether it can crawl. Most publishers allow search and citation but opt out of model training.
+                    </div>
+
+                    <div class="xagio-slider-container xagio-margin-bottom-medium">
+                        <input type="hidden" name="<?php echo esc_attr(XAGIO_MODEL_ROBOTS::OPTION_CS_ENABLED); ?>"
+                               id="<?php echo esc_attr(XAGIO_MODEL_ROBOTS::OPTION_CS_ENABLED); ?>"
+                               value="<?php echo $xagio_cs['enabled'] === '1' ? 1 : 0; ?>"/>
+                        <div class="xagio-slider-frame">
+                            <span class="xagio-slider-button <?php echo $xagio_cs['enabled'] === '1' ? 'on' : ''; ?>"
+                                  data-element="<?php echo esc_attr(XAGIO_MODEL_ROBOTS::OPTION_CS_ENABLED); ?>"></span>
+                        </div>
+                        <p class="xagio-slider-label">Add Content-Signal to robots.txt
+                            <i class="xagio-icon xagio-icon-info"
+                               data-xagio-tooltip data-xagio-title="When enabled, a single Content-Signal line is written into your robots.txt User-agent: * group."></i>
+                        </p>
+                    </div>
+
+                    <div class="xagio-3-columns xagio-content-signal-grid">
+                        <?php
+                        $xagio_cs_help = [
+                            'search'   => 'Allow appearing in AI-powered search results and being linked.',
+                            'ai-input' => 'Allow your content to be used as input/grounding for AI answers (with citation).',
+                            'ai-train' => 'Allow your content to be used to train AI models. Most publishers turn this OFF.',
+                        ];
+                        foreach ($xagio_cs_keys as $xagio_cs_key => $xagio_cs_label):
+                            $xagio_cs_id = $xagio_cs_ids[$xagio_cs_key] ?? ('XAGIO_CS_' . strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', $xagio_cs_key)));
+                            $xagio_cs_on = (($xagio_cs['signals'][$xagio_cs_key] ?? 'no') === 'yes');
+                        ?>
+                            <div class="xagio-slider-container">
+                                <input type="hidden"
+                                       name="<?php echo esc_attr(XAGIO_MODEL_ROBOTS::OPTION_CS_SIGNALS); ?>[<?php echo esc_attr($xagio_cs_key); ?>]"
+                                       id="<?php echo esc_attr($xagio_cs_id); ?>"
+                                       value="<?php echo $xagio_cs_on ? 1 : 0; ?>"
+                                       data-content-signal="1"/>
+                                <div class="xagio-slider-frame">
+                                    <span class="xagio-slider-button <?php echo $xagio_cs_on ? 'on' : ''; ?>"
+                                          data-element="<?php echo esc_attr($xagio_cs_id); ?>"></span>
+                                </div>
+                                <p class="xagio-slider-label"><?php echo esc_html($xagio_cs_label); ?>
+                                    <i class="xagio-icon xagio-icon-info"
+                                       data-xagio-tooltip data-xagio-title="<?php echo esc_attr($xagio_cs_help[$xagio_cs_key] ?? ''); ?>"></i>
+                                </p>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="xagio-panel">
+                    <h5 class="xagio-panel-title">CDN / Upstream Diagnostic</h5>
+
+                    <div class="xagio-alert xagio-alert-primary m-b-20">
+                        <i class="xagio-icon xagio-icon-info"></i> Many sites are silently AI-blocked at the CDN layer (e.g. Cloudflare's "Block AI bots"). This check fetches your live <code>/robots.txt</code> and compares with Xagio settings.
+                    </div>
+
+                    <div class="xagio-flex-row xagio-margin-bottom-medium">
+                        <button type="button" class="xagio-button xagio-button-primary" id="xagio-robots-cdn-check">
+                            <i class="xagio-icon xagio-icon-refresh"></i>
+                            Check live robots.txt
+                        </button>
+                    </div>
+
+                    <div id="xagio-robots-cdn-result"></div>
+                </div>
+            </form>
+
         </div>
 
     </div>

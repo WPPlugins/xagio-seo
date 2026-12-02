@@ -16,6 +16,10 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'XAGIO_MODEL_PROJECTS',
                 'getTopTenDomains'
             ]);
+            add_action('admin_post_xagio_get_top_ten_resolve', [
+                'XAGIO_MODEL_PROJECTS',
+                'getTopTenDomainsResolve'
+            ]);
             add_action('admin_post_xagio_generate_audit', [
                 'XAGIO_MODEL_PROJECTS',
                 'generateAudit'
@@ -44,15 +48,6 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'XAGIO_MODEL_PROJECTS',
                 'getGroups'
             ]);
-            add_action('admin_post_xagio_get_alert_project_id', [
-                'XAGIO_MODEL_PROJECTS',
-                'getAlertProjectID'
-            ]);
-            add_action('admin_post_xagio_remove_alert_project_id', [
-                'XAGIO_MODEL_PROJECTS',
-                'removeAlertProjectID'
-            ]);
-
             add_action('admin_post_xagio_new_project', [
                 'XAGIO_MODEL_PROJECTS',
                 'newProject'
@@ -76,6 +71,10 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             add_action('admin_post_xagio_export_project', [
                 'XAGIO_MODEL_PROJECTS',
                 'exportProject'
+            ]);
+            add_action('admin_post_xagio_export_killeremd', [
+                'XAGIO_MODEL_PROJECTS',
+                'exportToKillerEmd'
             ]);
             add_action('admin_post_xagio_export_projects', [
                 'XAGIO_MODEL_PROJECTS',
@@ -164,14 +163,14 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'XAGIO_MODEL_PROJECTS',
                 'shareProject'
             ]);
-            add_action('admin_post_xagio_remove_sharing', [
-                'XAGIO_MODEL_PROJECTS',
-                'unshareProject'
-            ]);
-
             add_action('admin_post_xagio_get_project_info', [
                 'XAGIO_MODEL_PROJECTS',
                 'getProjectInfo'
+            ]);
+
+            add_action('admin_post_xagio_save_group_sort', [
+                'XAGIO_MODEL_PROJECTS',
+                'saveGroupSort'
             ]);
         }
 
@@ -216,6 +215,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     `project_name` varchar(255),
                     `status` varchar(255),
                     `shared` varchar(255),
+                    `group_sort` varchar(255),
                     `date_created` datetime,
                     PRIMARY KEY  (`id`)
                 ) ' . $charset_collate . ';';
@@ -232,12 +232,16 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         {
             check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
+            if (!XAGIO_CONNECTED) {
+                wp_send_json_error(['message' => 'Your account is not connected.'], 403);
+            }
+
             if (!isset($_POST['main-keyword']) || !isset($_POST['location']) || !isset($_POST['keyword']) || !isset($_POST['search_engine']) || !isset($_POST['search_engine_text']) || !isset($_POST['search_location']) || !isset($_POST['search_location_text'])) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
             $main_keyword         = sanitize_text_field(wp_unslash($_POST['main-keyword']));
-            $location             = sanitize_text_field(wp_unslash($_POST['location']));
+            $xagio_location             = sanitize_text_field(wp_unslash($_POST['location']));
             $keyword              = sanitize_text_field(wp_unslash($_POST['keyword']));
             $search_engine        = sanitize_text_field(wp_unslash($_POST['search_engine']));
             $search_engine_text   = sanitize_text_field(wp_unslash($_POST['search_engine_text']));
@@ -297,7 +301,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 "finduslocal.com"
             ];
 
-            update_option('XAGIO_ONBOARDING_LOCATION', $location);
+            update_option('XAGIO_ONBOARDING_LOCATION', $xagio_location);
             update_option('XAGIO_ONBOARDING_KEYWORD', $keyword);
             update_option('XAGIO_ONBOARDING_MAIN_KEYWORD', $main_keyword);
             update_option('XAGIO_AI_WIZARD_TOP_TEN', serialize([
@@ -307,25 +311,77 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'search_location_text' => $search_location_text
             ]));
 
-            $http_code = 0;
-            $result    = self::apiRequest(
+            $xagio_http_code = 0;
+            // XAGIO_API::apiRequest adds license_email/license_key; the panel charges Get Top Ten to it.
+            $xagio_result    = XAGIO_API::apiRequest(
                 $endpoint = 'find_top_ten_domains_free', $method = 'POST', [
                 'keyword' => $main_keyword,
                 'se_id'   => $search_engine ?? '14',
                 'loc_id'  => $search_location ?? '2840',
-                'ip'      => XAGIO_MODEL_LOG404::getIp()
-            ], $http_code
+                'ip'      => XAGIO_MODEL_LOG404::getIp(),
+                // Google wraps result links in google.com/goto redirects that take minutes to
+                // unwrap. With async the panel answers status=pending + token right away and the
+                // page polls xagio_get_top_ten_resolve. Older panels ignore this field.
+                'async'   => 1
+            ], $xagio_http_code
             );
 
-            if ($http_code == 403) {
-                xagio_json('error', $result['message'] ?? "Oups, something happened, please contact support.");
+            self::topTenRespond($xagio_result, $xagio_http_code, $listings);
+        }
+
+        /**
+         * Poll a pending top-ten lookup (see getTopTenDomains). Each call waits at most ~20s on the panel.
+         */
+        public static function getTopTenDomainsResolve()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            if (!XAGIO_CONNECTED) {
+                wp_send_json_error(['message' => 'Your account is not connected.'], 403);
             }
 
-            if (isset($result['data']) && sizeof($result['data']) > 0) {
-                $websites = $result['data'];
+            if (!isset($_POST['token'])) {
+                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+            }
+
+            $token = preg_replace('/[^a-f0-9t]/', '', sanitize_text_field(wp_unslash($_POST['token'])));
+
+            $xagio_http_code = 0;
+            $xagio_result    = XAGIO_API::apiRequest(
+                $endpoint = 'find_top_ten_domains_resolve', $method = 'POST', [
+                'token' => $token
+            ], $xagio_http_code
+            );
+
+            self::topTenRespond($xagio_result, $xagio_http_code, self::topTenListings());
+        }
+
+        /**
+         * Shape the panel's top-ten answer for the page. Never passes on a google.com/goto link.
+         */
+        private static function topTenRespond($xagio_result, $xagio_http_code, $listings)
+        {
+            if ($xagio_http_code == 403) {
+                xagio_json('error', $xagio_result['message'] ?? "Oups, something happened, please contact support.");
+            }
+
+            if (is_array($xagio_result) && isset($xagio_result['status']) && $xagio_result['status'] === 'pending' && !empty($xagio_result['token'])) {
+                xagio_jsonc([
+                    'status'  => 'pending',
+                    'token'   => preg_replace('/[^a-f0-9t]/', '', (string) $xagio_result['token']),
+                    'pending' => isset($xagio_result['pending']) ? (int) $xagio_result['pending'] : 0
+                ]);
+            }
+
+            if (isset($xagio_result['data']) && is_array($xagio_result['data']) && sizeof($xagio_result['data']) > 0) {
+                $websites = $xagio_result['data'];
                 $OUT      = [];
 
                 foreach ($websites as $website) {
+                    if (empty($website['url']) || self::isGotoUrl($website['url'])) {
+                        continue;
+                    }
+
                     $path                   = wp_parse_url($website['url'], PHP_URL_PATH);
                     $website['recommended'] = false;
                     if (is_null($path)) {
@@ -340,7 +396,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
                     $website['listing'] = false;
 
-                    $host_check = str_replace('www.', '', $website['host']);
+                    $host_check = str_replace('www.', '', (string) $website['host']);
                     if (in_array($host_check, $listings)) {
                         $website['listing'] = true;
                     }
@@ -348,12 +404,37 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     $OUT[] = $website;
                 }
 
-                xagio_jsonc([
-                    'status' => 'success',
-                    'data'   => $OUT
-                ]);
+                if (!empty($OUT)) {
+                    xagio_jsonc([
+                        'status' => 'success',
+                        'data'   => $OUT
+                    ]);
+                }
             }
 
+            // A dropped or timed-out panel call used to leave the page loading forever.
+            xagio_json('error', 'Results are empty, no top domains for given keyword');
+        }
+
+        private static function isGotoUrl($url)
+        {
+            return is_string($url) && preg_match('#^https?://(www\.)?google\.[a-z.]+/goto\?#i', $url) === 1;
+        }
+
+        private static function topTenListings()
+        {
+            return [
+                "facebook.com", "google.com", "instagram.com", "linkedin.com", "apple.com", "yelp.com",
+                "bing.com", "bbb.org", "mapquest.com", "foursquare.com", "angi.com", "thumbtack.com",
+                "yellowpages.com", "nextdoor.com", "manta.com", "merchantcircle.com", "yellowbook.com",
+                "chamberofcommerce.com", "dandb.com", "brownbook.net", "partners.local.com", "turbify.com",
+                "dashboard.ezlocal.com", "elocal.com", "ebusinesspages.com", "citysquares.com",
+                "local.botw.org", "ibegin.com", "neustarlocaleze.biz", "spoke.com", "golocal247.com",
+                "callupcontact.com", "n49.com", "cybo.com", "directory.justlanded.com", "tuugo.us",
+                "lacartes.com", "citylocalpro.com", "yellow.place", "hub.biz", "cylex.us.com", "fyple.com",
+                "opendi.us", "expressbusinessdirectory.com", "myhuckleberry.com", "bizhwy.com",
+                "dirjournal.com", "usdirectory.com", "finduslocal.com"
+            ];
         }
 
         public static function generateAudit()
@@ -409,14 +490,14 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 $filters['path']        = $path;
             }
 
-            $name = 'AI WIZARD';
+            $xagio_name = 'AI WIZARD';
             if (isset($_POST['name'])) {
-                $name = sanitize_text_field(wp_unslash($_POST['name']));
+                $xagio_name = sanitize_text_field(wp_unslash($_POST['name']));
             }
 
             $dateCreated = gmdate('Y-m-d H:i:s');
             $wpdb->insert('xag_projects', [
-                'project_name' => "$name - $projectName",
+                'project_name' => "$xagio_name - $projectName",
                 'date_created' => $dateCreated,
             ]);
             $insert_id = $wpdb->insert_id;
@@ -429,8 +510,8 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $groups   = [];
             $keywords = [];
 
-            $http_code = 0;
-            $result    = XAGIO_API::apiRequest(
+            $xagio_http_code = 0;
+            $xagio_result    = XAGIO_API::apiRequest(
                 $endpoint = 'find_ranked_keywords', $method = 'POST', [
                 'domain'    => $domain,
                 'lang'      => $lang,
@@ -438,7 +519,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'limit'     => $limit,
                 'filters'   => $filters,
                 'type'      => $type
-            ], $http_code
+            ], $xagio_http_code
             );
 
             $domain = preg_replace('/^(?!https?:\/\/)/', 'http://', $domain);
@@ -449,15 +530,15 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $local_domain = $local_domain['host'];
             $local_domain = str_replace('www.', '', $local_domain);
 
-            if ($http_code == 200) {
+            if ($xagio_http_code == 200) {
 
-                if (is_array($result['data']['ranked'])) {
-                    foreach ($result['data']['ranked'] as $row) {
+                if (is_array($xagio_result['data']['ranked'])) {
+                    foreach ($xagio_result['data']['ranked'] as $row) {
                         // Try to get a group
-                        $group = $wpdb->get_row(
+                        $xagio_group = $wpdb->get_row(
                             $wpdb->prepare("SELECT * FROM xag_groups WHERE url = %s AND project_id = %d", $row['relative_url'], $project_id), ARRAY_A
                         );
-                        if ($group == FALSE) {
+                        if ($xagio_group == FALSE) {
                             $group_name = $row['title'];
                             if ($row['relative_url'] === "/") {
                                 $group_name = "1. HOMEPAGE " . $row['title'];
@@ -475,16 +556,16 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                                 'external_domain' => ($domain != $local_domain) ? $domain : '',
                             ]);
 
-                            $group    = $wpdb->insert_id;
-                            $groups[] = $group;
+                            $xagio_group    = $wpdb->insert_id;
+                            $groups[] = $xagio_group;
 
                         } else {
-                            $group    = $group['id'];
-                            $groups[] = $group;
+                            $xagio_group    = $xagio_group['id'];
+                            $groups[] = $xagio_group;
                         }
 
                         $keyword_data = [
-                            'group_id' => $group,
+                            'group_id' => $xagio_group,
                             'keyword'  => $row['key'],
                             'volume'   => $row['search_volume'],
                             'cpc'      => number_format($row['cpc'], 2),
@@ -516,10 +597,10 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     xagio_json('error', 'No ranking keywords found for selected website. Audit credits are not deducted. Please try again', $project_id);
                 }
 
-            } else if ($http_code == 400) {
-                xagio_json('credits', $result['message']);
+            } else if ($xagio_http_code == 400) {
+                xagio_json('credits', $xagio_result['message']);
             } else {
-                xagio_json('error', $result['message']);
+                xagio_json('error', $xagio_result['message']);
             }
 
 
@@ -578,42 +659,39 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             $group_id = $wpdb->insert_id;
 
-            $likeKeywords = [];
+            $likeValues = [];
             foreach ($keywords as $keyword) {
-                $keyword        = '%' . $wpdb->esc_like(trim($keyword)) . '%';
-                $likeKeywords[] = $wpdb->prepare("keyword LIKE %s", $keyword);
+                $keyword = trim($keyword);
+                if ($keyword === '') {
+                    continue;
+                }
+                $likeValues[] = '%' . $wpdb->esc_like($keyword) . '%';
             }
             unset($keywords);
 
-            $likeKeywords = implode(" OR ", $likeKeywords);
-            $likeKeywords = "($likeKeywords)";
-
-            // Create placeholders for project group IDs
-            $groupIdsPlaceholders = implode(", ", array_fill(0, count($project_group_ids), '%d'));
-
-            // Merge group IDs with likeKeywords into a single array
-            $queryParams = array_merge(array_map('absint', $project_group_ids), [sanitize_text_field($likeKeywords)]);
-
-            // Prepare and execute the query
-            $updateKeywords = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT id FROM xag_keywords WHERE group_id IN ($groupIdsPlaceholders) AND %s", ...$queryParams
-                ), ARRAY_A
-            );
-
-            unset($likeKeywords);
-
             $keywordIDs = [];
-            foreach ($updateKeywords as $uk) {
-                $keywordIDs[] = $uk['id'];
-            }
-            unset($updateKeywords);
+            if (!empty($project_group_ids) && !empty($likeValues)) {
+                // One placeholder per group ID and per keyword, so the whole query goes through prepare()
+                $groupIdsPlaceholders = implode(", ", array_fill(0, count($project_group_ids), '%d'));
+                $likePlaceholders     = implode(" OR ", array_fill(0, count($likeValues), 'keyword LIKE %s'));
 
-            $wpdb->update('xag_projects', [
-                'group_id' => $group_id
-            ], [
-                'id' => $keywordIDs
-            ]);
+                $keywordIDs = $wpdb->get_col(
+                    $wpdb->prepare(
+                        "SELECT id FROM xag_keywords WHERE group_id IN ($groupIdsPlaceholders) AND ($likePlaceholders)", ...array_merge(array_map('absint', $project_group_ids), $likeValues)
+                    )
+                );
+            }
+            unset($likeValues);
+
+            // Move the matching keywords into the new seed group
+            if (!empty($keywordIDs)) {
+                $xagio_placeholders = implode(", ", array_fill(0, count($keywordIDs), '%d'));
+                $wpdb->query(
+                    $wpdb->prepare(
+                        "UPDATE xag_keywords SET group_id = %d WHERE id IN ($xagio_placeholders)", $group_id, ...array_map('absint', $keywordIDs)
+                    )
+                );
+            }
 
             xagio_jsonc([
                 'project_id' => $project_id
@@ -653,8 +731,8 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $keywords = array_filter($keywords);
 
             // Separate the words first
-            foreach ($keywords as $k) {
-                $raw_words = explode(' ', $k);
+            foreach ($keywords as $xagio_k) {
+                $raw_words = explode(' ', $xagio_k);
                 foreach ($raw_words as $raw_word) {
                     if (!isset($words[$raw_word])) {
                         // check if similar word exists
@@ -712,11 +790,11 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $words = $new_words;
 
             // Create groups
-            foreach ($keywords as $k) {
+            foreach ($keywords as $xagio_k) {
 
                 $group_name = [];
                 // Check if keyword contains high volume groups
-                $raw_words = explode(' ', $k);
+                $raw_words = explode(' ', $xagio_k);
 
                 foreach ($raw_words as $raw_word) {
                     if (in_array($raw_word, $words)) {
@@ -740,12 +818,12 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 $group_split = explode(' ', $group_name);
                 $kws         = [];
 
-                foreach ($keywords as $k) {
+                foreach ($keywords as $xagio_k) {
 
-                    if (in_array($k, $used))
+                    if (in_array($xagio_k, $used))
                         continue;
 
-                    $keyword_split  = explode(' ', $k);
+                    $keyword_split  = explode(' ', $xagio_k);
                     $matchingValues = 0;
 
                     foreach ($group_split as $gs) {
@@ -759,7 +837,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     }
 
                     if ($matchingValues >= (sizeof($group_split))) {
-                        $kws[] = $k;
+                        $kws[] = $xagio_k;
                     }
 
                 }
@@ -932,23 +1010,23 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $attach_type = sanitize_text_field(wp_unslash($_POST['attach_type']));
 
             $term  = get_term($taxonomy_id);
-            $group = $wpdb->get_row(
+            $xagio_group = $wpdb->get_row(
                 $wpdb->prepare("SELECT * FROM xag_groups WHERE id = %d", $group_id), ARRAY_A
             );
 
 
             $h1    = NULL;
             $title = NULL;
-            $desc  = NULL;
+            $xagio_desc  = NULL;
 
             if ($attach_type == 'taxonomy') {
 
                 $h1    = $term->name;
                 $title = '';
-                $desc  = '';
-                $url   = $term->slug;
+                $xagio_desc  = '';
+                $xagio_url   = $term->slug;
 
-                $meta = xagio_get_term_meta($term->term_id);
+                $xagio_meta = xagio_get_term_meta($term->term_id);
 
                 if ($term->taxonomy == 'location') {
 
@@ -958,28 +1036,28 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     ]);
                     $magicpage_id = $magicpage_id[0]->ID;
 
-                    if (empty($meta['XAGIO_SEO_TITLE'])) {
-                        $meta['XAGIO_SEO_TITLE'] = get_post_meta($magicpage_id, 'XAGIO_SEO_TITLE', TRUE);
+                    if (empty($xagio_meta['XAGIO_SEO_TITLE'])) {
+                        $xagio_meta['XAGIO_SEO_TITLE'] = get_post_meta($magicpage_id, 'XAGIO_SEO_TITLE', TRUE);
                     }
-                    if (empty($meta['XAGIO_SEO_DESCRIPTION'])) {
-                        $meta['XAGIO_SEO_DESCRIPTION'] = get_post_meta($magicpage_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
+                    if (empty($xagio_meta['XAGIO_SEO_DESCRIPTION'])) {
+                        $xagio_meta['XAGIO_SEO_DESCRIPTION'] = get_post_meta($magicpage_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
                     }
 
                 }
 
-                if (isset($meta['XAGIO_SEO_TITLE']) && !empty($meta['XAGIO_SEO_TITLE'])) {
-                    $title = $meta['XAGIO_SEO_TITLE'];
+                if (isset($xagio_meta['XAGIO_SEO_TITLE']) && !empty($xagio_meta['XAGIO_SEO_TITLE'])) {
+                    $title = $xagio_meta['XAGIO_SEO_TITLE'];
                 }
-                if (isset($meta['XAGIO_SEO_DESCRIPTION']) && !empty($meta['XAGIO_SEO_DESCRIPTION'])) {
-                    $desc = $meta['XAGIO_SEO_DESCRIPTION'];
+                if (isset($xagio_meta['XAGIO_SEO_DESCRIPTION']) && !empty($xagio_meta['XAGIO_SEO_DESCRIPTION'])) {
+                    $xagio_desc = $xagio_meta['XAGIO_SEO_DESCRIPTION'];
                 }
 
             } else if ($attach_type == 'group') {
 
-                $h1    = $group['h1'];
-                $title = $group['title'];
-                $desc  = $group['description'];
-                $url   = $group['url'];
+                $h1    = $xagio_group['h1'];
+                $title = $xagio_group['title'];
+                $xagio_desc  = $xagio_group['description'];
+                $xagio_url   = $xagio_group['url'];
 
             }
 
@@ -988,7 +1066,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 return;
             }
 
-            if (empty($desc)) {
+            if (empty($xagio_desc)) {
                 xagio_json('error', "SEO Description from your $attach_type is empty! Please set it up, or choose a different import data source!");
                 return;
             }
@@ -1002,33 +1080,33 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'id_page_post'    => 0,
                 'id_taxonomy'     => $taxonomy_id,
                 'h1'              => $h1,
-                'url'             => $url,
+                'url'             => $xagio_url,
                 'title'           => $title,
-                'description'     => $desc,
+                'description'     => $xagio_desc,
                 'external_domain' => '',
             ], [
                 'id' => $group_id,
             ]);
 
-            if (isset($meta)) {
-                $meta['XAGIO_SEO_TITLE']       = $title;
-                $meta['XAGIO_SEO_DESCRIPTION'] = $desc;
+            if (isset($xagio_meta)) {
+                $xagio_meta['XAGIO_SEO_TITLE']       = $title;
+                $xagio_meta['XAGIO_SEO_DESCRIPTION'] = $xagio_desc;
             } else {
-                $meta = [
+                $xagio_meta = [
                     'XAGIO_SEO_TITLE'       => $title,
-                    'XAGIO_SEO_DESCRIPTION' => $desc,
+                    'XAGIO_SEO_DESCRIPTION' => $xagio_desc,
                 ];
             }
 
             if ($term->taxonomy == 'location') {
-                $meta['XAGIO_SEO_ROBOTS'] = 0;
+                $xagio_meta['XAGIO_SEO_ROBOTS'] = 0;
             } else {
-                $meta['XAGIO_SEO_ROBOTS'] = 1;
+                $xagio_meta['XAGIO_SEO_ROBOTS'] = 1;
             }
 
-            update_term_meta($taxonomy_id, 'XAGIO_SEO_TITLE', $meta['XAGIO_SEO_TITLE']);
-            update_term_meta($taxonomy_id, 'XAGIO_SEO_DESCRIPTION', $meta['XAGIO_SEO_DESCRIPTION']);
-            update_term_meta($taxonomy_id, 'XAGIO_SEO_ROBOTS', $meta['XAGIO_SEO_ROBOTS']);
+            update_term_meta($taxonomy_id, 'XAGIO_SEO_TITLE', $xagio_meta['XAGIO_SEO_TITLE']);
+            update_term_meta($taxonomy_id, 'XAGIO_SEO_DESCRIPTION', $xagio_meta['XAGIO_SEO_DESCRIPTION']);
+            update_term_meta($taxonomy_id, 'XAGIO_SEO_ROBOTS', $xagio_meta['XAGIO_SEO_ROBOTS']);
 
             xagio_json('success', 'Successfully attached taxonomy.');
         }
@@ -1049,7 +1127,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $attach_type = sanitize_text_field(wp_unslash($_POST['type']));
 
             $post  = get_post($post_id);
-            $group = $wpdb->get_row(
+            $xagio_group = $wpdb->get_row(
                 $wpdb->prepare("SELECT * FROM xag_groups WHERE id = %d", $group_id), ARRAY_A
             );
 
@@ -1060,33 +1138,33 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             $h1                     = NULL;
             $title                  = NULL;
-            $desc                   = NULL;
+            $xagio_desc                   = NULL;
             $notes                  = NULL;
-            $url                    = NULL;
+            $xagio_url                    = NULL;
             $page_url               = XAGIO_MODEL_SEO::extract_url($post_id);
             $redirect_added_message = "";
 
             if ($attach_type == 'page') {
                 $h1    = isset($_POST['h1']) ? sanitize_text_field(wp_unslash($_POST['h1'])) : $post->post_title;
                 $title = isset($_POST['title']) ? sanitize_text_field(wp_unslash($_POST['title'])) : get_post_meta($post_id, 'XAGIO_SEO_TITLE', TRUE);
-                $desc  = isset($_POST['desc']) ? sanitize_text_field(wp_unslash($_POST['desc'])) : get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
-                $notes = isset($_POST['notes']) ? sanitize_text_field(wp_unslash($_POST['notes'])) : get_post_meta($post_id, 'XAGIO_SEO_NOTES', TRUE);
-                $url   = isset($_POST['url']) ? sanitize_url(wp_unslash($_POST['url'])) : $page_url;
+                $xagio_desc  = isset($_POST['desc']) ? sanitize_text_field(wp_unslash($_POST['desc'])) : get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
+                $notes = isset($_POST['notes']) ? base64_encode(wp_unslash($_POST['notes'])) : get_post_meta($post_id, 'XAGIO_SEO_NOTES', TRUE);
+                $xagio_url   = isset($_POST['url']) ? sanitize_url(wp_unslash($_POST['url'])) : $page_url;
 
             } else if ($attach_type == 'group') {
-                $h1    = $group['h1'];
-                $title = $group['title'];
-                $desc  = $group['description'];
-                $notes = $group['notes'];
-                $url   = $group['url'];
+                $h1    = $xagio_group['h1'];
+                $title = $xagio_group['title'];
+                $xagio_desc  = $xagio_group['description'];
+                $notes = $xagio_group['notes'];
+                $xagio_url   = $xagio_group['url'];
 
                 if (!$homepage) {
-                    if ($page_url !== $url) {
-                        $redirect_added_message = "Added automatic redirect from: $page_url to new URL: $url in 301 Management";
-                        XAGIO_MODEL_REDIRECTS::add($page_url, $url);
+                    if ($page_url !== $xagio_url) {
+                        $redirect_added_message = "Added automatic redirect from: $page_url to new URL: $xagio_url in 301 Management";
+                        XAGIO_MODEL_REDIRECTS::add($page_url, $xagio_url);
                     }
                 } else {
-                    $url = "/";
+                    $xagio_url = "/";
                 }
             }
 
@@ -1096,7 +1174,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 return;
             }
 
-            if (empty($desc)) {
+            if (empty($xagio_desc)) {
                 xagio_json('error', "SEO Description from your $attach_type is empty! Please set it up, or choose a different import data source!");
                 return;
             }
@@ -1107,7 +1185,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             }
 
             if (!$homepage) {
-                if (empty($url)) {
+                if (empty($xagio_url)) {
                     xagio_json('error', "Slug/URL from your $attach_type is empty! Please set it up, or choose a different import data source!");
                     return;
                 }
@@ -1125,9 +1203,9 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'id_taxonomy'     => 0,
                 'id_page_post'    => $post_id,
                 'h1'              => $h1,
-                'url'             => $url,
+                'url'             => $xagio_url,
                 'title'           => $title,
-                'description'     => $desc,
+                'description'     => $xagio_desc,
                 'external_domain' => '',
                 'notes'           => $notes
             ], [
@@ -1136,16 +1214,16 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             // Update post meta
             update_post_meta($post_id, 'XAGIO_SEO_TITLE', $title);
-            update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $desc);
+            update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $xagio_desc);
             update_post_meta($post_id, 'XAGIO_SEO_NOTES', $notes);
 
             // Update post data
-            $post_data = [
+            $xagio_post_data = [
                 'ID'         => $post_id,
                 'post_title' => $h1,
-                'post_name'  => sanitize_title($url),
+                'post_name'  => sanitize_title($xagio_url),
             ];
-            wp_update_post($post_data);
+            wp_update_post($xagio_post_data);
 
             xagio_json('success', 'Successfully attached page/post to group. ' . $redirect_added_message);
         }
@@ -1166,7 +1244,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $attach_type = sanitize_text_field(wp_unslash($_POST['attach_type']));
 
             $post  = get_post($post_id);
-            $group = $wpdb->get_row(
+            $xagio_group = $wpdb->get_row(
                 $wpdb->prepare("SELECT * FROM xag_groups WHERE id = %d", $group_id), ARRAY_A
             );
 
@@ -1177,9 +1255,9 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             $h1                     = NULL;
             $title                  = NULL;
-            $desc                   = NULL;
+            $xagio_desc                   = NULL;
             $notes                  = NULL;
-            $url                    = NULL;
+            $xagio_url                    = NULL;
             $page_url               = XAGIO_MODEL_SEO::extract_url($post_id);
             $redirect_added_message = "";
 
@@ -1187,25 +1265,25 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
                 $h1    = $post->post_title;
                 $title = get_post_meta($post_id, 'XAGIO_SEO_TITLE', TRUE);
-                $desc  = get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
+                $xagio_desc  = get_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
                 $notes = get_post_meta($post_id, 'XAGIO_SEO_NOTES', TRUE);
-                $url   = $page_url;
+                $xagio_url   = $page_url;
 
             } else if ($attach_type == 'group') {
 
-                $h1    = $group['h1'];
-                $title = $group['title'];
-                $desc  = $group['description'];
-                $notes = $group['notes'];
-                $url   = $group['url'];
+                $h1    = $xagio_group['h1'];
+                $title = $xagio_group['title'];
+                $xagio_desc  = $xagio_group['description'];
+                $notes = $xagio_group['notes'];
+                $xagio_url   = $xagio_group['url'];
 
                 if (!$homepage) {
-                    if ($page_url !== $url) {
-                        $redirect_added_message = "Added automatic redirect from: $page_url to new URL: $url in 301 Management";
-                        XAGIO_MODEL_REDIRECTS::add($page_url, $url);
+                    if ($page_url !== $xagio_url) {
+                        $redirect_added_message = "Added automatic redirect from: $page_url to new URL: $xagio_url in 301 Management";
+                        XAGIO_MODEL_REDIRECTS::add($page_url, $xagio_url);
                     }
                 } else {
-                    $url = "/";
+                    $xagio_url = "/";
                 }
             }
 
@@ -1214,7 +1292,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 return;
             }
 
-            if (empty($desc)) {
+            if (empty($xagio_desc)) {
                 xagio_json('error', "SEO Description from your $attach_type is empty! Please set it up, or choose a different import data source!");
                 return;
             }
@@ -1225,7 +1303,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             }
 
             if (!$homepage) {
-                if (empty($url)) {
+                if (empty($xagio_url)) {
                     xagio_json('error', "Slug/URL from your $attach_type is empty! Please set it up, or choose a different import data source!");
                     return;
                 }
@@ -1235,9 +1313,9 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'id_taxonomy'     => 0,
                 'id_page_post'    => $post_id,
                 'h1'              => $h1,
-                'url'             => $url,
+                'url'             => $xagio_url,
                 'title'           => $title,
-                'description'     => $desc,
+                'description'     => $xagio_desc,
                 'external_domain' => '',
                 'notes'           => $notes,
             ], [
@@ -1245,18 +1323,18 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             ]);
 
             update_post_meta($post_id, 'XAGIO_SEO_TITLE', $title);
-            update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $desc);
+            update_post_meta($post_id, 'XAGIO_SEO_DESCRIPTION', $xagio_desc);
             update_post_meta($post_id, 'XAGIO_SEO_NOTES', $notes);
 
-            $post_data = [
+            $xagio_post_data = [
                 'ID'         => $post_id,
                 'post_title' => $h1,
-                'post_name'  => sanitize_title($url),
+                'post_name'  => sanitize_title($xagio_url),
                 // Update the post slug
             ];
 
             // Update the post into the database
-            wp_update_post($post_data);
+            wp_update_post($xagio_post_data);
 
             xagio_json('success', 'Successfully attached page/post. ' . $redirect_added_message);
         }
@@ -1287,9 +1365,9 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         {
             $ancestors = get_post_ancestors($post_id);
 
-            $parent = (!empty($ancestors)) ? array_pop($ancestors) : (int)$post_id;
+            $xagio_parent = (!empty($ancestors)) ? array_pop($ancestors) : (int)$post_id;
 
-            $pages = get_pages(['child_of' => $parent]);
+            $pages = get_pages(['child_of' => $xagio_parent]);
 
             // Bail if there are no results.
             if (!$pages) {
@@ -1300,15 +1378,15 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             foreach ($pages as $page)
                 $page_ids[] = (int)$page->ID;
 
-            array_unshift($page_ids, $parent);
+            array_unshift($page_ids, $xagio_parent);
 
-            $output = wp_list_pages([
+            $xagio_output = wp_list_pages([
                 'include'  => $page_ids,
                 'title_li' => FALSE,
                 'echo'     => FALSE,
             ]);
 
-            if (!$output) {
+            if (!$xagio_output) {
                 return FALSE;
             } else {
                 return $page_ids;
@@ -1322,7 +1400,8 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $page['post_title']       = XAGIO_MODEL_PROJECTS::postChildren($page['ID'], $page['post_parent']) . $page['post_title'];
             $page['permalink']        = get_permalink($page['ID']);
             $page['post_author_name'] = isset($author->user_login) ? $author->user_login : 'n/a';
-            $page['seo']              = (int)get_post_meta($page['ID'], 'ps_seo_enabled', TRUE);
+            $page['seo']              = XAGIO_MODEL_SEO::getPostSeoSwitch($page['ID']);
+            $page['seo_forced']       = defined('XAGIO_SEO_FORCE_ENABLE') && XAGIO_SEO_FORCE_ENABLE ? 1 : 0;
             $page['reviews']          = (int)XAGIO_MODEL_REVIEWS::countReviews($page['ID']);
             $page['schema']           = XAGIO_MODEL_SCHEMA::getSchemas($page['ID']);
             $page['script_disable']   = get_post_meta($page['ID'], 'ps_seo_disable_global_scripts', TRUE);
@@ -1398,6 +1477,8 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         // Search Posts
         public static function getPosts()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $xagio_request = new XAGIO_REQUEST();
             XAGIO_API::searchPosts($xagio_request);
         }
@@ -1405,12 +1486,16 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         // Get Posts
         public static function getPostTypes()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             XAGIO_API::getPostTypes();
         }
 
         // Search Taxonomies
         public static function getTaxonomies()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $xagio_request = new XAGIO_REQUEST();
             XAGIO_API::searchTaxonomies($xagio_request);
         }
@@ -1418,12 +1503,16 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         // Get Taxonomies
         public static function getTaxonomyTypes()
         {
-            $taxonomies = XAGIO_MODEL_SEO::getAllTaxonomies();
-            xagio_json('success', 'Retrieved taxonomies.', array_values($taxonomies));
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            $xagio_taxonomies = XAGIO_MODEL_SEO::getAllTaxonomies();
+            xagio_json('success', 'Retrieved taxonomies.', array_values($xagio_taxonomies));
         }
 
         public static function getTagsCategories()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $categories = get_categories([
                 "hide_empty" => 0,
                 "type"       => "post",
@@ -1454,21 +1543,21 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $taxonomies = explode(',', sanitize_text_field(wp_unslash($_POST['ids'])));
+            $xagio_taxonomies = explode(',', sanitize_text_field(wp_unslash($_POST['ids'])));
             $project_id = intval($_POST['project_id']);
 
             if (!isset($project_id) || empty($project_id)) {
                 xagio_json('error', 'Project ID is missing, please enter some project!');
             }
 
-            if (!is_array($taxonomies)) {
+            if (!is_array($xagio_taxonomies)) {
                 xagio_json('error', 'Please select some taxonomies!');
             }
 
-            foreach ($taxonomies as $taxonomy_id) {
+            foreach ($xagio_taxonomies as $taxonomy_id) {
                 $term = get_term($taxonomy_id);
 
-                $meta = [
+                $xagio_meta = [
                     'XAGIO_SEO_TITLE'       => get_term_meta($taxonomy_id, 'XAGIO_SEO_TITLE', true),
                     'XAGIO_SEO_DESCRIPTION' => get_term_meta($taxonomy_id, 'XAGIO_SEO_DESCRIPTION', true)
                 ];
@@ -1481,11 +1570,11 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     ]);
                     $magicpage_id = $magicpage_id[0]->ID;
 
-                    if (empty($meta['XAGIO_SEO_TITLE'])) {
-                        $meta['XAGIO_SEO_TITLE'] = get_post_meta($magicpage_id, 'XAGIO_SEO_TITLE', TRUE);
+                    if (empty($xagio_meta['XAGIO_SEO_TITLE'])) {
+                        $xagio_meta['XAGIO_SEO_TITLE'] = get_post_meta($magicpage_id, 'XAGIO_SEO_TITLE', TRUE);
                     }
-                    if (empty($meta['XAGIO_SEO_DESCRIPTION'])) {
-                        $meta['XAGIO_SEO_DESCRIPTION'] = get_post_meta($magicpage_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
+                    if (empty($xagio_meta['XAGIO_SEO_DESCRIPTION'])) {
+                        $xagio_meta['XAGIO_SEO_DESCRIPTION'] = get_post_meta($magicpage_id, 'XAGIO_SEO_DESCRIPTION', TRUE);
                     }
                 }
 
@@ -1494,9 +1583,9 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                     'group_name'   => $term->name,
                     'id_page_post' => 0,
                     'id_taxonomy'  => $taxonomy_id,
-                    'title'        => @$meta['XAGIO_SEO_TITLE'],
+                    'title'        => @$xagio_meta['XAGIO_SEO_TITLE'],
                     'url'          => XAGIO_MODEL_SEO::extract_url($taxonomy_id, TRUE),
-                    'description'  => @$meta['XAGIO_SEO_DESCRIPTION'],
+                    'description'  => @$xagio_meta['XAGIO_SEO_DESCRIPTION'],
                     'h1'           => $term->name,
                     'notes'        => '',
                     'date_created' => gmdate('Y-m-d H:i:s'),
@@ -1553,6 +1642,8 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         // Get all projects
         public static function getProjects()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             global $wpdb;
 
             $results = $wpdb->get_results(
@@ -1586,30 +1677,6 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             wp_send_json(["aaData" => $results]);
         }
-
-
-        public static function getAlertProjectID()
-        {
-            $id = get_option('XAGIO_PROJECT_ALERT_ID');
-            if ($id) {
-                wp_send_json([
-                    "status"     => 'success',
-                    "project_id" => $id
-                ]);
-            } else {
-                wp_send_json([
-                    "status"     => 'success',
-                    "project_id" => ''
-                ]);
-            }
-
-        }
-
-        public static function removeAlertProjectID()
-        {
-            update_option('XAGIO_PROJECT_ALERT_ID', '');
-        }
-
         // Rename Project
         public static function renameProject()
         {
@@ -1629,6 +1696,34 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             ], [
                 'id' => $project_id,
             ]);
+        }
+
+        // Save the group sort direction (a-z / z-a) for a project so the planner
+        // reopens it in the same order.
+        public static function saveGroupSort()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            global $wpdb;
+
+            if (!isset($_POST['project_id']) || !isset($_POST['sort'])) {
+                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+            }
+
+            $project_id = intval($_POST['project_id']);
+            $sort       = sanitize_text_field(wp_unslash($_POST['sort'])) === 'desc' ? 'desc' : 'asc';
+
+            if ($project_id <= 0) {
+                xagio_json('error', 'Missing project.');
+            }
+
+            $wpdb->update('xag_projects', [
+                'group_sort' => $sort,
+            ], [
+                'id' => $project_id,
+            ]);
+
+            xagio_json('success', 'Sort order saved.');
         }
 
         // Create new Project
@@ -1672,15 +1767,15 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 );
 
                 if (!empty($groups)) {
-                    $group_ids = array_map(function ($group) {
-                        return intval($group['id']);
+                    $group_ids = array_map(function ($xagio_group) {
+                        return intval($xagio_group['id']);
                     }, $groups);
 
                     if (!empty($group_ids)) {
-                        $placeholders   = implode(',', array_fill(0, count($group_ids), '%d'));
+                        $xagio_placeholders   = implode(',', array_fill(0, count($group_ids), '%d'));
                         $rankedKeywords = $wpdb->get_results(
                             $wpdb->prepare(
-                                "SELECT `keyword` FROM xag_keywords WHERE `group_id` IN ($placeholders) AND `rank` != '0'", ...$group_ids
+                                "SELECT `keyword` FROM xag_keywords WHERE `group_id` IN ($xagio_placeholders) AND `rank` != '0'", ...$group_ids
                             ), ARRAY_A
                         );
 
@@ -1694,12 +1789,12 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                             }
 
                             // Escape and prepare the keywords array
-                            $placeholders = implode(', ', array_fill(0, count($updateKeywordsString), '%s'));
+                            $xagio_placeholders = implode(', ', array_fill(0, count($updateKeywordsString), '%s'));
 
                             // Prepare and execute the query
                             $wpdb->query(
                                 $wpdb->prepare(
-                                    "UPDATE xag_keywords SET rank = '0' WHERE keyword IN ($placeholders)", ...array_map('sanitize_text_field', $updateKeywordsString)
+                                    "UPDATE xag_keywords SET rank = '0' WHERE keyword IN ($xagio_placeholders)", ...array_map('sanitize_text_field', $updateKeywordsString)
                                 )
                             );
 
@@ -1803,8 +1898,8 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 }
 
                 $groupMap = [];
-                for ($i = 0; $i < count($oldGroups); $i++) {
-                    $groupMap[$oldGroups[$i]->id] = $newGroups[$i]->id;
+                for ($xagio_i = 0; $xagio_i < count($oldGroups); $xagio_i++) {
+                    $groupMap[$oldGroups[$xagio_i]->id] = $newGroups[$xagio_i]->id;
                 }
 
                 // Step 3: Duplicate the keywords
@@ -1846,9 +1941,11 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
         public static function getPagePostParent()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $pages = get_pages();
-            for ($i = 0; $i < count($pages); $i++) {
-                $page       = (array)$pages[$i];
+            for ($xagio_i = 0; $xagio_i < count($pages); $xagio_i++) {
+                $page       = (array)$pages[$xagio_i];
                 $id         = $page['ID'];
                 $title      = $page['post_title'];
                 $pageList[] = [
@@ -1888,12 +1985,14 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
         public static function getPagePostStatus()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $statusTypes  = array_keys(get_post_statuses());
             $statusValues = get_post_statuses();
-            for ($i = 0; $i < count($statusTypes); $i++) {
+            for ($xagio_i = 0; $xagio_i < count($statusTypes); $xagio_i++) {
                 $status[] = [
-                    'value' => $statusTypes[$i],
-                    'title' => $statusValues[$statusTypes[$i]]
+                    'value' => $statusTypes[$xagio_i],
+                    'title' => $statusValues[$statusTypes[$xagio_i]]
                 ];
             }
             xagio_jsonc($status);
@@ -1925,7 +2024,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 $group_description = sanitize_text_field(wp_unslash($_POST['description']));
                 $group_h1          = sanitize_text_field(wp_unslash($_POST['h1']));
                 $post_type         = sanitize_text_field(wp_unslash($_POST['type']));
-                $post_note         = sanitize_text_field(wp_unslash($_POST['notes']));
+                $post_note         = base64_encode(wp_unslash($_POST['notes']));
             } else {
 
                 if (!isset($_POST['group_id']) || !isset($_POST['type'])) {
@@ -1934,13 +2033,13 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
                 $group_id          = intval($_POST['group_id']);
                 $post_type         = sanitize_text_field(wp_unslash($_POST['type']));
-                $group             = $wpdb->get_row($wpdb->prepare("SELECT * FROM xag_groups WHERE id = %d", $group_id), ARRAY_A);
-                $group_name        = sanitize_text_field(wp_unslash($group['group_name']));
-                $group_title       = sanitize_text_field(wp_unslash($group['title']));
-                $group_url         = sanitize_text_field(wp_unslash($group['url']));
-                $group_description = sanitize_text_field(wp_unslash($group['description']));
-                $group_h1          = sanitize_text_field(wp_unslash($group['h1']));
-                $post_note         = sanitize_text_field(wp_unslash($group['notes']));
+                $xagio_group             = $wpdb->get_row($wpdb->prepare("SELECT * FROM xag_groups WHERE id = %d", $group_id), ARRAY_A);
+                $group_name        = sanitize_text_field(wp_unslash($xagio_group['group_name']));
+                $group_title       = sanitize_text_field(wp_unslash($xagio_group['title']));
+                $group_url         = sanitize_text_field(wp_unslash($xagio_group['url']));
+                $group_description = sanitize_text_field(wp_unslash($xagio_group['description']));
+                $group_h1          = sanitize_text_field(wp_unslash($xagio_group['h1']));
+                $post_note         = sanitize_text_field(wp_unslash($xagio_group['notes']));
             }
 
             if ($post_type != 'page' && $post_type != 'post') {
@@ -1959,16 +2058,16 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             }
 
             // Check if the Group is already associated with a Page/Post
-            $group = $wpdb->get_row($wpdb->prepare('SELECT * FROM xag_groups WHERE id = %d', $group_id), ARRAY_A);
+            $xagio_group = $wpdb->get_row($wpdb->prepare('SELECT * FROM xag_groups WHERE id = %d', $group_id), ARRAY_A);
 
-            if ($group === FALSE) {
+            if ($xagio_group === FALSE) {
                 xagio_json('error', 'Specified group does not exist.');
             }
 
-            if (!empty($group['id_page_post'])) {
+            if (!empty($xagio_group['id_page_post'])) {
                 xagio_json('warning', 'Already exists!', [
-                    'url'     => admin_url() . "post.php?post={$group['id_page_post']}&action=edit",
-                    'page_id' => $group['id_page_post']
+                    'url'     => admin_url() . "post.php?post={$xagio_group['id_page_post']}&action=edit",
+                    'page_id' => $xagio_group['id_page_post']
                 ]);
             }
 
@@ -1981,7 +2080,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             $page['post_author']  = $user_ID;
             $page['post_status']  = 'draft';
             $page['post_title']   = $group_h1;
-            $page_id              = wp_insert_post($page);
+            $xagio_page_id              = wp_insert_post($page);
 
             $data  = [
                 'group_name'      => $group_name,
@@ -1990,7 +2089,7 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                 'description'     => $group_description,
                 'h1'              => $group_h1,
                 'notes'           => $post_note,
-                'id_page_post'    => $page_id,
+                'id_page_post'    => $xagio_page_id,
                 'external_domain' => '',
             ];
             $where = [
@@ -1998,24 +2097,156 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
             ];
             $wpdb->update('xag_groups', $data, $where);
 
-            if ($page_id == 0) {
+            if ($xagio_page_id == 0) {
                 xagio_json('error', 'Could not create page at the moment!');
             }
             wp_update_post([
-                'ID'        => $page_id,
+                'ID'        => $xagio_page_id,
                 'post_name' => $group_url,
             ]);
-            update_post_meta($page_id, '_yoast_wpseo_title', $group_title);
-            update_post_meta($page_id, '_yoast_wpseo_metadesc', $group_description);
-            update_post_meta($page_id, 'XAGIO_SEO_TITLE', $group_title);
-            update_post_meta($page_id, 'XAGIO_SEO_DESCRIPTION', $group_description);
-            update_post_meta($page_id, 'XAGIO_SEO_NOTES', $post_note);
+            update_post_meta($xagio_page_id, '_yoast_wpseo_title', $group_title);
+            update_post_meta($xagio_page_id, '_yoast_wpseo_metadesc', $group_description);
+            update_post_meta($xagio_page_id, 'XAGIO_SEO_TITLE', $group_title);
+            update_post_meta($xagio_page_id, 'XAGIO_SEO_DESCRIPTION', $group_description);
+            update_post_meta($xagio_page_id, 'XAGIO_SEO_NOTES', $post_note);
 
             xagio_json('success', 'Created!', [
-                'url'       => admin_url() . "post.php?post={$page_id}&action=edit",
-                'page_id'   => $page_id,
+                'url'       => admin_url() . "post.php?post={$xagio_page_id}&action=edit",
+                'page_id'   => $xagio_page_id,
                 'post_type' => $post_type
             ]);
+        }
+
+        /**
+         * Export to Killer EMD: one part of a project's keywords (with volume and CPC) to the Xagio account's
+         * own Killer EMD, as one new saved search per click. The page calls this until `done`: first without
+         * `run`, then with the `run` and `after` of the answer before. Xagio (POST /api/killeremd_export) holds
+         * the Killer EMD connection; this site never talks to Killer EMD and never sees its token.
+         * Nothing is written on this site.
+         */
+        public static function exportToKillerEmd()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+            // the planner is an administrator's page (Capability: manage_options); this spends the account's Killer EMD
+            if (!current_user_can('manage_options')) {
+                wp_send_json(['state' => 'forbidden'], 403);
+            }
+
+            global $wpdb;
+
+            $out = [
+                'state'       => 'not_found',
+                'run'         => '',
+                'after'       => 0,
+                'done'        => false,
+                'total'       => 0,
+                'sent'        => 0,
+                'search'      => null,
+                'retry_after' => null,
+            ];
+
+            $project_id = isset($_POST['project_id']) ? intval($_POST['project_id']) : 0;
+            $run        = isset($_POST['run']) ? sanitize_text_field(wp_unslash($_POST['run'])) : '';
+            $after      = isset($_POST['after']) ? max(0, intval($_POST['after'])) : 0;
+
+            if (!XAGIO_LICENSE::isLicenseSet()) {
+                $out['state'] = 'no_account';
+                xagio_jsonc($out);
+            }
+
+            $project = $project_id > 0 ? $wpdb->get_row($wpdb->prepare('SELECT id, project_name FROM xag_projects WHERE id = %d', $project_id), ARRAY_A) : null;
+            if (empty($project)) {
+                xagio_jsonc($out);
+            }
+
+            $out['total'] = (int) $wpdb->get_var($wpdb->prepare(
+                'SELECT COUNT(*) FROM xag_keywords k JOIN xag_groups g ON g.id = k.group_id WHERE g.project_id = %d', $project_id
+            ));
+            if ($out['total'] === 0) {
+                $out['state'] = 'empty';
+                xagio_jsonc($out);
+            }
+            if ($out['total'] > 50000) {
+                $out['state'] = 'too_many';
+                xagio_jsonc($out);
+            }
+
+            // A part without a usable run cannot belong to an export under way: start over as a new search.
+            if (!preg_match('/^[0-9a-f]{16}$/', $run)) {
+                $run   = bin2hex(random_bytes(8));
+                $after = 0;
+            }
+            $out['run']   = $run;
+            $out['after'] = $after;
+
+            // 1,000 per part: Xagio passes each part on to Killer EMD, and apiRequest() waits 30 seconds at most.
+            $part = 1000;
+            $rows = $wpdb->get_results($wpdb->prepare(
+                'SELECT k.id, k.keyword, k.volume, k.cpc FROM xag_keywords k JOIN xag_groups g ON g.id = k.group_id
+                  WHERE g.project_id = %d AND k.id > %d ORDER BY k.id ASC LIMIT %d', $project_id, $after, $part + 1
+            ), ARRAY_A);
+            $more = count($rows) > $part;
+            $rows = array_slice($rows, 0, $part);
+
+            $keywords = [];
+            foreach ($rows as $row) {
+                $keyword = trim(wp_specialchars_decode((string) $row['keyword'], ENT_QUOTES));
+                if ($keyword === '') continue;
+                // As the planner holds them; Xagio reads -1, -2, nd and blanks as "not known", never 0.
+                $keywords[] = ['keyword' => $keyword, 'volume' => (string) $row['volume'], 'cpc' => (string) $row['cpc']];
+            }
+
+            if (empty($keywords)) {
+                if (!$more && $after === 0) {
+                    $out['state'] = 'empty';
+                    xagio_jsonc($out);
+                }
+                // only rows without keyword text in this part: step over them
+                $out['state'] = 'sent';
+                $out['after'] = $rows ? (int) end($rows)['id'] : $after;
+                $out['done']  = !$more;
+                xagio_jsonc($out);
+            }
+
+            $xagio_http_code = 0;
+            $xagio_result    = XAGIO_API::apiRequest('killeremd_export', 'POST', [
+                'project_id' => $project_id,
+                'name'       => (string) $project['project_name'],
+                'run'        => $run,
+                'keywords'   => wp_json_encode($keywords),
+            ], $xagio_http_code);
+
+            if ($xagio_http_code == 200 && is_array($xagio_result) && isset($xagio_result['state'])) {
+                $state = sanitize_key((string) $xagio_result['state']);
+                if ($state !== 'sent') {
+                    // Nothing moves: the page may send this same part again (same run, same `after`).
+                    $out['state']       = $state;
+                    $out['retry_after'] = isset($xagio_result['retry_after']) ? intval($xagio_result['retry_after']) : null;
+                    xagio_jsonc($out);
+                }
+                $search = (isset($xagio_result['search']) && is_array($xagio_result['search'])) ? $xagio_result['search'] : [];
+                $url    = isset($search['url']) ? esc_url_raw((string) $search['url'], ['https']) : '';
+                $out['state']  = 'sent';
+                $out['sent']   = count($rows);
+                $out['after']  = (int) end($rows)['id'];
+                $out['done']   = !$more;
+                $out['search'] = [
+                    'name'          => isset($search['name']) ? sanitize_text_field((string) $search['name']) : '',
+                    'keyword_count' => isset($search['keyword_count']) ? intval($search['keyword_count']) : 0,
+                    'url'           => (strpos($url, 'https://killeremd.com/') === 0) ? $url : '',
+                ];
+                xagio_jsonc($out);
+            }
+
+            if ($xagio_http_code == 403) {
+                $out['state'] = 'no_account';          // the licence on this site is not accepted
+            } elseif ($xagio_http_code == 404) {
+                $out['state'] = 'unavailable';         // Killer EMD export is switched off at Xagio
+            } else {
+                $out['state']       = 'unreachable';   // no answer, 429, 5xx: the page may try this part again
+                $out['retry_after'] = (is_array($xagio_result) && isset($xagio_result['retry_after'])) ? intval($xagio_result['retry_after']) : null;
+            }
+            xagio_jsonc($out);
         }
 
         // Download to CSV
@@ -2050,30 +2281,35 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             $projectGroups = $wpdb->get_results($wpdb->prepare("SELECT * FROM xag_groups WHERE project_id = %d", $project_id), ARRAY_A);
 
-            $output = '"Project Name","' . $projectName . '",';
-            $output .= "\n";
-            $output .= '"Total Groups","' . count($projectGroups) . '",';
-            $output .= "\n";
-            foreach ($projectGroups as $group) {
-                $group_id = $group['id'];
+            $xagio_output = '"Project Name","' . $projectName . '",';
+            $xagio_output .= "\n";
+            $xagio_output .= '"Total Groups","' . count($projectGroups) . '",';
+            $xagio_output .= "\n";
+            foreach ($projectGroups as $xagio_group) {
+                $group_id = $xagio_group['id'];
                 $keywords = $wpdb->get_results($wpdb->prepare("SELECT * FROM xag_keywords WHERE group_id = %d", $group_id), ARRAY_A);
-                $output   .= "\n";
-                $output   .= 'Group,Title,URL,DESC,H1,';
-                $output   .= "\n";
-                $output   .= '"' . $group['group_name'] . '","' . $group['title'] . '","' . $group['url'] . '","' . $group['description'] . '","' . $group['h1'] . '",';
-                $output   .= "\n";
-                $output   .= 'Keyword,Volume,CPC,inTITLE,inURL,"' . count($keywords) . '",';
-                $output   .= "\n";
+                $xagio_output   .= "\n";
+                $xagio_output   .= 'Group,Title,URL,DESC,H1,';
+                $xagio_output   .= "\n";
+                $xagio_output   .= '"' . $xagio_group['group_name'] . '","' . $xagio_group['title'] . '","' . $xagio_group['url'] . '","' . $xagio_group['description'] . '","' . $xagio_group['h1'] . '",';
+                $xagio_output   .= "\n";
+                $xagio_output   .= 'Keyword,Volume,CPC,inTITLE,inURL,TR,UR,"' . count($keywords) . '",';
+                $xagio_output   .= "\n";
                 foreach ($keywords as $keyword) {
-                    $output .= '"' . $keyword['keyword'] . '",="' . $keyword['volume'] . '",="' . $keyword['cpc'] . '",="' . $keyword['intitle'] . '",="' . $keyword['inurl'] . '",';
-                    $output .= "\n";
+                    $volume = str_replace([','], '', $keyword['volume']);
+                    $cpc = str_replace([','], '', $keyword['cpc']);
+                    $intitle = str_replace([','], '', $keyword['intitle']);
+                    $inurl = str_replace([','], '', $keyword['inurl']);
+
+                    $xagio_output .= '"' . $keyword['keyword'] . '",="' . $volume . '",="' . $cpc . '",="' . $intitle . '",="' . $inurl . '",="' . xagio_keyword_ratio($intitle, $volume) . '",="' . xagio_keyword_ratio($inurl, $volume) . '",';
+                    $xagio_output .= "\n";
                 }
             }
             $filename = $projectName . ".csv";
             header('Content-type: application/csv');
             header('Content-Disposition: attachment; filename=' . $filename);
 
-            echo wp_kses_data($output);
+            echo wp_kses_data($xagio_output);
             exit;
 
 
@@ -2082,47 +2318,54 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
         // Download to CSV
         public static function exportProjects()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $fileName = wp_parse_url(get_site_url());
             $fileName = strtolower($fileName['host']) . "-" . gmdate("Y_m_d");
 
             global $wpdb;
 
             $projects = $wpdb->get_results("SELECT id, project_name FROM xag_projects ORDER BY id DESC", ARRAY_A);
-            $output   = "";
+            $xagio_output   = "";
             foreach ($projects as $project) {
                 $project_id  = $project['id'];
                 $projectName = $project['project_name'];
 
                 $projectGroups = $wpdb->get_results($wpdb->prepare("SELECT * FROM xag_groups WHERE project_id = %d", $project_id), ARRAY_A);
 
-                $output .= '"Project Name","' . $projectName . '",';
-                $output .= "\n";
-                $output .= '"Total Groups","' . count($projectGroups) . '",';
-                $output .= "\n";
-                foreach ($projectGroups as $group) {
-                    $group_id = $group['id'];
+                $xagio_output .= '"Project Name","' . $projectName . '",';
+                $xagio_output .= "\n";
+                $xagio_output .= '"Total Groups","' . count($projectGroups) . '",';
+                $xagio_output .= "\n";
+                foreach ($projectGroups as $xagio_group) {
+                    $group_id = $xagio_group['id'];
                     $keywords = $wpdb->get_results($wpdb->prepare("SELECT * FROM xag_keywords WHERE group_id = %d", $group_id), ARRAY_A);
-                    $output   .= "\n";
-                    $output   .= 'Group,Title,URL,DESC,H1,';
-                    $output   .= "\n";
-                    $output   .= '"' . $group['group_name'] . '","' . $group['title'] . '","' . $group['url'] . '","' . $group['description'] . '","' . $group['h1'] . '",';
-                    $output   .= "\n";
-                    $output   .= 'Keyword,Volume,CPC,inTITLE,inURL,"' . count($keywords) . '",';
-                    $output   .= "\n";
+                    $xagio_output   .= "\n";
+                    $xagio_output   .= 'Group,Title,URL,DESC,H1,';
+                    $xagio_output   .= "\n";
+                    $xagio_output   .= '"' . $xagio_group['group_name'] . '","' . $xagio_group['title'] . '","' . $xagio_group['url'] . '","' . $xagio_group['description'] . '","' . $xagio_group['h1'] . '",';
+                    $xagio_output   .= "\n";
+                    $xagio_output   .= 'Keyword,Volume,CPC,inTITLE,inURL,TR,UR,"' . count($keywords) . '",';
+                    $xagio_output   .= "\n";
                     foreach ($keywords as $keyword) {
-                        $output .= '"' . $keyword['keyword'] . '",="' . $keyword['volume'] . '",="' . $keyword['cpc'] . '",="' . $keyword['intitle'] . '",="' . $keyword['inurl'] . '",';
-                        $output .= "\n";
+                        $volume = str_replace([','], '', $keyword['volume']);
+                        $cpc = str_replace([','], '', $keyword['cpc']);
+                        $intitle = str_replace([','], '', $keyword['intitle']);
+                        $inurl = str_replace([','], '', $keyword['inurl']);
+
+                        $xagio_output .= '"' . $keyword['keyword'] . '",="' . $volume . '",="' . $cpc . '",="' . $intitle . '",="' . $inurl . '",="' . xagio_keyword_ratio($intitle, $volume) . '",="' . xagio_keyword_ratio($inurl, $volume) . '",';
+                        $xagio_output .= "\n";
                     }
                 }
-                $output .= "\n";
-                $output .= "\n";
+                $xagio_output .= "\n";
+                $xagio_output .= "\n";
             }
 
             $filename = $fileName . ".csv";
             header('Content-type: application/csv');
             header('Content-Disposition: attachment; filename=' . $filename);
 
-            echo wp_kses_data($output);
+            echo wp_kses_data($xagio_output);
             exit;
         }
 
@@ -2224,10 +2467,11 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
                     $expectGroup      = false;
                     $current_group_id = 0;
-                    for ($i = 2; $i < sizeof($file_contents); $i++) {
-                        $current = trim($file_contents[$i]);
-                        if ($current == '' || $current == ',,,,,') {
-                            $i           += 1;
+                    for ($xagio_i = 2; $xagio_i < sizeof($file_contents); $xagio_i++) {
+                        $current = trim($file_contents[$xagio_i]);
+                        // Blank separator row; spreadsheet re-saves pad it with commas to the widest row
+                        if (trim($current, ',') === '') {
+                            $xagio_i           += 1;
                             $expectGroup = true;
                             continue;
                         }
@@ -2248,13 +2492,13 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                                 'date_created' => gmdate('Y-m-d H:i:s'),
                             ];
                             $wpdb->update('xag_groups', $data, ['id' => $current_group_id]);
-                            $i += 1;
+                            $xagio_i += 1;
                             continue;
                         }
                         $x = preg_split('/(?<!\s),(?!\s)/', $current);
                         $y = [];
-                        foreach ($x as $value) {
-                            $y[] = str_replace(',', '', $value);
+                        foreach ($x as $xagio_value) {
+                            $y[] = str_replace(',', '', $xagio_value);
                         }
 
                         $keyword_name    = trim(str_replace('"', '', $y[0]));
@@ -2282,18 +2526,34 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
                         } else {
                             $data['keyword'] = '';
                         }
-                        if (!empty($keyword_volume) && $keyword_volume != 0 && $keyword_volume != '-1') {
-                            $data['volume'] = $keyword_volume;
-                        }
-                        if (!empty($keyword_cpc) && $keyword_cpc != 0 && $keyword_cpc != '-1') {
-                            $data['cpc'] = $keyword_cpc;
-                        }
-                        if (!empty($keyword_intitle) && $keyword_intitle != 0 && $keyword_intitle != '-1') {
-                            $data['intitle'] = $keyword_intitle;
-                        }
-                        if (!empty($keyword_inurl) && $keyword_inurl != 0 && $keyword_inurl != '-1') {
-                            $data['inurl'] = $keyword_inurl;
-                        }
+	                    if (!empty($keyword_volume) && $keyword_volume != 0 && $keyword_volume != '-1') {
+		                    $data['volume'] = $keyword_volume;
+	                    } elseif ($keyword_volume === "0" || $keyword_volume === "0.00") {
+		                    $data['volume'] = "0";
+	                    } else {
+		                    $data['volume'] = "";
+	                    }
+	                    if (!empty($keyword_cpc) && $keyword_cpc != 0 && $keyword_cpc != '-1') {
+		                    $data['cpc'] = $keyword_cpc;
+	                    } elseif ($keyword_cpc === "0" || $keyword_cpc === "0.00") {
+		                    $data['cpc'] = "0";
+	                    } else {
+		                    $data['cpc'] = "";
+	                    }
+	                    if (!empty($keyword_intitle) && $keyword_intitle != 0 && $keyword_intitle != '-1') {
+		                    $data['intitle'] = $keyword_intitle;
+	                    } elseif ($keyword_intitle === "0" || $keyword_intitle === "0.00") {
+		                    $data['intitle'] = "0";
+	                    } else {
+		                    $data['intitle'] = "";
+	                    }
+	                    if (!empty($keyword_inurl) && $keyword_inurl != 0 && $keyword_inurl != '-1') {
+		                    $data['inurl'] = $keyword_inurl;
+	                    } elseif ($keyword_inurl === "0" || $keyword_inurl === "0.00") {
+		                    $data['inurl'] = "0";
+	                    } else {
+		                    $data['inurl'] = "";
+	                    }
 
                         $wpdb->update('xag_keywords', $data, ['id' => $keyword_id]);
                     }
@@ -2308,48 +2568,6 @@ if (!class_exists('XAGIO_MODEL_PROJECTS')) {
 
             // wp_2redirect(add_query_arg('page', 'xagio-projects', admin_url('admin.php')));
             die();
-        }
-
-        public static function apiRequest($apiEndpoint = NULL, $method = 'GET', $args = [], &$http_code = FALSE)
-        {
-            if ($apiEndpoint == NULL) {
-                return FALSE;
-            }
-
-            if (!isset($_SERVER['SERVER_NAME'])) {
-                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
-            }
-
-            // Set the domain name
-            $domain = preg_replace('/^www\./', '', sanitize_text_field(wp_unslash($_SERVER['SERVER_NAME'])));
-
-            $response = wp_remote_post(XAGIO_PANEL_URL . "/api/" . $apiEndpoint, [
-                'user-agent'  => "Xagio - " . XAGIO_CURRENT_VERSION . " ($domain)",
-                'timeout'     => 30,
-                'redirection' => 5,
-                'httpversion' => '1.0',
-                'blocking'    => TRUE,
-                'method'      => $method,
-                'body'        => $args,
-            ]);
-
-            if (is_wp_error($response)) {
-                return FALSE;
-            } else {
-
-                $http_code = $response['response']['code'];
-
-                if (!isset($response['body'])) {
-                    return FALSE;
-                } else {
-                    $data = json_decode($response['body'], TRUE);
-                    if (!$data) {
-                        return FALSE;
-                    } else {
-                        return $data;
-                    }
-                }
-            }
         }
 
     }

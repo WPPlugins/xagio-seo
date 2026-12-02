@@ -2491,6 +2491,9 @@ ul.xagio-blocks-data {
 .CodeMirror-sizer {
     margin-left: 29px !important;
 }
+.CodeMirror-gutters .CodeMirror-lint-markers {
+    display: none !important;
+}
 
 /***************** MODALS START ******************/
 

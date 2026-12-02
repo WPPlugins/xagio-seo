@@ -9,7 +9,7 @@
  * Icon: /assets/img/logo-menu-xagio.webp
  * JavaScript: xagio_backup
  * Css: xagio_backup
- * Position: 11
+ * Position: 12
  * Version: 1.0.0
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
@@ -18,12 +18,12 @@ XAGIO_SYNC::getBackupSettings();
 
 XAGIO_MODEL_BACKUPS::trimBackups();
 
-$tokens    = get_option('XAGIO_BACKUP_SETTINGS');
-$location  = get_option("XAGIO_BACKUP_LOCATION");
-$copies    = get_option("XAGIO_BACKUP_LIMIT");
-$frequency = get_option("XAGIO_BACKUP_DATE");
+$xagio_tokens    = get_option('XAGIO_BACKUP_SETTINGS');
+$xagio_location  = get_option("XAGIO_BACKUP_LOCATION");
+$xagio_copies    = get_option("XAGIO_BACKUP_LIMIT");
+$xagio_frequency = get_option("XAGIO_BACKUP_DATE");
 
-$MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+$XAGIO_MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 ?>
 
 <div class="xagio-main-header xagio-main-header-big-gaps">
@@ -31,7 +31,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
     <h2 class="logo-title logo-title-big">
         Backup & Restore
     </h2>
-    <?php if(isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
+    <?php if(isset($XAGIO_MEMBERSHIP_INFO["membership"]) && $XAGIO_MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
         <div class="xagio-header-actions">
             <a href="https://xagio.com/?goto=wppremfeatures" target="_blank" class="xagio-button xagio-button-secondary xagio-button-premium-button">
                 See Xagio Premium Features
@@ -118,43 +118,43 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                 <div class="xagio-panel">
                     <h3 class="xagio-panel-title local-backups">Local Backups</h3>
-                    <p class="xagio-text-info">A list of locally stored backups on this server for this website.</p>
+                    <p class="xagio-text-info">A list of locally stored backups on this server for this website. They are removed automatically after 72 hours.</p>
 
                     <div class="backups"><?php
-                        $backups  = glob(XAGIO_PATH . '/backups/*_full_*.zip');
-                        if (!empty($backups)):
+                        $xagio_backups  = glob(XAGIO_PATH . '/backups/*_full_*.zip');
+                        if (!empty($xagio_backups)):
 
                             // Sort backups by date created using usort
-                            usort($backups, function ($a, $b) {
-                                return filectime($b) - filectime($a);
+                            usort($xagio_backups, function ($a, $b) {
+                                return filemtime($b) - filemtime($a);
                             });
 
-                            ?><?php foreach ($backups as $backup):
-                            $date = gmdate("F d Y H:i:s", filectime($backup));
-                            $name = basename($backup);
-                            $url  = XAGIO_URL . 'backups/' . $name;
+                            ?><?php foreach ($xagio_backups as $xagio_backup):
+                            $xagio_date = gmdate("F d Y H:i:s", filemtime($xagio_backup));
+                            $xagio_name = basename($xagio_backup);
+                            $xagio_url  = XAGIO_MODEL_BACKUPS::localDownloadUrl($xagio_name);
                             ?>
                             <div class="backup-template">
 
                                 <div class="backup-description">
                                     <h3 class="backup-type full">Full</h3>
-                                    <h3 class="backup-name"><?php echo esc_html($date); ?></h3>
+                                    <h3 class="backup-name"><?php echo esc_html($xagio_date); ?></h3>
                                 </div>
 
                                 <div class="backup-buttons">
 
                                     <button class="xagio-button xagio-button-small xagio-button-primary download-backup"
-                                            type="button" data-url="<?php echo esc_attr($url); ?>"
+                                            type="button" data-url="<?php echo esc_attr($xagio_url); ?>"
                                             data-xagio-tooltip data-xagio-title="Download this backup"><i class="xagio-icon xagio-icon-download"></i>
                                     </button>
 
                                     <button class="xagio-button xagio-button-small xagio-button-alternative restore-backup"
-                                            type="button" data-url="<?php echo esc_attr($url); ?>"
+                                            type="button" data-url="<?php echo esc_attr($xagio_name); ?>"
                                             data-xagio-tooltip data-xagio-title="Restore this backup"><i class="xagio-icon xagio-icon-upload"></i>
                                     </button>
 
                                     <button class="xagio-button xagio-button-small xagio-button-danger remove-backup"
-                                            type="button" data-name="<?php echo esc_attr($name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
+                                            type="button" data-name="<?php echo esc_attr($xagio_name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
                                     </button>
 
                                 </div>
@@ -164,18 +164,18 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         endforeach;
                         endif;
 
-                        $backups      = glob(XAGIO_PATH . '/backups/*_files_*.zip');
-                        if (!empty($backups)):
+                        $xagio_backups      = glob(XAGIO_PATH . '/backups/*_files_*.zip');
+                        if (!empty($xagio_backups)):
 
                             // Sort backups by date created using usort
-                            usort($backups, function ($a, $b) {
-                                return filectime($b) - filectime($a);
+                            usort($xagio_backups, function ($a, $b) {
+                                return filemtime($b) - filemtime($a);
                             });
 
-                            foreach ($backups as $backup):
-                                $date = gmdate("F d Y H:i:s", filectime($backup));
-                                $name = basename($backup);
-                                $url  = XAGIO_URL . 'backups/' . $name;
+                            foreach ($xagio_backups as $xagio_backup):
+                                $xagio_date = gmdate("F d Y H:i:s", filemtime($xagio_backup));
+                                $xagio_name = basename($xagio_backup);
+                                $xagio_url  = XAGIO_MODEL_BACKUPS::localDownloadUrl($xagio_name);
 
                                 ?>
 
@@ -183,25 +183,25 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                     <div class="backup-description">
                                         <h3 class="backup-type files">Files</h3>
-                                        <h3 class="backup-name"><?php echo esc_html($date); ?></h3>
+                                        <h3 class="backup-name"><?php echo esc_html($xagio_date); ?></h3>
                                     </div>
 
                                     <div class="backup-buttons">
 
                                         <button class="xagio-button xagio-button-small xagio-button-primary download-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_url); ?>"
                                                 data-xagio-tooltip data-xagio-title="Download this backup"><i
                                                     class="xagio-icon xagio-icon-download"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-alternative restore-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_name); ?>"
                                                 data-xagio-tooltip data-xagio-title="Restore this backup"><i
                                                     class="xagio-icon xagio-icon-upload"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-danger remove-backup"
-                                                type="button" data-name="<?php echo esc_attr($name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
+                                                type="button" data-name="<?php echo esc_attr($xagio_name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
                                         </button>
 
                                     </div>
@@ -212,42 +212,42 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             endforeach;
                         endif;
 
-                        $backups      = glob(XAGIO_PATH . '/backups/*_mysql_*.zip');
-                        if (!empty($backups)):
+                        $xagio_backups      = glob(XAGIO_PATH . '/backups/*_mysql_*.zip');
+                        if (!empty($xagio_backups)):
 
                             // Sort backups by date created using usort
-                            usort($backups, function ($a, $b) {
-                                return filectime($b) - filectime($a);
+                            usort($xagio_backups, function ($a, $b) {
+                                return filemtime($b) - filemtime($a);
                             });
 
-                            foreach ($backups as $backup):
-                                $date = gmdate("F d Y H:i:s", filectime($backup));
-                                $name = basename($backup);
-                                $url  = XAGIO_URL . 'backups/' . $name;
+                            foreach ($xagio_backups as $xagio_backup):
+                                $xagio_date = gmdate("F d Y H:i:s", filemtime($xagio_backup));
+                                $xagio_name = basename($xagio_backup);
+                                $xagio_url  = XAGIO_MODEL_BACKUPS::localDownloadUrl($xagio_name);
                                 ?>
                                 <div class="backup-template">
 
                                     <div class="backup-description">
                                         <h3 class="backup-type mysql">Database</h3>
-                                        <h3 class="backup-name"><?php echo esc_html($date); ?></h3>
+                                        <h3 class="backup-name"><?php echo esc_html($xagio_date); ?></h3>
                                     </div>
 
                                     <div class="backup-buttons">
 
                                         <button class="xagio-button xagio-button-small xagio-button-primary download-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_url); ?>"
                                                 data-xagio-tooltip data-xagio-title="Download this backup"><i
                                                     class="xagio-icon xagio-icon-download"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-alternative restore-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_name); ?>"
                                                 data-xagio-tooltip data-xagio-title="Restore this backup"><i
                                                     class="xagio-icon xagio-icon-upload"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-danger remove-backup"
-                                                type="button" data-name="<?php echo esc_attr($name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
+                                                type="button" data-name="<?php echo esc_attr($xagio_name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
                                         </button>
 
                                     </div>
@@ -265,7 +265,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                     <h3 class="xagio-panel-title view-remote">
                         Remote Backups
 
-                        <select data-selected="<?php echo esc_attr($location); ?>"
+                        <select data-selected="<?php echo esc_attr($xagio_location); ?>"
                                 class="xagio-input-select xagio-input-select-gray view-remote-backups">
                             <option value="none">View Backups from...</option>
                             <optgroup label="Remote Locations">
@@ -315,43 +315,43 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                 <div class="xagio-panel">
                     <h3 class="xagio-panel-title local-backups">Local Backups</h3>
-                    <p class="xagio-text-info">A list of locally stored backups on this server for this website.</p>
+                    <p class="xagio-text-info">A list of locally stored backups on this server for this website. They are removed automatically after 72 hours.</p>
 
                     <div class="backups"><?php
-                        $backups  = glob(XAGIO_PATH . '/backups/*_full_*.zip');
-                        if (!empty($backups)):
+                        $xagio_backups  = glob(XAGIO_PATH . '/backups/*_full_*.zip');
+                        if (!empty($xagio_backups)):
 
                             // Sort backups by date created using usort
-                            usort($backups, function ($a, $b) {
-                                return filectime($b) - filectime($a);
+                            usort($xagio_backups, function ($a, $b) {
+                                return filemtime($b) - filemtime($a);
                             });
 
-                            ?><?php foreach ($backups as $backup):
-                            $date = gmdate("F d Y H:i:s", filectime($backup));
-                            $name = basename($backup);
-                            $url  = XAGIO_URL . 'backups/' . $name;
+                            ?><?php foreach ($xagio_backups as $xagio_backup):
+                            $xagio_date = gmdate("F d Y H:i:s", filemtime($xagio_backup));
+                            $xagio_name = basename($xagio_backup);
+                            $xagio_url  = XAGIO_MODEL_BACKUPS::localDownloadUrl($xagio_name);
                             ?>
                             <div class="backup-template">
 
                                 <div class="backup-description">
                                     <h3 class="backup-type full">Full</h3>
-                                    <h3 class="backup-name"><?php echo esc_html($date); ?></h3>
+                                    <h3 class="backup-name"><?php echo esc_html($xagio_date); ?></h3>
                                 </div>
 
                                 <div class="backup-buttons">
 
                                     <button class="xagio-button xagio-button-small xagio-button-primary download-backup"
-                                            type="button" data-url="<?php echo esc_attr($url); ?>"
+                                            type="button" data-url="<?php echo esc_attr($xagio_url); ?>"
                                             data-xagio-tooltip data-xagio-title="Download this backup"><i class="xagio-icon xagio-icon-download"></i>
                                     </button>
 
                                     <button class="xagio-button xagio-button-small xagio-button-alternative restore-backup"
-                                            type="button" data-url="<?php echo esc_attr($url); ?>"
+                                            type="button" data-url="<?php echo esc_attr($xagio_name); ?>"
                                             data-xagio-tooltip data-xagio-title="Restore this backup"><i class="xagio-icon xagio-icon-upload"></i>
                                     </button>
 
                                     <button class="xagio-button xagio-button-small xagio-button-danger remove-backup"
-                                            type="button" data-name="<?php echo esc_attr($name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
+                                            type="button" data-name="<?php echo esc_attr($xagio_name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
                                     </button>
 
                                 </div>
@@ -361,18 +361,18 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         endforeach;
                         endif;
 
-                        $backups      = glob(XAGIO_PATH . '/backups/*_files_*.zip');
-                        if (!empty($backups)):
+                        $xagio_backups      = glob(XAGIO_PATH . '/backups/*_files_*.zip');
+                        if (!empty($xagio_backups)):
 
                             // Sort backups by date created using usort
-                            usort($backups, function ($a, $b) {
-                                return filectime($b) - filectime($a);
+                            usort($xagio_backups, function ($a, $b) {
+                                return filemtime($b) - filemtime($a);
                             });
 
-                            foreach ($backups as $backup):
-                                $date = gmdate("F d Y H:i:s", filectime($backup));
-                                $name = basename($backup);
-                                $url  = XAGIO_URL . 'backups/' . $name;
+                            foreach ($xagio_backups as $xagio_backup):
+                                $xagio_date = gmdate("F d Y H:i:s", filemtime($xagio_backup));
+                                $xagio_name = basename($xagio_backup);
+                                $xagio_url  = XAGIO_MODEL_BACKUPS::localDownloadUrl($xagio_name);
 
                                 ?>
 
@@ -380,25 +380,25 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                     <div class="backup-description">
                                         <h3 class="backup-type files">Files</h3>
-                                        <h3 class="backup-name"><?php echo esc_html($date); ?></h3>
+                                        <h3 class="backup-name"><?php echo esc_html($xagio_date); ?></h3>
                                     </div>
 
                                     <div class="backup-buttons">
 
                                         <button class="xagio-button xagio-button-small xagio-button-primary download-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_url); ?>"
                                                 data-xagio-tooltip data-xagio-title="Download this backup"><i
                                                     class="xagio-icon xagio-icon-download"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-alternative restore-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_name); ?>"
                                                 data-xagio-tooltip data-xagio-title="Restore this backup"><i
                                                     class="xagio-icon xagio-icon-upload"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-danger remove-backup"
-                                                type="button" data-name="<?php echo esc_attr($name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
+                                                type="button" data-name="<?php echo esc_attr($xagio_name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
                                         </button>
 
                                     </div>
@@ -409,42 +409,42 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             endforeach;
                         endif;
 
-                        $backups      = glob(XAGIO_PATH . '/backups/*_mysql_*.zip');
-                        if (!empty($backups)):
+                        $xagio_backups      = glob(XAGIO_PATH . '/backups/*_mysql_*.zip');
+                        if (!empty($xagio_backups)):
 
                             // Sort backups by date created using usort
-                            usort($backups, function ($a, $b) {
-                                return filectime($b) - filectime($a);
+                            usort($xagio_backups, function ($a, $b) {
+                                return filemtime($b) - filemtime($a);
                             });
 
-                            foreach ($backups as $backup):
-                                $date = gmdate("F d Y H:i:s", filectime($backup));
-                                $name = basename($backup);
-                                $url  = XAGIO_URL . 'backups/' . $name;
+                            foreach ($xagio_backups as $xagio_backup):
+                                $xagio_date = gmdate("F d Y H:i:s", filemtime($xagio_backup));
+                                $xagio_name = basename($xagio_backup);
+                                $xagio_url  = XAGIO_MODEL_BACKUPS::localDownloadUrl($xagio_name);
                                 ?>
                                 <div class="backup-template">
 
                                     <div class="backup-description">
                                         <h3 class="backup-type mysql">Database</h3>
-                                        <h3 class="backup-name"><?php echo esc_html($date); ?></h3>
+                                        <h3 class="backup-name"><?php echo esc_html($xagio_date); ?></h3>
                                     </div>
 
                                     <div class="backup-buttons">
 
                                         <button class="xagio-button xagio-button-small xagio-button-primary download-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_url); ?>"
                                                 data-xagio-tooltip data-xagio-title="Download this backup"><i
                                                     class="xagio-icon xagio-icon-download"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-alternative restore-backup"
-                                                type="button" data-url="<?php echo esc_attr($url); ?>"
+                                                type="button" data-url="<?php echo esc_attr($xagio_name); ?>"
                                                 data-xagio-tooltip data-xagio-title="Restore this backup"><i
                                                     class="xagio-icon xagio-icon-upload"></i>
                                         </button>
 
                                         <button class="xagio-button xagio-button-small xagio-button-danger remove-backup"
-                                                type="button" data-name="<?php echo esc_attr($name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
+                                                type="button" data-name="<?php echo esc_attr($xagio_name); ?>" data-xagio-tooltip data-xagio-title="Remove this backup"><i class="xagio-icon xagio-icon-delete"></i>
                                         </button>
 
                                     </div>
@@ -500,7 +500,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>/assets/img/logos/onedrive-logo.webp"
                                         class="api-logo"/>
 
-                                <?php if (!empty($tokens['onedrive'])): ?>
+                                <?php if (!empty($xagio_tokens['onedrive'])): ?>
 
                                     <span class="ribbon-wrapper authorized">
                                         Authorized
@@ -528,7 +528,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         </p>
 
                                         <?php
-                                        if (!empty($tokens['onedrive'])) {
+                                        if (!empty($xagio_tokens['onedrive'])) {
                                             ?>
                                             <div class="xagio-flex-right">
                                                 <a type="button"
@@ -559,17 +559,17 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         <div class="xagio-accordion xagio-margin-bottom-medium">
 
                             <?php
-                            $amazon_s3_key    = @$tokens['amazon']['access_key'];
-                            $amazon_s3_secret = @$tokens['amazon']['secret_key'];
-                            $amazon_s3_bucket = @$tokens['amazon']['bucket'];
-                            $amazon_s3_region = @$tokens['amazon']['region'];
+                            $xagio_amazon_s3_key    = $xagio_tokens['amazon']['access_key'] ?? '';
+                            $xagio_amazon_s3_secret = $xagio_tokens['amazon']['secret_key'] ?? '';
+                            $xagio_amazon_s3_bucket = $xagio_tokens['amazon']['bucket'] ?? '';
+                            $xagio_amazon_s3_region = $xagio_tokens['amazon']['region'] ?? '';
                             ?>
 
                             <h3 class="xagio-accordion-title">
 
                                 <img src="<?php echo wp_kses_post(XAGIO_URL); ?>/assets/img/logos/amazon-s3.webp"/>
 
-                                <?php if (!empty($amazon_s3_key) && !empty($amazon_s3_secret) && !empty($amazon_s3_bucket) && !empty($amazon_s3_region)): ?>
+                                <?php if (!empty($xagio_amazon_s3_key) && !empty($xagio_amazon_s3_secret) && !empty($xagio_amazon_s3_bucket) && !empty($xagio_amazon_s3_region)): ?>
 
                                     <span class="ribbon-wrapper authorized">
                                         Authorized
@@ -605,106 +605,106 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                                 <input type="text" class="xagio-input-text-mini showHidePassword"
                                                        name="amazon_s3_key"
                                                        placeholder="eg. AKIAITIG7N65GQQ4W5FB"
-                                                       value="<?php echo esc_attr($amazon_s3_key); ?>">
+                                                       value="<?php echo esc_attr($xagio_amazon_s3_key); ?>">
                                             </div>
                                             <div class="form-group">
                                                 <label class="">Secret Key</label>
                                                 <input type="text" class="xagio-input-text-mini showHidePassword"
                                                        name="amazon_s3_secret"
                                                        placeholder="eg. h/o1OAspM1v8T5s4VAiVolNUDpc7kRxNFzu4KdBn"
-                                                       value="<?php echo esc_attr($amazon_s3_secret); ?>">
+                                                       value="<?php echo esc_attr($xagio_amazon_s3_secret); ?>">
                                             </div>
                                             <div class="form-group">
                                                 <label class="">Bucket Name</label>
                                                 <input type="text" class="xagio-input-text-mini" name="amazon_s3_bucket"
-                                                       placeholder="eg. mybucket" value="<?php echo esc_attr($amazon_s3_bucket); ?>">
+                                                       placeholder="eg. mybucket" value="<?php echo esc_attr($xagio_amazon_s3_bucket); ?>">
                                             </div>
                                             <div class="form-group">
                                                 <label class="">Region</label>
                                                 <select class="xagio-input-select xagio-input-select-gray"
                                                         name="amazon_s3_region">
-                                                    <option value="us-east-1" <?php echo ($amazon_s3_region == "us-east-1") ? 'selected' : '' ?>>
+                                                    <option value="us-east-1" <?php echo ($xagio_amazon_s3_region == "us-east-1") ? 'selected' : '' ?>>
                                                         US East (N. Virginia)
                                                     </option>
-                                                    <option value="us-east-2" <?php echo ($amazon_s3_region == "us-east-2") ? 'selected' : '' ?>>
+                                                    <option value="us-east-2" <?php echo ($xagio_amazon_s3_region == "us-east-2") ? 'selected' : '' ?>>
                                                         US East (Ohio)
                                                     </option>
-                                                    <option value="us-west-1" <?php echo ($amazon_s3_region == "us-west-1") ? 'selected' : '' ?>>
+                                                    <option value="us-west-1" <?php echo ($xagio_amazon_s3_region == "us-west-1") ? 'selected' : '' ?>>
                                                         US West (N. California)
                                                     </option>
-                                                    <option value="us-west-2" <?php echo ($amazon_s3_region == "us-west-2") ? 'selected' : '' ?>>
+                                                    <option value="us-west-2" <?php echo ($xagio_amazon_s3_region == "us-west-2") ? 'selected' : '' ?>>
                                                         US West (Oregon)
                                                     </option>
-                                                    <option value="af-south-1" <?php echo ($amazon_s3_region == "af-south-1") ? 'selected' : '' ?>>
+                                                    <option value="af-south-1" <?php echo ($xagio_amazon_s3_region == "af-south-1") ? 'selected' : '' ?>>
                                                         Africa (Cape Town)
                                                     </option>
-                                                    <option value="ap-east-1" <?php echo ($amazon_s3_region == "ap-east-1") ? 'selected' : '' ?>>
+                                                    <option value="ap-east-1" <?php echo ($xagio_amazon_s3_region == "ap-east-1") ? 'selected' : '' ?>>
                                                         Asia Pacific (Hong Kong)
                                                     </option>
-                                                    <option value="ap-south-2" <?php echo ($amazon_s3_region == "ap-south-2") ? 'selected' : '' ?>>
+                                                    <option value="ap-south-2" <?php echo ($xagio_amazon_s3_region == "ap-south-2") ? 'selected' : '' ?>>
                                                         Asia Pacific (Hyderabad)
                                                     </option>
-                                                    <option value="ap-southeast-3" <?php echo ($amazon_s3_region == "ap-southeast-3") ? 'selected' : '' ?>>
+                                                    <option value="ap-southeast-3" <?php echo ($xagio_amazon_s3_region == "ap-southeast-3") ? 'selected' : '' ?>>
                                                         Asia Pacific (Jakarta)
                                                     </option>
-                                                    <option value="ap-southeast-4" <?php echo ($amazon_s3_region == "ap-southeast-4") ? 'selected' : '' ?>>
+                                                    <option value="ap-southeast-4" <?php echo ($xagio_amazon_s3_region == "ap-southeast-4") ? 'selected' : '' ?>>
                                                         Asia Pacific (Melbourne)
                                                     </option>
-                                                    <option value="ap-south-1" <?php echo ($amazon_s3_region == "ap-south-1") ? 'selected' : '' ?>>
+                                                    <option value="ap-south-1" <?php echo ($xagio_amazon_s3_region == "ap-south-1") ? 'selected' : '' ?>>
                                                         Asia Pacific (Mumbai)
                                                     </option>
-                                                    <option value="ap-northeast-3" <?php echo ($amazon_s3_region == "ap-northeast-3") ? 'selected' : '' ?>>
+                                                    <option value="ap-northeast-3" <?php echo ($xagio_amazon_s3_region == "ap-northeast-3") ? 'selected' : '' ?>>
                                                         Asia Pacific (Osaka)
                                                     </option>
-                                                    <option value="ap-northeast-2" <?php echo ($amazon_s3_region == "ap-northeast-2") ? 'selected' : '' ?>>
+                                                    <option value="ap-northeast-2" <?php echo ($xagio_amazon_s3_region == "ap-northeast-2") ? 'selected' : '' ?>>
                                                         Asia Pacific (Seoul)
                                                     </option>
-                                                    <option value="ap-southeast-1" <?php echo ($amazon_s3_region == "ap-southeast-1") ? 'selected' : '' ?>>
+                                                    <option value="ap-southeast-1" <?php echo ($xagio_amazon_s3_region == "ap-southeast-1") ? 'selected' : '' ?>>
                                                         Asia Pacific (Singapore)
                                                     </option>
-                                                    <option value="ap-southeast-2" <?php echo ($amazon_s3_region == "ap-southeast-2") ? 'selected' : '' ?>>
+                                                    <option value="ap-southeast-2" <?php echo ($xagio_amazon_s3_region == "ap-southeast-2") ? 'selected' : '' ?>>
                                                         Asia Pacific (Sydney)
                                                     </option>
-                                                    <option value="ap-northeast-1" <?php echo ($amazon_s3_region == "ap-northeast-1") ? 'selected' : '' ?>>
+                                                    <option value="ap-northeast-1" <?php echo ($xagio_amazon_s3_region == "ap-northeast-1") ? 'selected' : '' ?>>
                                                         Asia Pacific (Tokyo)
                                                     </option>
-                                                    <option value="ca-central-1" <?php echo ($amazon_s3_region == "ca-central-1") ? 'selected' : '' ?>>
+                                                    <option value="ca-central-1" <?php echo ($xagio_amazon_s3_region == "ca-central-1") ? 'selected' : '' ?>>
                                                         Canada (Central)
                                                     </option>
-                                                    <option value="eu-central-1" <?php echo ($amazon_s3_region == "eu-central-1") ? 'selected' : '' ?>>
+                                                    <option value="eu-central-1" <?php echo ($xagio_amazon_s3_region == "eu-central-1") ? 'selected' : '' ?>>
                                                         Europe (Frankfurt)
                                                     </option>
-                                                    <option value="eu-west-1" <?php echo ($amazon_s3_region == "eu-west-1") ? 'selected' : '' ?>>
+                                                    <option value="eu-west-1" <?php echo ($xagio_amazon_s3_region == "eu-west-1") ? 'selected' : '' ?>>
                                                         Europe (Ireland)
                                                     </option>
-                                                    <option value="eu-west-2" <?php echo ($amazon_s3_region == "eu-west-2") ? 'selected' : '' ?>>
+                                                    <option value="eu-west-2" <?php echo ($xagio_amazon_s3_region == "eu-west-2") ? 'selected' : '' ?>>
                                                         Europe (London)
                                                     </option>
-                                                    <option value="eu-south-1" <?php echo ($amazon_s3_region == "eu-south-1") ? 'selected' : '' ?>>
+                                                    <option value="eu-south-1" <?php echo ($xagio_amazon_s3_region == "eu-south-1") ? 'selected' : '' ?>>
                                                         Europe (Milan)
                                                     </option>
-                                                    <option value="eu-west-3" <?php echo ($amazon_s3_region == "eu-west-3") ? 'selected' : '' ?>>
+                                                    <option value="eu-west-3" <?php echo ($xagio_amazon_s3_region == "eu-west-3") ? 'selected' : '' ?>>
                                                         Europe (Paris)
                                                     </option>
-                                                    <option value="eu-south-2" <?php echo ($amazon_s3_region == "eu-south-2") ? 'selected' : '' ?>>
+                                                    <option value="eu-south-2" <?php echo ($xagio_amazon_s3_region == "eu-south-2") ? 'selected' : '' ?>>
                                                         Europe (Spain)
                                                     </option>
-                                                    <option value="eu-north-1" <?php echo ($amazon_s3_region == "eu-north-1") ? 'selected' : '' ?>>
+                                                    <option value="eu-north-1" <?php echo ($xagio_amazon_s3_region == "eu-north-1") ? 'selected' : '' ?>>
                                                         Europe (Stockholm)
                                                     </option>
-                                                    <option value="eu-central-2" <?php echo ($amazon_s3_region == "eu-central-2") ? 'selected' : '' ?>>
+                                                    <option value="eu-central-2" <?php echo ($xagio_amazon_s3_region == "eu-central-2") ? 'selected' : '' ?>>
                                                         Europe (Zurich)
                                                     </option>
-                                                    <option value="il-central-1" <?php echo ($amazon_s3_region == "il-central-1") ? 'selected' : '' ?>>
+                                                    <option value="il-central-1" <?php echo ($xagio_amazon_s3_region == "il-central-1") ? 'selected' : '' ?>>
                                                         Israel (Tel Aviv)
                                                     </option>
-                                                    <option value="me-south-1" <?php echo ($amazon_s3_region == "me-south-1") ? 'selected' : '' ?>>
+                                                    <option value="me-south-1" <?php echo ($xagio_amazon_s3_region == "me-south-1") ? 'selected' : '' ?>>
                                                         Middle East (Bahrain)
                                                     </option>
-                                                    <option value="me-central-1" <?php echo ($amazon_s3_region == "me-central-1") ? 'selected' : '' ?>>
+                                                    <option value="me-central-1" <?php echo ($xagio_amazon_s3_region == "me-central-1") ? 'selected' : '' ?>>
                                                         Middle East (UAE)
                                                     </option>
-                                                    <option value="sa-east-1" <?php echo ($amazon_s3_region == "sa-east-1") ? 'selected' : '' ?>>
+                                                    <option value="sa-east-1" <?php echo ($xagio_amazon_s3_region == "sa-east-1") ? 'selected' : '' ?>>
                                                         South America (São Paulo)
                                                     </option>
 
@@ -731,7 +731,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             <h3 class="xagio-accordion-title">
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>/assets/img/logos/GoogleDrive.webp"/>
 
-                                <?php if (!empty($tokens['googledrive'])): ?>
+                                <?php if (!empty($xagio_tokens['googledrive'])): ?>
 
                                     <span class="ribbon-wrapper authorized">
                                         Authorized
@@ -760,7 +760,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         </p>
 
                                         <?php
-                                        if (!empty($tokens['googledrive'])) {
+                                        if (!empty($xagio_tokens['googledrive'])) {
                                             ?>
                                             <div class="xagio-flex-right">
                                                 <a type="button"
@@ -796,7 +796,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                 <img src="<?php echo esc_url(XAGIO_URL); ?>/assets/img/logos/Dropbox.webp"/>
 
-                                <?php if (!empty($tokens['dropbox'])): ?>
+                                <?php if (!empty($xagio_tokens['dropbox'])): ?>
 
                                     <span class="ribbon-wrapper authorized">
                                         Authorized
@@ -826,7 +826,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                         </p>
 
                                         <?php
-                                        if (!empty($tokens['dropbox'])) {
+                                        if (!empty($xagio_tokens['dropbox'])) {
                                             ?>
                                             <div class="xagio-flex-right">
                                                 <a type="button"
@@ -870,7 +870,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                             <input type="hidden" name="action" value="xagio_save_backup_settings"/>
 
-                            <select data-selected="<?php echo esc_attr($location); ?>" name="location"
+                            <select data-selected="<?php echo esc_attr($xagio_location); ?>" name="location"
                                     class="xagio-input-select xagio-input-select-gray" required>
                                 <option value="">Save to...</option>
                                 <option value="none">Backup Location</option>
@@ -884,7 +884,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                             <div class="xagio-2-column-grid xagio-margin-top-medium xagio-margin-bottom-medium">
                                 <div>
-                                    <select data-selected="<?php echo esc_attr($frequency); ?>" name="frequency"
+                                    <select data-selected="<?php echo esc_attr($xagio_frequency); ?>" name="frequency"
                                             class="xagio-input-select xagio-input-select-gray"
                                             required>
                                         <option value="">Backup Frequency</option>
@@ -897,7 +897,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                                     </select>
                                 </div>
                                 <div>
-                                    <select data-selected="<?php echo esc_attr($copies); ?>" name="copies"
+                                    <select data-selected="<?php echo esc_attr($xagio_copies); ?>" name="copies"
                                             class="xagio-input-select xagio-input-select-gray" required>
                                         <option value="">Copies to keep</option>
                                         <optgroup label="Number of copies">
@@ -941,7 +941,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         </p>
 
                         <div class="info-item">
-                            <?php $bs = get_option('XAGIO_BACKUP_SPEED'); ?>
+                            <?php $xagio_bs = get_option('XAGIO_BACKUP_SPEED'); ?>
                             <span class="info-title">
             Backup Grade
             <a href="#" class="xagio-circle-btn xagio-circle-btn-primary xagio-circle-btn-small xagio-margin-left-small check-backup-speed" data-xagio-tooltip="" data-xagio-tooltip-position="bottom" data-xagio-title="Refresh Grade">
@@ -950,9 +950,9 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         </span>
                             <span class="backup-grade">
             <?php
-            $grade = $bs['grade'];
-            for ($i = 1; $i <= 10; $i++) {
-                if ($i <= $grade) {
+            $xagio_grade = is_array($xagio_bs) && isset($xagio_bs['grade']) ? (int) $xagio_bs['grade'] : 0;
+            for ($xagio_i = 1; $xagio_i <= 10; $xagio_i++) {
+                if ($xagio_i <= $xagio_grade) {
                     echo '<span class="star">★</span>';
                 } else {
                     echo '<span class="star gray">★</span>';
@@ -966,14 +966,14 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                         </div>
 
                         <div class="info-item xagio-margin-top-medium">
-                            <?php $bs = get_option('XAGIO_BACKUP_SIZE'); ?>
+                            <?php $xagio_bs = get_option('XAGIO_BACKUP_SIZE'); ?>
                             <span class="info-title">
             Backup Estimated Size
             <a href="#" class="xagio-circle-btn xagio-circle-btn-primary xagio-circle-btn-small xagio-margin-left-small check-backup-size" data-xagio-tooltip="" data-xagio-tooltip-position="bottom" data-xagio-title="Refresh Estimated Size">
                 <i class="xagio-icon xagio-icon-sync"></i>
             </a>
         </span>
-                            <span class="backup-size"><?php echo esc_html($bs); ?> Mb</span>
+                            <span class="backup-size"><?php echo esc_html($xagio_bs); ?> Mb</span>
                             <span class="info-subtitle">
             Websites with greater size than 1000 Mb have a chance of failing due to server or browser timeouts.
         </span>
@@ -998,31 +998,31 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             <br><br>
                             <?php
                             // Retrieve all scheduled WP Cron jobs
-                            $cron_jobs = _get_cron_array();
+                            $xagio_cron_jobs = _get_cron_array();
 
                             // Arrays to hold scheduled events for each provider
-                            $onedrive_events   = [];
-                            $googledrive_events = [];
-                            $dropbox_events    = [];
-                            $s3_events         = [];
+                            $xagio_onedrive_events   = [];
+                            $xagio_googledrive_events = [];
+                            $xagio_dropbox_events    = [];
+                            $xagio_s3_events         = [];
 
-                            if ( ! empty( $cron_jobs ) ) {
-                                foreach ( $cron_jobs as $timestamp => $cron ) {
-                                    foreach ( $cron as $hook_name => $cron_details ) {
-                                        foreach ( $cron_details as $event ) {
-                                            $args = ! empty( $event['args'] ) ? json_encode( $event['args'] ) : 'No arguments';
-                                            switch ( $hook_name ) {
+                            if ( ! empty( $xagio_cron_jobs ) ) {
+                                foreach ( $xagio_cron_jobs as $xagio_timestamp => $xagio_cron ) {
+                                    foreach ( $xagio_cron as $xagio_hook_name => $xagio_cron_details ) {
+                                        foreach ( $xagio_cron_details as $xagio_event ) {
+                                            $xagio_args = ! empty( $xagio_event['args'] ) ? json_encode( $xagio_event['args'] ) : 'No arguments';
+                                            switch ( $xagio_hook_name ) {
                                                 case 'XAGIO_OnedriveClient_Process_Upload':
-                                                    $onedrive_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    $xagio_onedrive_events[] = [ 'timestamp' => $xagio_timestamp, 'args' => $xagio_args ];
                                                     break;
                                                 case 'XAGIO_GoogleDrive_Process_Upload':
-                                                    $googledrive_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    $xagio_googledrive_events[] = [ 'timestamp' => $xagio_timestamp, 'args' => $xagio_args ];
                                                     break;
                                                 case 'XAGIO_Dropbox_Process_Upload':
-                                                    $dropbox_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    $xagio_dropbox_events[] = [ 'timestamp' => $xagio_timestamp, 'args' => $xagio_args ];
                                                     break;
                                                 case 'XAGIO_S3_Process_Upload':
-                                                    $s3_events[] = [ 'timestamp' => $timestamp, 'args' => $args ];
+                                                    $xagio_s3_events[] = [ 'timestamp' => $xagio_timestamp, 'args' => $xagio_args ];
                                                     break;
                                             }
                                         }
@@ -1036,7 +1036,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                              * @param string $provider The provider name.
                              * @param array  $events   The list of scheduled events.
                              */
-                            function render_events( $provider, $events ) {
+                            function xagio_render_events( $provider, $events ) {
                                 if ( empty( $events )) {
                                     return;
                                 }
@@ -1047,9 +1047,9 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                                 if ( ! empty( $events ) ) {
                                     echo '<ul style="list-style:disc; padding-left:20px;">';
-                                    foreach ( $events as $event ) {
-                                        echo '<li>Next run: ' . wp_kses_post(date_i18n( 'Y-m-d H:i:s', $event['timestamp'] )) . '<br>';
-                                        echo '<small>Arguments: ' . esc_html( $event['args'] ) . '</small></li>';
+                                    foreach ( $events as $xagio_event ) {
+                                        echo '<li>Next run: ' . wp_kses_post(date_i18n( 'Y-m-d H:i:s', $xagio_event['timestamp'] )) . '<br>';
+                                        echo '<small>Arguments: ' . esc_html( $xagio_event['args'] ) . '</small></li>';
                                     }
                                     echo '</ul>';
                                 } else {
@@ -1059,10 +1059,10 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
                             }
 
                             // Render status cards for each cloud provider
-                            render_events( 'OneDrive', $onedrive_events );
-                            render_events( 'Google Drive', $googledrive_events );
-                            render_events( 'Dropbox', $dropbox_events );
-                            render_events( 'Amazon S3', $s3_events );
+                            xagio_render_events( 'OneDrive', $xagio_onedrive_events );
+                            xagio_render_events( 'Google Drive', $xagio_googledrive_events );
+                            xagio_render_events( 'Dropbox', $xagio_dropbox_events );
+                            xagio_render_events( 'Amazon S3', $xagio_s3_events );
 
                             ?>
 

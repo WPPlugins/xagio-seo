@@ -2,27 +2,27 @@
 if (!defined('ABSPATH')) exit; // Exit if accessed directly
 
 // Load all variables
-$post_types = get_option('XAGIO_SEO_DEFAULT_POST_TYPES');
+$xagio_post_types = get_option('XAGIO_SEO_DEFAULT_POST_TYPES');
 $post_type = $post->post_type;
 
-$profiles = get_option("XAGIO_SEO_PROFILES");
+$xagio_profiles = get_option("XAGIO_SEO_PROFILES");
 
-$robots_obj = XAGIO_MODEL_SEO::getRobots($post, true);
-$robots = $robots_obj['robots'];
-$global_robots_settings = $robots_obj['global'];
-$robots_post_type = $robots_obj['post_type'];
+$xagio_robots_obj = XAGIO_MODEL_SEO::getRobots($post, true);
+$xagio_robots = $xagio_robots_obj['robots'];
+$xagio_global_robots_settings = $xagio_robots_obj['global'];
+$xagio_robots_post_type = $xagio_robots_obj['post_type'];
 
-$meta = XAGIO_MODEL_SEO::formatMetaVariables(get_post_meta($post->ID));
-$is_homepage = XAGIO_MODEL_SEO::is_homepage($post->ID);
+$xagio_meta = XAGIO_MODEL_SEO::formatMetaVariables(get_post_meta($post->ID));
+$xagio_is_homepage = XAGIO_MODEL_SEO::is_homepage($post->ID);
 
-$home_url = preg_replace('#^https?://#', '', get_home_url());
-$template = $post_types[$post_type] ?? NULL;
+$xagio_home_url = preg_replace('#^https?://#', '', get_home_url());
+$xagio_template = isset($xagio_post_types[$post_type]) ? $xagio_post_types[$post_type] : NULL;
 
-$meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] = !isset($meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE']) ? 1 : $meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'];
-$meta['XAGIO_SEO_SOCIAL_ENABLE'] = !isset($meta['XAGIO_SEO_SOCIAL_ENABLE']) ? 1 : $meta['XAGIO_SEO_SOCIAL_ENABLE'];
-$meta['XAGIO_SEO_META_ROBOTS_ENABLE'] = !isset($meta['XAGIO_SEO_META_ROBOTS_ENABLE']) ? 1 : $meta['XAGIO_SEO_META_ROBOTS_ENABLE'];
-$meta['XAGIO_SEO_SCHEMA_ENABLE'] = !isset($meta['XAGIO_SEO_SCHEMA_ENABLE']) ? 1 : $meta['XAGIO_SEO_SCHEMA_ENABLE'];
-$meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 1 : $meta['XAGIO_SEO_SCRIPTS_ENABLE'];
+$xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] = !isset($xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE']) ? 1 : $xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'];
+$xagio_meta['XAGIO_SEO_SOCIAL_ENABLE'] = !isset($xagio_meta['XAGIO_SEO_SOCIAL_ENABLE']) ? 1 : $xagio_meta['XAGIO_SEO_SOCIAL_ENABLE'];
+$xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE'] = !isset($xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE']) ? 1 : $xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE'];
+$xagio_meta['XAGIO_SEO_SCHEMA_ENABLE'] = !isset($xagio_meta['XAGIO_SEO_SCHEMA_ENABLE']) ? 1 : $xagio_meta['XAGIO_SEO_SCHEMA_ENABLE'];
+$xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 1 : $xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE'];
 
 ?>
 <input type="hidden" id="xagio_post_id" value="<?php echo absint($post->ID); ?>"/>
@@ -45,14 +45,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 </ul>
 
 <div class="xagio-tab-content-holder" id="xagio-seo-sections">
-    <div class="xagio-tab-content XAGIO_SEO_SEARCH_PREVIEW <?php echo @$meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ? "on" : "off" ?>">
+    <div class="xagio-tab-content XAGIO_SEO_SEARCH_PREVIEW <?php echo ($xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ?? 0) ? "on" : "off" ?>">
 
         <div class="xagio-slider-container page-seo-section-enable">
-            <span class="page-seo-section-text"><?php echo @$meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ? "Enabled" : "Disabled" ?></span>
+            <span class="page-seo-section-text"><?php echo ($xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ?? 0) ? "Enabled" : "Disabled" ?></span>
             <input type="hidden" name="XAGIO_SEO_SEARCH_PREVIEW_ENABLE" id="XAGIO_SEO_SEARCH_PREVIEW"
-                   value="<?php echo @$meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ? "1" : "0" ?>"/>
+                   value="<?php echo ($xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ?? 0) ? "1" : "0" ?>"/>
             <div class="xagio-slider-frame">
-                <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ? "on" : "off" ?>"
+                <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_SEARCH_PREVIEW_ENABLE'] ?? 0) ? "on" : "off" ?>"
                       data-with-text data-element="XAGIO_SEO_SEARCH_PREVIEW"></span>
             </div>
         </div>
@@ -65,39 +65,39 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <div class="xagio-g-snippet">
                         <div class="xagio-g-url">
                             <?php
-                            $relative_path = "/";
-                            $URL = XAGIO_MODEL_SEO::extract_url_parts($post->ID);
+                            $xagio_relative_path = "/";
+                            $XAGIO_URL = XAGIO_MODEL_SEO::extract_url_parts($post->ID);
                             ?>
                             <span class="xagio-g-domain">
-                                    <?php echo esc_html($URL['host']) ?>
+                                    <?php echo esc_html($XAGIO_URL['host']) ?>
                                 </span>
                             <?php
-                            if (!empty($URL['parts'])) {
+                            if (!empty($XAGIO_URL['parts'])) {
                                 ?>
                                 <span class="xagio-g-url-path">
                                 <?php
 
-                                foreach ($URL['parts'] as $parent) {
-                                    $relative_path .= $parent . "/";
+                                foreach ($XAGIO_URL['parts'] as $xagio_parent) {
+                                    $xagio_relative_path .= $xagio_parent . "/";
                                     ?>
-                                    <span class="caret">›</span> <?php echo esc_html($parent) ?>
+                                    <span class="caret">›</span> <?php echo esc_html($xagio_parent) ?>
                                     <?php
                                 }
                                 ?>
                                     </span>
                                 <?php
                             }
-                            if (!empty($URL['editable_url'])) {
+                            if (!empty($XAGIO_URL['editable_url'])) {
                                 echo '<span class="caret">›</span> ';
                             }
                             ?>
 
                             <span class="xagio-g-editable-url">
                                     <input type="hidden" name="XAGIO_RELATIVE_URL_PART"
-                                           value="<?php echo esc_attr($relative_path) ?>">
+                                           value="<?php echo esc_attr($xagio_relative_path) ?>">
                                     <?php
-                                    if (!empty($URL['editable_url'])) {
-                                        echo "<input type='hidden' name='XAGIO_SEO_ORIGINAL_URL' value='" . esc_attr($URL['editable_url']) . "'><input type='text' name='XAGIO_SEO_URL' value='" . esc_attr($URL['editable_url']) . "'>";
+                                    if (!empty($XAGIO_URL['editable_url'])) {
+                                        echo "<input type='hidden' name='XAGIO_SEO_ORIGINAL_URL' value='" . esc_attr($XAGIO_URL['editable_url']) . "'><input type='text' name='XAGIO_SEO_URL' value='" . esc_attr($XAGIO_URL['editable_url']) . "'>";
                                     }
                                     ?>
                             </span>
@@ -126,10 +126,10 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                             </div>
 
                             <input type="hidden" name="XAGIO_SEO_TITLE" id="XAGIO_SEO_TITLE_INPUT"
-                                   value="<?php echo esc_attr(@$meta['XAGIO_SEO_TITLE']); ?>"/>
+                                   value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_TITLE'] ?? ''); ?>"/>
                             <div class="xagio-editor" data-target="XAGIO_SEO_TITLE_INPUT" id="XAGIO_SEO_TITLE"
                                  contenteditable="true"
-                                 placeholder="<?php echo esc_attr(XAGIO_MODEL_SEO::replaceVars(@$template['title'], absint($post->ID))); ?>"><?php echo esc_html(@$meta['XAGIO_SEO_TITLE']); ?></div>
+                                 placeholder="<?php echo esc_attr(XAGIO_MODEL_SEO::replaceVars($xagio_template['title'] ?? '', absint($post->ID))); ?>"><?php echo esc_html($xagio_meta['XAGIO_SEO_TITLE'] ?? ''); ?></div>
                         </div>
                         <div class="xagio-g-desc">
                             <!-- SEO Description -->
@@ -155,10 +155,10 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                             </div>
 
                             <input type="hidden" name="XAGIO_SEO_DESCRIPTION" id="XAGIO_SEO_DESCRIPTION_INPUT"
-                                   value="<?php echo esc_attr(@$meta['XAGIO_SEO_DESCRIPTION']); ?>"/>
+                                   value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_DESCRIPTION'] ?? ''); ?>"/>
                             <div class="xagio-editor smaller-font" data-target="XAGIO_SEO_DESCRIPTION_INPUT"
                                  id="XAGIO_SEO_DESCRIPTION" contenteditable="true"
-                                 placeholder="<?php echo esc_attr(XAGIO_MODEL_SEO::replaceVars(@$template['description'], absint($post->ID))); ?>"><?php echo esc_html(@$meta['XAGIO_SEO_DESCRIPTION']); ?></div>
+                                 placeholder="<?php echo esc_attr(XAGIO_MODEL_SEO::replaceVars($xagio_template['description'] ?? '', absint($post->ID))); ?>"><?php echo esc_html($xagio_meta['XAGIO_SEO_DESCRIPTION'] ?? ''); ?></div>
                         </div>
                     </div>
                 </div>
@@ -168,10 +168,10 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
         <div class="xagio-panel xagio-margin-bottom-medium">
             <h3 class="xagio-panel-title keyword-group-attached">Keyword Group
-                <?php $group = XAGIO_MODEL_PROJECTS::isAttachedToGroupArray($post->ID); ?>
-                <div class="xagio-group-container <?php echo empty($group['group_id']) ? 'xagio-hidden' : '' ?>"
-                     data-group-id="<?php echo absint($group['group_id']) ?: 0 ?>"
-                     data-project-id="<?php echo absint($group['project_id']) ?: 0 ?>">
+                <?php $xagio_group = XAGIO_MODEL_PROJECTS::isAttachedToGroupArray($post->ID); ?>
+                <div class="xagio-group-container <?php echo empty($xagio_group['group_id']) ? 'xagio-hidden' : '' ?>"
+                     data-group-id="<?php echo absint($xagio_group['group_id'] ?? 0) ?>"
+                     data-project-id="<?php echo absint($xagio_group['project_id'] ?? 0) ?>">
 
                     <button type="button" class="xagio-button xagio-button-primary xagio-button-mini xagio-detach-group"
                             data-xagio-tooltip data-xagio-title="Detach Group">
@@ -193,7 +193,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
             </h3>
 
-            <ul class="xagio-g-tabs-extended <?php echo $group['group_id'] ? 'xagio-hidden' : '' ?>">
+            <ul class="xagio-g-tabs-extended <?php echo ($xagio_group['group_id'] ?? 0) ? 'xagio-hidden' : '' ?>">
                 <!-- Search Optimization -->
                 <li class="search-preview additional-options search-optimization">
 
@@ -214,7 +214,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
             </ul>
 
             <div class="xagio-table-responsive">
-                <table class="xagio-on-page-seo-table keywords <?php echo $group['group_id'] ? '' : 'xagio-hidden' ?>">
+                <table class="xagio-on-page-seo-table keywords <?php echo ($xagio_group['group_id'] ?? 0) ? '' : 'xagio-hidden' ?>">
                     <thead>
                     <tr>
                         <th></th>
@@ -223,10 +223,10 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         <th>CPC</th>
                         <th>inTitle</th>
                         <th>inURL</th>
-                        <th data-xagio-tooltip data-xagio-title="Title Ratio (Volume / InTitle)"
+                        <th data-xagio-tooltip data-xagio-title="Title Ratio (InTitle / Volume)"
                             class="xagio-text-center">TR
                         </th>
-                        <th data-xagio-tooltip data-xagio-title="URL Ratio (Volume / InURL)" class="xagio-text-center">
+                        <th data-xagio-tooltip data-xagio-title="URL Ratio (InURL / Volume)" class="xagio-text-center">
                             UR
                         </th>
                         <th>Rank</th>
@@ -264,7 +264,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                                     class="uk-badge uk-badge-a uk-badge-s"><span></span></span></h3>
                         <input type="text" name="XAGIO_SEO_TARGET_KEYWORD" id="XAGIO_SEO_TARGET_KEYWORD"
                                placeholder="your target keyword"
-                               value="<?php echo esc_attr(@$meta['XAGIO_SEO_TARGET_KEYWORD']); ?>"/>
+                               value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_TARGET_KEYWORD'] ?? ''); ?>"/>
                     </div>
                     <div class="xagio-slider-container xagio-margin-bottom-medium">
                         <input type="hidden" name="lock-suggestions" id="lock-suggestions" value="1"/>
@@ -303,15 +303,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
 
     </div>
-    <div class="xagio-tab-content XAGIO_SEO_SOCIAL <?php echo @$meta['XAGIO_SEO_SOCIAL_ENABLE'] ? "on" : "off" ?>">
+    <div class="xagio-tab-content XAGIO_SEO_SOCIAL <?php echo ($xagio_meta['XAGIO_SEO_SOCIAL_ENABLE'] ?? 0) ? "on" : "off" ?>">
         <!-- Turn On/Off -->
         <div class="xagio-slider-container page-seo-section-enable">
-            <span class="page-seo-section-text"><?php echo @$meta['XAGIO_SEO_SOCIAL_ENABLE'] ? "Enabled" : "Disabled" ?></span>
+            <span class="page-seo-section-text"><?php echo ($xagio_meta['XAGIO_SEO_SOCIAL_ENABLE'] ?? 0) ? "Enabled" : "Disabled" ?></span>
             <input type="hidden" name="XAGIO_SEO_SOCIAL_ENABLE" id="XAGIO_SEO_SOCIAL"
-                   value="<?php echo @$meta['XAGIO_SEO_SOCIAL_ENABLE'] ? "1" : "0" ?>"/>
+                   value="<?php echo ($xagio_meta['XAGIO_SEO_SOCIAL_ENABLE'] ?? 0) ? "1" : "0" ?>"/>
             <div class="xagio-slider-frame">
-                <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_SOCIAL_ENABLE'] ? "on" : "off" ?>"
-                      data-with-text data-element="XAGIO_SEO_SOCIAL"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_SOCIAL_ENABLE'] ?? 0) ? "on" : "off" ?>" data-with-text data-element="XAGIO_SEO_SOCIAL"></span>
             </div>
         </div>
 
@@ -333,7 +332,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         <label class="xagio-social-label" for="XAGIO_SEO_FACEBOOK_TITLE">Title</label>
                         <label class="xagio-social-checkbox" for="facebook_use_title_from_seo">
                             Use Title from SEO <input type="checkbox"
-                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($meta['XAGIO_SEO_FACEBOOK_TITLE_USE_FROM_SEO']) ? "checked" : ""; ?>
+                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($xagio_meta['XAGIO_SEO_FACEBOOK_TITLE_USE_FROM_SEO']) ? "checked" : ""; ?>
                                                       name="XAGIO_SEO_FACEBOOK_TITLE_USE_FROM_SEO" value="1"
                                                       id="facebook_use_title_from_seo">
                         </label>
@@ -341,14 +340,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                     <input class="xagio-input-text-mini" type="text" id="XAGIO_SEO_FACEBOOK_TITLE"
                            name="XAGIO_SEO_FACEBOOK_TITLE"
-                           value="<?php echo esc_attr(@$meta['XAGIO_SEO_FACEBOOK_TITLE']); ?>"/>
+                           value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''); ?>"/>
 
                     <!-- Facebook Description -->
                     <div class="xagio-flex xagio-flex-space-between xagio-margin-bottom-medium xagio-margin-top-medium">
                         <label class="xagio-social-label" for="XAGIO_SEO_FACEBOOK_DESCRIPTION">Description</label>
                         <label class="xagio-social-checkbox" for="facebook_use_description_from_seo">
                             Use Description from SEO <input type="checkbox"
-                                                            class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($meta['XAGIO_SEO_FACEBOOK_DESCRIPTION_USE_FROM_SEO']) ? "checked" : ""; ?>
+                                                            class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($xagio_meta['XAGIO_SEO_FACEBOOK_DESCRIPTION_USE_FROM_SEO']) ? "checked" : ""; ?>
                                                             name="XAGIO_SEO_FACEBOOK_DESCRIPTION_USE_FROM_SEO" value="1"
                                                             id="facebook_use_description_from_seo">
                         </label>
@@ -356,7 +355,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                     <textarea class="xagio-input-textarea" id="XAGIO_SEO_FACEBOOK_DESCRIPTION"
                               name="XAGIO_SEO_FACEBOOK_DESCRIPTION"
-                              rows="5"><?php echo esc_textarea(@$meta['XAGIO_SEO_FACEBOOK_DESCRIPTION']); ?></textarea>
+                              rows="5"><?php echo esc_textarea(isset($xagio_meta['XAGIO_SEO_FACEBOOK_DESCRIPTION']) ? $xagio_meta['XAGIO_SEO_FACEBOOK_DESCRIPTION'] : ''); ?></textarea>
 
 
                     <!-- Facebook Image -->
@@ -367,7 +366,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                                     data-xagio-title="Feature Image Is Not Set"></i></label>
                         <label class="xagio-social-checkbox" for="facebook_use_featured_image">
                             Use Featured Image <input type="checkbox"
-                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($meta['XAGIO_SEO_FACEBOOK_USE_FEATURED_IMAGE']) ? "checked" : ""; ?>
+                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($xagio_meta['XAGIO_SEO_FACEBOOK_USE_FEATURED_IMAGE']) ? "checked" : ""; ?>
                                                       name="XAGIO_SEO_FACEBOOK_USE_FEATURED_IMAGE" value="1"
                                                       id="facebook_use_featured_image">
                         </label>
@@ -375,7 +374,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <div class="input-group">
                         <input class="xagio-input-text-mini" type="url" id="XAGIO_SEO_FACEBOOK_IMAGE"
                                name="XAGIO_SEO_FACEBOOK_IMAGE"
-                               value="<?php echo esc_attr(@$meta['XAGIO_SEO_FACEBOOK_IMAGE']); ?>"/>
+                               value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_FACEBOOK_IMAGE'] ?? ''); ?>"/>
                         <button class="xagio-button-upload-image imageSelect" type="button"
                                 data-target="XAGIO_SEO_FACEBOOK_IMAGE"><i class="xagio-icon xagio-icon-upload"></i>
                         </button>
@@ -402,13 +401,13 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                                 <i class="xagio-icon xagio-icon-dots-horizontal"></i>
                             </div>
                         </div>
-                        <img src="<?php echo filter_var(@$meta['XAGIO_SEO_FACEBOOK_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$meta['XAGIO_SEO_FACEBOOK_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>"
+                        <img src="<?php echo filter_var($xagio_meta['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_meta['XAGIO_SEO_FACEBOOK_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp' ?>"
                              data-no-image="<?php echo esc_url(XAGIO_URL) . 'assets/img/facebook-placeholder.webp'; ?>"
                              class="facebook-image-preview">
                         <div class="facebook-preview-content">
                             <div class="facebook-preview-url"><?php echo esc_html(strtoupper(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                            <div class="facebook-preview-title"><?php echo esc_html(@$meta['XAGIO_SEO_FACEBOOK_TITLE']); ?></div>
-                            <div class="facebook-preview-description"><?php echo esc_html(@$meta['XAGIO_SEO_FACEBOOK_DESCRIPTION']); ?></div>
+                            <div class="facebook-preview-title"><?php echo esc_html($xagio_meta['XAGIO_SEO_FACEBOOK_TITLE'] ?? ''); ?></div>
+                            <div class="facebook-preview-description"><?php echo esc_html($xagio_meta['XAGIO_SEO_FACEBOOK_DESCRIPTION'] ?? ''); ?></div>
                         </div>
                     </div>
 
@@ -418,7 +417,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     </div>
                     <input class="xagio-input-text-mini" type="text" id="XAGIO_SEO_FACEBOOK_APP_ID"
                            name="XAGIO_SEO_FACEBOOK_APP_ID"
-                           value="<?php echo esc_attr(@$meta['XAGIO_SEO_FACEBOOK_APP_ID']); ?>"/>
+                           value="<?php echo esc_html($xagio_meta['XAGIO_SEO_FACEBOOK_APP_ID'] ?? ''); ?>"/>
 
 
                     <div class="xagio-margin-top-medium hidden">
@@ -509,14 +508,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         <label class="xagio-social-label" for="XAGIO_SEO_TWITTER_TITLE">Title</label>
                         <label class="xagio-social-checkbox" for="twitter_use_title_from_seo">
                             Use Title from SEO <input type="checkbox"
-                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($meta['XAGIO_SEO_TWITTER_TITLE_USE_FROM_SEO']) ? "checked" : ""; ?>
+                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($xagio_meta['XAGIO_SEO_TWITTER_TITLE_USE_FROM_SEO']) ? "checked" : ""; ?>
                                                       name="XAGIO_SEO_TWITTER_TITLE_USE_FROM_SEO" value="1"
                                                       id="twitter_use_title_from_seo">
                         </label>
                     </div>
                     <input class="xagio-input-text-mini" type="text" id="XAGIO_SEO_TWITTER_TITLE"
                            name="XAGIO_SEO_TWITTER_TITLE"
-                           value="<?php echo esc_attr(@$meta['XAGIO_SEO_TWITTER_TITLE']); ?>"/>
+                           value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_TWITTER_TITLE'] ?? ''); ?>"/>
 
 
                     <div class="xagio-flex xagio-flex-space-between xagio-margin-bottom-medium xagio-margin-top-medium">
@@ -524,7 +523,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                         <label for="twitter_use_description_from_seo" class="xagio-social-checkbox">
                             Use Description from SEO <input type="checkbox"
-                                                            class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($meta['XAGIO_SEO_TWITTER_DESCRIPTION_USE_FROM_SEO']) ? "checked" : ""; ?>
+                                                            class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($xagio_meta['XAGIO_SEO_TWITTER_DESCRIPTION_USE_FROM_SEO']) ? "checked" : ""; ?>
                                                             name="XAGIO_SEO_TWITTER_DESCRIPTION_USE_FROM_SEO" value="1"
                                                             id="twitter_use_description_from_seo">
                         </label>
@@ -532,7 +531,8 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                     <textarea class="xagio-input-textarea" id="XAGIO_SEO_TWITTER_DESCRIPTION"
                               name="XAGIO_SEO_TWITTER_DESCRIPTION"
-                              rows="5"><?php echo esc_textarea(@$meta['XAGIO_SEO_TWITTER_DESCRIPTION']); ?></textarea>
+                              rows="5"><?php echo esc_textarea(isset($xagio_meta['XAGIO_SEO_TWITTER_DESCRIPTION']) ? $xagio_meta['XAGIO_SEO_TWITTER_DESCRIPTION'] : '');
+                        ?></textarea>
 
 
                     <div class="xagio-flex xagio-flex-space-between xagio-margin-bottom-medium xagio-margin-top-medium">
@@ -543,7 +543,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                         <label for="twitter_use_featured_image" class="xagio-social-checkbox">
                             Use Featured Image <input type="checkbox"
-                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($meta['XAGIO_SEO_TWITTER_USE_FEATURED_IMAGE']) ? "checked" : ""; ?>
+                                                      class="xagio-input-checkbox xagio-input-checkbox-small" <?php echo !empty($xagio_meta['XAGIO_SEO_TWITTER_USE_FEATURED_IMAGE']) ? "checked" : ""; ?>
                                                       name="XAGIO_SEO_TWITTER_USE_FEATURED_IMAGE" value="1"
                                                       id="twitter_use_featured_image">
                         </label>
@@ -553,7 +553,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <div class="input-group">
                         <input class="xagio-input-text-mini" type="url" id="XAGIO_SEO_TWITTER_IMAGE"
                                name="XAGIO_SEO_TWITTER_IMAGE"
-                               value="<?php echo esc_attr(@$meta['XAGIO_SEO_TWITTER_IMAGE']); ?>"/>
+                               value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_TWITTER_IMAGE'] ?? ''); ?>"/>
                         <button class="xagio-button-upload-image imageSelect" type="button"
                                 data-target="XAGIO_SEO_TWITTER_IMAGE"><i class="xagio-icon xagio-icon-upload"></i>
                         </button>
@@ -583,14 +583,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                         <div class="twitter-preview-holder">
                             <div class="twitter-image-preview-holder">
-                                <img src="<?php echo filter_var(@$meta['XAGIO_SEO_TWITTER_IMAGE'], FILTER_VALIDATE_URL) ? esc_url(@$meta['XAGIO_SEO_TWITTER_IMAGE']) : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>"
+                                <img src="<?php echo filter_var($xagio_meta['XAGIO_SEO_TWITTER_IMAGE'] ?? '', FILTER_VALIDATE_URL) ? esc_url($xagio_meta['XAGIO_SEO_TWITTER_IMAGE'] ?? '') : esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp' ?>"
                                      data-no-image="<?php echo esc_url(XAGIO_URL) . 'assets/img/twitter-placeholder.webp'; ?>"
                                      class="twitter-image-preview">
                             </div>
                             <div class="twitter-preview-content">
                                 <div class="twitter-preview-url"><?php echo esc_html(strtolower(wp_parse_url(get_site_url(), PHP_URL_HOST))); ?></div>
-                                <div class="twitter-preview-title"><?php echo esc_html(@$meta['XAGIO_SEO_TWITTER_TITLE']); ?></div>
-                                <div class="twitter-preview-description"><?php echo esc_html(@$meta['XAGIO_SEO_TWITTER_DESCRIPTION']); ?></div>
+                                <div class="twitter-preview-title"><?php echo esc_html($xagio_meta['XAGIO_SEO_TWITTER_TITLE'] ?? ''); ?></div>
+                                <div class="twitter-preview-description"><?php echo esc_html($xagio_meta['XAGIO_SEO_TWITTER_DESCRIPTION'] ?? ''); ?></div>
                             </div>
                         </div>
 
@@ -602,15 +602,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
         </div>
 
     </div>
-    <div class="xagio-tab-content XAGIO_SEO_META_ROBOTS <?php echo @$meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ? "on" : "off" ?>">
+    <div class="xagio-tab-content XAGIO_SEO_META_ROBOTS <?php echo ($xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ?? 0) ? "on" : "off" ?>">
         <!-- Turn On/Off -->
         <div class="xagio-slider-container page-seo-section-enable">
-            <span class="page-seo-section-text"><?php echo @$meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ? "Enabled" : "Disabled" ?></span>
+            <span class="page-seo-section-text"><?php echo ($xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ?? 0) ? "Enabled" : "Disabled" ?></span>
             <input type="hidden" name="XAGIO_SEO_META_ROBOTS_ENABLE" id="XAGIO_SEO_META_ROBOTS"
-                   value="<?php echo @$meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ? "1" : "0" ?>"/>
+                   value="<?php echo ($xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ?? 0) ? "1" : "0" ?>"/>
             <div class="xagio-slider-frame">
-                <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ? "on" : "off" ?>"
-                      data-with-text data-element="XAGIO_SEO_META_ROBOTS"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_META_ROBOTS_ENABLE'] ?? 0) ? "on" : "off" ?>" data-with-text data-element="XAGIO_SEO_META_ROBOTS"></span>
             </div>
         </div>
 
@@ -621,7 +620,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <p class="xagio-text-info">Index Behavior</p>
 
                     <select class="xagio-input-select xagio-input-select-gray" name="XAGIO_SEO_META_ROBOTS_INDEX"
-                            data-value="<?php echo esc_attr(xagio_empty(@$meta['XAGIO_SEO_META_ROBOTS_INDEX'], 'default')); ?>">
+                            data-value="<?php echo esc_attr(xagio_empty($xagio_meta['XAGIO_SEO_META_ROBOTS_INDEX'] ?? 'default', 'default')); ?>">
                         <option value="default">From SEO Settings</option>
                         <option value="index">Index</option>
                         <option value="noindex">Do not Index</option>
@@ -629,7 +628,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                     <p class="xagio-text-info">Follow Behavior</p>
                     <select class="xagio-input-select xagio-input-select-gray" name="XAGIO_SEO_META_ROBOTS_FOLLOW"
-                            data-value="<?php echo esc_attr(xagio_empty(@$meta['XAGIO_SEO_META_ROBOTS_FOLLOW'], 'default')); ?>">
+                            data-value="<?php echo esc_attr(xagio_empty($xagio_meta['XAGIO_SEO_META_ROBOTS_FOLLOW'] ?? '', 'default')); ?>">
                         <option value="default">From SEO Settings</option>
                         <option value="follow">Follow</option>
                         <option value="nofollow">Do not Follow</option>
@@ -637,13 +636,13 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
                     <p class="xagio-text-info">Preview</p>
                     <?php
-                    if (!empty($robots)) {
+                    if (!empty($xagio_robots)) {
                         ?>
-                        <?php if ($global_robots_settings) {
+                        <?php if ($xagio_global_robots_settings) {
                             ?>
                             <div class="xagio-margin-bottom-small xagio-global-robots-info">The <b>noindex,follow</b>
                                 directive is currently applied based on your global <a
-                                        href="/wp-admin/admin.php?page=xagio-seo&tab=2&tab_type=<?php echo wp_kses_post($robots_post_type); ?>">SEO
+                                        href="/wp-admin/admin.php?page=xagio-seo&tab=2&tab_type=<?php echo wp_kses_post($xagio_robots_post_type); ?>">SEO
                                     Settings</a>. You can adjust this by visiting the SEO settings and disabling the
                                 option if needed.
                             </div>
@@ -651,8 +650,8 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         }
                         ?>
                         <pre class="xagio-preview-meta-robots"
-                             data-global="<?php echo ($global_robots_settings) ? 'noindex,follow' : '' ?>"
-                             data-robots="<?php echo wp_kses_post($robots) ?>">&lt;meta name="robots" content="<?php echo wp_kses_post($robots); ?>"/&gt;</pre>
+                             data-global="<?php echo ($xagio_global_robots_settings) ? 'noindex,follow' : '' ?>"
+                             data-robots="<?php echo wp_kses_post($xagio_robots) ?>">&lt;meta name="robots" content="<?php echo wp_kses_post($xagio_robots); ?>"/&gt;</pre>
                         <?php
                     } else {
                         ?>
@@ -668,7 +667,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <h3 class="xagio-panel-title">Optional Settings</h3>
 
                     <fieldset class="xagio-robots-optional"
-                              data-value="<?php echo !empty($meta['XAGIO_SEO_META_ROBOTS_ADVANCED']) ? esc_html(join('|', maybe_unserialize($meta['XAGIO_SEO_META_ROBOTS_ADVANCED']))) : ''; ?>">
+                              data-value="<?php echo !empty($xagio_meta['XAGIO_SEO_META_ROBOTS_ADVANCED']) ? esc_html(join('|', maybe_unserialize($xagio_meta['XAGIO_SEO_META_ROBOTS_ADVANCED']))) : ''; ?>">
 
                         <div class="xagio-slider-container">
                             <input type="hidden" name="XAGIO_SEO_META_ROBOTS_ADVANCED[]" value="" disabled/>
@@ -713,7 +712,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <p class="xagio-text-info">Canonical URL</p>
                     <input class="xagio-input-text-mini" placeholder="eg. <?php echo esc_url(get_permalink()); ?>"
                            type="text" id="XAGIO_SEO_CANONICAL_URL" name="XAGIO_SEO_CANONICAL_URL"
-                           value="<?php echo esc_attr(@$meta['XAGIO_SEO_CANONICAL_URL']); ?>"/>
+                           value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_CANONICAL_URL'] ?? ''); ?>"/>
                 </div>
             </div>
         </div>
@@ -721,15 +720,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
     </div>
 
     <?php if (class_exists('XAGIO_MODEL_SCHEMA')): ?>
-        <div class="xagio-tab-content XAGIO_SEO_SCHEMA <?php echo @$meta['XAGIO_SEO_SCHEMA_ENABLE'] ? "on" : "off" ?>">
+        <div class="xagio-tab-content XAGIO_SEO_SCHEMA <?php echo ($xagio_meta['XAGIO_SEO_SCHEMA_ENABLE'] ?? 0) ? "on" : "off" ?>">
             <!-- Turn On/Off -->
             <div class="xagio-slider-container page-seo-section-enable">
-                <span class="page-seo-section-text"><?php echo @$meta['XAGIO_SEO_SCHEMA_ENABLE'] ? "Enabled" : "Disabled" ?></span>
+                <span class="page-seo-section-text"><?php echo ($xagio_meta['XAGIO_SEO_SCHEMA_ENABLE'] ?? 0) ? "Enabled" : "Disabled" ?></span>
                 <input type="hidden" name="XAGIO_SEO_SCHEMA_ENABLE" id="XAGIO_SEO_SCHEMA"
-                       value="<?php echo @$meta['XAGIO_SEO_SCHEMA_ENABLE'] ? "1" : "0" ?>"/>
+                       value="<?php echo ($xagio_meta['XAGIO_SEO_SCHEMA_ENABLE'] ?? 0) ? "1" : "0" ?>"/>
                 <div class="xagio-slider-frame">
-                    <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_SCHEMA_ENABLE'] ? "on" : "off" ?>"
-                          data-element="XAGIO_SEO_SCHEMA" data-with-text></span>
+                    <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_SCHEMA_ENABLE'] ?? 0) ? "on" : "off" ?>" data-element="XAGIO_SEO_SCHEMA" data-with-text></span>
                 </div>
             </div>
 
@@ -768,29 +766,29 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
             <div class="xagio-panel xagio-margin-bottom-medium">
                 <?php
-                $schemas = XAGIO_MODEL_SCHEMA::getSchemas($post->ID);
+                $xagio_schemas = XAGIO_MODEL_SCHEMA::getSchemas($post->ID);
 
-                $selectedSchemas = '';
-                if (!empty($schemas)) {
-                    if (sizeof($schemas) > 0 && $schemas !== FALSE) {
-                        $selectedSchemas = [];
-                        foreach ($schemas as $s) {
-                            $selectedSchemas[] = $s['id'];
+                $xagio_selectedSchemas = '';
+                if (!empty($xagio_schemas)) {
+                    if (sizeof($xagio_schemas) > 0 && $xagio_schemas !== FALSE) {
+                        $xagio_selectedSchemas = [];
+                        foreach ($xagio_schemas as $s) {
+                            $xagio_selectedSchemas[] = $s['id'];
                         }
-                        $selectedSchemas = join(',', $selectedSchemas);
+                        $xagio_selectedSchemas = join(',', $xagio_selectedSchemas);
                     }
                 }
                 ?>
                 <h3 class="xagio-panel-title">Assigned Schema
-                    (<?php echo (is_array($schemas) && sizeof($schemas) > 0) ? absint(sizeof($schemas)) : "0" ?>)</h3>
+                    (<?php echo (is_array($xagio_schemas) && sizeof($xagio_schemas) > 0) ? absint(sizeof($xagio_schemas)) : "0" ?>)</h3>
 
                 <input type="hidden" name="XAGIO_SEO_SCHEMAS" id="selectedSchemas"
-                       value="<?php echo esc_attr($selectedSchemas); ?>"/>
+                       value="<?php echo esc_attr($xagio_selectedSchemas); ?>"/>
                 <div class="assigned-schemas">
 
-                    <?php if (is_array($schemas) && sizeof($schemas) > 0) { ?>
+                    <?php if (is_array($xagio_schemas) && sizeof($xagio_schemas) > 0) { ?>
                         <div class="assigned-schema-panel">
-                            <?php foreach ($schemas as $k => $s) {
+                            <?php foreach ($xagio_schemas as $xagio_k => $s) {
                                 ?>
 
                                 <div class="schemaTag" data-name="<?php echo esc_attr($s['name']); ?>"
@@ -847,15 +845,14 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
 
         </div>
     <?php endif; ?>
-    <div class="xagio-tab-content XAGIO_SEO_SCRIPTS <?php echo @$meta['XAGIO_SEO_SCRIPTS_ENABLE'] ? "on" : "off" ?>">
+    <div class="xagio-tab-content XAGIO_SEO_SCRIPTS <?php echo ($xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE'] ?? 0) ? "on" : "off" ?>">
         <!-- Turn On/Off -->
         <div class="xagio-slider-container page-seo-section-enable">
-            <span class="page-seo-section-text"><?php echo @$meta['XAGIO_SEO_SCRIPTS_ENABLE'] ? "Enabled" : "Disabled" ?></span>
+            <span class="page-seo-section-text"><?php echo ($xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE'] ?? 0) ? "Enabled" : "Disabled" ?></span>
             <input type="hidden" name="XAGIO_SEO_SCRIPTS_ENABLE" id="XAGIO_SEO_SCRIPTS"
-                   value="<?php echo @$meta['XAGIO_SEO_SCRIPTS_ENABLE'] ? "1" : "0" ?>"/>
+                   value="<?php echo ($xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE'] ?? 0) ? "1" : "0" ?>"/>
             <div class="xagio-slider-frame">
-                <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_SCRIPTS_ENABLE'] ? "on" : "off" ?>"
-                      data-with-text data-element="XAGIO_SEO_SCRIPTS"></span>
+                <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_SCRIPTS_ENABLE'] ?? 0) ? "on" : "off" ?>" data-with-text data-element="XAGIO_SEO_SCRIPTS"></span>
             </div>
         </div>
 
@@ -879,16 +876,16 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
             </div>
 
             <textarea class="uk-textarea" rows="6" name="XAGIO_SEO_SCRIPTS_HEADER"
-                      placeholder="Paste your code here..."><?php echo esc_textarea(stripslashes_deep(@$meta['XAGIO_SEO_SCRIPTS_HEADER'])); ?></textarea>
+                      placeholder="Paste your code here..."><?php echo esc_textarea(stripslashes_deep(isset($xagio_meta['XAGIO_SEO_SCRIPTS_HEADER']) ? $xagio_meta['XAGIO_SEO_SCRIPTS_HEADER'] : ''));
+                      ?></textarea>
 
             <div class="xagio-script-labels xagio-margin-top-medium">
                 <div class="xagio-slider-container">
                     <input type="hidden" name="XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS"
                            id="XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS"
-                           value="<?php echo @$meta['XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS'] ? "1" : "0" ?>"/>
+                           value="<?php echo ($xagio_meta['XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS'] ?? 0) ? "1" : "0" ?>"/>
                     <div class="xagio-slider-frame">
-                        <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS'] ? "on" : "off" ?>"
-                              data-element="XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS"></span>
+                        <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS'] ?? 0) ? "on" : "off" ?>" data-element="XAGIO_SEO_DISABLE_PAGE_HEADER_SCRIPTS"></span>
                     </div>
                     <p class="xagio-slider-label">Disable page-specific Header scripts</p>
                 </div>
@@ -896,10 +893,9 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                 <div class="xagio-slider-container">
                     <input type="hidden" name="XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS"
                            id="XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS"
-                           value="<?php echo @$meta['XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS'] ? "1" : "0" ?>"/>
+                           value="<?php echo ($xagio_meta['XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS'] ?? 0) ? "1" : "0" ?>"/>
                     <div class="xagio-slider-frame">
-                        <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS'] ? "on" : "off" ?>"
-                              data-element="XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS"></span>
+                        <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS'] ?? 0) ? "on" : "off" ?>" data-element="XAGIO_SEO_DISABLE_GLOBAL_HEADER_SCRIPTS"></span>
                     </div>
                     <p class="xagio-slider-label">Disable global Header scripts</p>
                 </div>
@@ -917,16 +913,16 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <div class="xagio-accordion-panel">
 
                         <textarea class="uk-textarea" rows="6" name="XAGIO_SEO_SCRIPTS_BODY"
-                                  placeholder="Paste your code here..."><?php echo esc_textarea(stripslashes_deep(@$meta['XAGIO_SEO_SCRIPTS_BODY'])); ?></textarea>
+                                  placeholder="Paste your code here..."><?php echo esc_textarea(stripslashes_deep(isset($xagio_meta['XAGIO_SEO_SCRIPTS_BODY']) ? $xagio_meta['XAGIO_SEO_SCRIPTS_BODY'] : ''));
+                            ?></textarea>
 
                         <div class="xagio-script-labels xagio-margin-top-medium">
                             <div class="xagio-slider-container">
                                 <input type="hidden" name="XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS"
                                        id="XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS"
-                                       value="<?php echo @$meta['XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS'] ? "1" : "0" ?>"/>
+                                       value="<?php echo ($xagio_meta['XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS'] ?? 0) ? "1" : "0" ?>"/>
                                 <div class="xagio-slider-frame">
-                                    <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS'] ? "on" : "off" ?>"
-                                          data-element="XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS"></span>
+                                    <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS'] ?? 0) ? "on" : "off" ?>" data-element="XAGIO_SEO_DISABLE_PAGE_BODY_SCRIPTS"></span>
                                 </div>
                                 <p class="xagio-slider-label">Disable page-specific Body scripts</p>
                             </div>
@@ -934,9 +930,9 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                             <div class="xagio-slider-container">
                                 <input type="hidden" name="XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS"
                                        id="XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS"
-                                       value="<?php echo @$meta['XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS'] ? "1" : "0" ?>"/>
+                                       value="<?php echo ($xagio_meta['XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS'] ?? 0) ? "1" : "0" ?>"/>
                                 <div class="xagio-slider-frame">
-                                    <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS'] ? "on" : "off" ?>"
+                                    <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS'] ?? 0) ? "on" : "off" ?>"
                                           data-element="XAGIO_SEO_DISABLE_GLOBAL_BODY_SCRIPTS"></span>
                                 </div>
                                 <p class="xagio-slider-label">Disable global Body scripts</p>
@@ -958,15 +954,16 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                     <div class="xagio-accordion-panel">
 
                         <textarea class="uk-textarea" rows="6" name="XAGIO_SEO_SCRIPTS_FOOTER"
-                                  placeholder="Paste your code here..."><?php echo esc_textarea(stripslashes_deep(@$meta['XAGIO_SEO_SCRIPTS_FOOTER'])); ?></textarea>
+                                  placeholder="Paste your code here..."><?php echo esc_textarea(stripslashes_deep(isset($xagio_meta['XAGIO_SEO_SCRIPTS_FOOTER']) ? $xagio_meta['XAGIO_SEO_SCRIPTS_FOOTER'] : ''));
+                            ?></textarea>
 
                         <div class="xagio-script-labels xagio-margin-top-medium">
                             <div class="xagio-slider-container">
                                 <input type="hidden" name="XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS"
                                        id="XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS"
-                                       value="<?php echo @$meta['XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS'] ? "1" : "0" ?>"/>
+                                       value="<?php echo ($xagio_meta['XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS'] ?? 0) ? "1" : "0" ?>"/>
                                 <div class="xagio-slider-frame">
-                                    <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS'] ? "on" : "off" ?>"
+                                    <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS'] ?? 0) ? "on" : "off" ?>"
                                           data-element="XAGIO_SEO_DISABLE_PAGE_FOOTER_SCRIPTS"></span>
                                 </div>
                                 <p class="xagio-slider-label">Disable page-specific Footer scripts</p>
@@ -975,9 +972,9 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                             <div class="xagio-slider-container">
                                 <input type="hidden" name="XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS"
                                        id="XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS"
-                                       value="<?php echo @$meta['XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS'] ? "1" : "0" ?>"/>
+                                       value="<?php echo ($xagio_meta['XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS'] ?? 0) ? "1" : "0" ?>"/>
                                 <div class="xagio-slider-frame">
-                                    <span class="xagio-slider-button <?php echo @$meta['XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS'] ? "on" : "off" ?>"
+                                    <span class="xagio-slider-button <?php echo ($xagio_meta['XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS'] ?? 0) ? "on" : "off" ?>"
                                           data-element="XAGIO_SEO_DISABLE_GLOBAL_FOOTER_SCRIPTS"></span>
                                 </div>
                                 <p class="xagio-slider-label">Disable global Footer scripts</p>
@@ -997,7 +994,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                         <h3 class="xagio-panel-title">Generate AI Content</h3>
 
                         <?php $status = XAGIO_MODEL_AI::get_status_for_current_post(); ?>
-                        <?php $status_template = XAGIO_MODEL_AI::get_status_for_template_current_post(); ?>
+                        <?php $xagio_status_template = XAGIO_MODEL_AI::get_status_for_template_current_post(); ?>
 
                         <div class="xagio-ai-buttons xagio-margin-bottom-medium">
                             <select name="ai-writing-style" class="xagio-input-select xagio-input-select-gray"
@@ -1054,15 +1051,15 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                             </div>
 
                             <div class="xagio-buttons-flex xagio-margin-top-medium">
-                                <button type="button" class="xagio-button xagio-button-primary copyTemplatePage" data-page-id="<?php echo wp_kses_post($post->ID); ?>" data-page-type="<?php echo $is_homepage ? "homepage" : "service" ?>"><i class="xagio-icon xagio-icon-check"></i>
-                                    Copy <?php echo $is_homepage ? "Homepage Template" : "Service Template" ?>
+                                <button type="button" class="xagio-button xagio-button-primary copyTemplatePage" data-page-id="<?php echo wp_kses_post($post->ID); ?>" data-page-type="<?php echo $xagio_is_homepage ? "homepage" : "service" ?>"><i class="xagio-icon xagio-icon-check"></i>
+                                    Copy <?php echo $xagio_is_homepage ? "Homepage Template" : "Service Template" ?>
                                 </button>
 
-                                <button type="button" class="xagio-button xagio-button-primary confirmGenerateAiTemplateContent" <?php echo $status_template ? "disabled" : "" ?>><i class="xagio-icon <?php echo $status_template ? "xagio-icon-sync xagio-icon-spin" : "xagio-icon-check" ?>"></i>
+                                <button type="button" class="xagio-button xagio-button-primary confirmGenerateAiTemplateContent" <?php echo $xagio_status_template ? "disabled" : "" ?>><i class="xagio-icon <?php echo $xagio_status_template ? "xagio-icon-sync xagio-icon-spin" : "xagio-icon-check" ?>"></i>
                                     Generate Template
                                 </button>
 
-                                <button type="button" class="xagio-button xagio-button-outline replaceAiTemplateContent" style="<?php echo $status_template ? "display: none;" : "" ?>"><i class="xagio-icon xagio-icon-check"></i>
+                                <button type="button" class="xagio-button xagio-button-outline replaceAiTemplateContent" style="<?php echo $xagio_status_template ? "display: none;" : "" ?>"><i class="xagio-icon xagio-icon-check"></i>
                                     Replace Generated Content
                                 </button>
                             </div>
@@ -1085,7 +1082,7 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
         <div class="xagio-panel XAGIO_SEO_NOTES">
             <h3 class="xagio-panel-title">Personal Notes</h3>
             <textarea class="xagio-input-textarea" rows="10" name="XAGIO_SEO_NOTES"
-                      id="XAGIO_SEO_NOTES"><?php echo esc_textarea(@$meta['XAGIO_SEO_NOTES']) ?></textarea>
+                      id="XAGIO_SEO_NOTES"><?php echo esc_textarea(isset($xagio_meta['XAGIO_SEO_NOTES']) ? xagio_maybe_decode($xagio_meta['XAGIO_SEO_NOTES']) : '') ?></textarea>
         </div>
     </div>
 </div>
@@ -1096,10 +1093,10 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
         SEO Has been disabled
 
         <li class="uk-disabled slider">
-            <a class="<?php echo (@$meta['XAGIO_SEO'] == 1 || XAGIO_SEO_FORCE_ENABLE == 1) ? 'on' : ''; ?>"
-               href="#"><?php echo (@$meta['XAGIO_SEO'] == 1 || XAGIO_SEO_FORCE_ENABLE == 1) ? 'On' : 'Off'; ?></a>
+            <a class="<?php echo ($xagio_meta['XAGIO_SEO'] ?? 0) == 1 || XAGIO_SEO_FORCE_ENABLE == 1 ? 'on' : ''; ?>"
+               href="#"><?php echo ($xagio_meta['XAGIO_SEO'] ?? 0) == 1 || XAGIO_SEO_FORCE_ENABLE == 1 ? 'On' : 'Off'; ?></a>
             <input type="hidden" name="XAGIO_SEO" id="XAGIO_SEO"
-                   value="<?php echo (@$meta['XAGIO_SEO'] == 1 || XAGIO_SEO_FORCE_ENABLE == 1) ? '1' : '0'; ?>"/>
+                   value="<?php echo ($xagio_meta['XAGIO_SEO'] ?? 0) == 1 || XAGIO_SEO_FORCE_ENABLE == 1 ? '1' : '0'; ?>"/>
         </li>
 
     </div>
@@ -1496,12 +1493,12 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="seo_title">SEO Title</label>
                     <input id="seo_title" type="text" class="xagio-input-text-mini ai-schema-input" name="seo_title_profiles"
-                           value="<?php echo esc_attr(@$meta['XAGIO_SEO_TITLE']); ?>">
+                           value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_TITLE'] ?? ''); ?>">
                 </div>
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="seo_desc">SEO Description</label>
                     <input id="seo_desc" type="text" class="xagio-input-text-mini ai-schema-input" name="seo_desc_profiles"
-                           value="<?php echo esc_attr(@$meta['XAGIO_SEO_DESCRIPTION']); ?>">
+                           value="<?php echo esc_attr($xagio_meta['XAGIO_SEO_DESCRIPTION'] ?? ''); ?>">
                 </div>
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="post_url">Post URL</label>
@@ -1510,74 +1507,89 @@ $meta['XAGIO_SEO_SCRIPTS_ENABLE'] = !isset($meta['XAGIO_SEO_SCRIPTS_ENABLE']) ? 
                 </div>
                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
                     <label for="logo">Logo</label>
-                    <input id="logo" type="text" class="xagio-input-text-mini ai-schema-input" name="logo_profiles"
-                           value="<?php echo esc_url(get_site_icon_url()); ?>">
+                    <div class="input-group">
+                        <input id="logo" type="text" class="xagio-input-text-mini ai-schema-input" name="logo_profiles"
+                            value="<?php echo esc_url(get_site_icon_url()); ?>">
+                        <button class="xagio-button-upload-image imageSelect" type="button"
+                                data-target="logo"><i class="xagio-icon xagio-icon-upload"></i>
+                        </button>
+                    </div>
                 </div>
+
                 <div class="xagio-2-column-30-70-grid xagio-align-center">
                     <label for="image">Image</label>
-                    <input id="image" type="text" class="xagio-input-text-mini ai-schema-input" name="image_profiles"
-                           value="<?php echo esc_url(get_the_post_thumbnail_url()); ?>">
+                    <div class="input-group">
+                        <input id="image" type="text" class="xagio-input-text-mini ai-schema-input" name="image_profiles"
+                            value="<?php echo esc_url(get_the_post_thumbnail_url()); ?>">
+                        <button class="xagio-button-upload-image imageSelect" type="button"
+                                data-target="image"><i class="xagio-icon xagio-icon-upload"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
             <div class="xagio-tab-content">
 
                 <?php
-                if (isset($profiles['contact_details'])) {
-                    $profile = $profiles["contact_details"];
-                    foreach ($profile as $key => $value) {
+                if (isset($xagio_profiles['contact_details'])) {
+                    $xagio_profile = $xagio_profiles["contact_details"];
+                    foreach ($xagio_profile as $xagio_key => $xagio_value) {
 
-                        $profile_name = ucwords(str_replace("_", " ", $key));
+                        $xagio_profile_name = ucwords(str_replace("_", " ", $xagio_key));
                         ?>
 
                         <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
-                            <label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($profile_name); ?></label>
-                            <input id="<?php echo esc_attr($key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
-                                   name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($value); ?>">
+                            <label for="<?php echo esc_attr($xagio_key); ?>"><?php echo esc_html($xagio_profile_name); ?></label>
+                            <input id="<?php echo esc_attr($xagio_key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
+                                   name="<?php echo esc_attr($xagio_key); ?>" value="<?php echo esc_attr($xagio_value); ?>">
                         </div>
                         <?php
                     }
                 }
-                unset($profiles['contact_details']);
+                if (isset($xagio_profiles) && is_array($xagio_profiles)) {
+                    unset($xagio_profiles['contact_details']);
+                }
                 ?>
             </div>
 
             <div class="xagio-tab-content">
 
                 <?php
-                if (isset($profiles['social_media'])) {
-                    $profile = $profiles["social_media"]; ?>
+                if (isset($xagio_profiles['social_media'])) {
+                    $xagio_profile = $xagio_profiles["social_media"]; ?>
 
                     <div>
                         <h3 class="profiles-title">Social Media</h3>
                         <?php
-                        foreach ($profile as $key => $value) {
-                            $profile_name = ucwords(str_replace("_", " ", $key));
+                        foreach ($xagio_profile as $xagio_key => $xagio_value) {
+                            $xagio_profile_name = ucwords(str_replace("_", " ", $xagio_key));
                             ?>
 
                             <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
-                                <label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($profile_name); ?></label>
-                                <input id="<?php echo esc_attr($key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
-                                       name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($value); ?>">
+                                <label for="<?php echo esc_attr($xagio_key); ?>"><?php echo esc_html($xagio_profile_name); ?></label>
+                                <input id="<?php echo esc_attr($xagio_key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
+                                       name="<?php echo esc_attr($xagio_key); ?>" value="<?php echo esc_attr($xagio_value); ?>">
                             </div>
                             <?php
                         } ?>
                     </div>
                 <?php }
 
-                unset($profiles['social_media']);
+                if (isset($xagio_profiles) && is_array($xagio_profiles)) {
+                    unset($xagio_profiles['social_media']);
+                }
 
-                if (isset($profiles)) {
-                    foreach ($profiles as $p => $profile) { ?>
+                if (isset($xagio_profiles) && is_array($xagio_profiles)) {
+                    foreach ($xagio_profiles as $xagio_p => $xagio_profile) { ?>
                         <div>
-                            <h3 class="profiles-title"><?php echo esc_html(ucwords(str_replace("_", " ", $p))); ?></h3>
-                            <?php foreach ($profile as $key => $value) {
-                                $profile_name = ucwords(str_replace("_", " ", $key)); ?>
+                            <h3 class="profiles-title"><?php echo esc_html(ucwords(str_replace("_", " ", $xagio_p))); ?></h3>
+                            <?php foreach ($xagio_profile as $xagio_key => $xagio_value) {
+                                $xagio_profile_name = ucwords(str_replace("_", " ", $xagio_key)); ?>
 
                                 <div class="xagio-2-column-30-70-grid xagio-align-center xagio-margin-bottom-small">
-                                    <label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($profile_name); ?></label>
-                                    <input id="<?php echo esc_attr($key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
-                                           name="<?php echo esc_attr($key); ?>" value="<?php echo esc_attr($value); ?>">
+                                    <label for="<?php echo esc_attr($xagio_key); ?>"><?php echo esc_html($xagio_profile_name); ?></label>
+                                    <input id="<?php echo esc_attr($xagio_key); ?>" type="text" class="xagio-input-text-mini ai-schema-input"
+                                           name="<?php echo esc_attr($xagio_key); ?>" value="<?php echo esc_attr($xagio_value); ?>">
                                 </div>
                             <?php } ?>
                         </div>

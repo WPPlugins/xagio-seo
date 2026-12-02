@@ -2,6 +2,11 @@
 let currentProjectID   = 0;
 let currentProjectName = 0;
 
+// Sentinel written to intitle/inurl when a competition analysis did not
+// complete within the 90-minute window (kept in sync with Utils::COMPETITION_FAILED).
+const COMPETITION_FAILED_VALUE = -2;
+const COMPETITION_FAILED_ICON = '<i class="xagio-icon xagio-icon-warning" style="color: var(--color-xagio-yellow);" data-xagio-tooltip data-xagio-title="This analysis didn\'t complete. Please run Get Competition again for this keyword."></i>';
+
 
 let cf_templates = {
     Default:   {
@@ -222,6 +227,16 @@ let cf_template         = cf_templates[cf_default_template].data;
                 $('.sort-groups-asc').show();
             });
 
+            // Show the button matching the owner's saved order, so the visible button is
+            // the action the viewer can take next rather than always defaulting to a-z.
+            if (xagio_shared_data.group_sort === 'desc') {
+                $('.sort-groups-desc').hide();
+                $('.sort-groups-asc').show();
+            } else {
+                $('.sort-groups-asc').hide();
+                $('.sort-groups-desc').show();
+            }
+
             $.tablesorter.addParser({
                 id:     "fancyNumber",
                 is:     function (s) {
@@ -292,17 +307,29 @@ let cf_template         = cf_templates[cf_default_template].data;
 
             project_dashboard.show();
 
-            d.sort((a, b) => {
-                let aa = a.group_name.toString().toLowerCase(),
-                    bb = b.group_name.toString().toLowerCase();
+            // Render in the order the project owner saved in the planner. Names starting
+            // with a number ordinal ("10. foo") sort by that number, matching the planner.
+            let group_sort = (xagio_shared_data.group_sort === 'desc') ? 'desc' : 'asc';
 
-                if (aa < bb) {
-                    return -1;
+            d.sort((a, b) => {
+                let aa = (a.group_name == null ? '' : a.group_name).toString().toLowerCase().trim(),
+                    bb = (b.group_name == null ? '' : b.group_name).toString().toLowerCase().trim();
+
+                let matchA = aa.match(/^(\d+)\.\s*(.+)/);
+                let matchB = bb.match(/^(\d+)\.\s*(.+)/);
+
+                let result;
+
+                if (matchA && matchB) {
+                    let numA = parseInt(matchA[1], 10);
+                    let numB = parseInt(matchB[1], 10);
+
+                    result = (numA === numB) ? matchA[2].localeCompare(matchB[2]) : (numA - numB);
+                } else {
+                    result = aa.localeCompare(bb);
                 }
-                if (aa > bb) {
-                    return 1;
-                }
-                return 0;
+
+                return (group_sort === 'desc') ? -result : result;
             });
 
 
@@ -444,9 +471,14 @@ let cf_template         = cf_templates[cf_default_template].data;
                             keyword.intitle = utils.cleanComma(keyword.intitle);
                             keyword.inurl   = utils.cleanComma(keyword.inurl);
 
+                            // Competition analysis that timed out (see Utils::COMPETITION_FAILED).
+                            let intitleFailed = (keyword.intitle == COMPETITION_FAILED_VALUE);
+                            let inurlFailed   = (keyword.inurl == COMPETITION_FAILED_VALUE);
 
                             let title_ratio = "";
-                            if (keyword.intitle == 0 && keyword.intitle !== "") {
+                            if (intitleFailed) {
+                                title_ratio = "";
+                            } else if (keyword.intitle == 0 && keyword.intitle !== "") {
                                 title_ratio = "0";
                             } else if (keyword.volume != "" && keyword.intitle != "") {
                                 if (keyword.volume != 0) {
@@ -455,7 +487,9 @@ let cf_template         = cf_templates[cf_default_template].data;
                             }
 
                             let url_ratio = "";
-                            if (keyword.inurl == 0 && keyword.inurl !== "") {
+                            if (inurlFailed) {
+                                url_ratio = "";
+                            } else if (keyword.inurl == 0 && keyword.inurl !== "") {
                                 url_ratio = "0";
                             } else if (keyword.volume !== "" && keyword.inurl !== "") {
                                 if (keyword.volume != 0) {
@@ -483,7 +517,7 @@ let cf_template         = cf_templates[cf_default_template].data;
                                 cpc_color = 'tr_green';
                             }
 
-                            if (keyword.intitle === "") {
+                            if (keyword.intitle === "" || intitleFailed) {
                                 intitle_color = '';
                             } else if (parseFloat(cf_template.intitle_red) <= parseFloat(keyword.intitle)) {
                                 intitle_color = 'tr_red';
@@ -493,7 +527,7 @@ let cf_template         = cf_templates[cf_default_template].data;
                                 intitle_color = 'tr_green';
                             }
 
-                            if (keyword.inurl === "") {
+                            if (keyword.inurl === "" || inurlFailed) {
                                 inurl_color = '';
                             } else if (parseFloat(cf_template.inurl_red) <= parseFloat(keyword.inurl)) {
                                 inurl_color = 'tr_red';
@@ -538,8 +572,19 @@ let cf_template         = cf_templates[cf_default_template].data;
 
                             keyword.intitle = keyword.intitle ?? utils.parseNumber(keyword.intitle);
                             keyword.inurl = keyword.inurl ?? utils.parseNumber(keyword.inurl);
-                            newTR += '<td data-target="intitle" class="' + intitle_color + '"><div  class="keywordInput" data-target="intitle">' + keyword.intitle + '</div></td>';
-                            newTR += '<td data-target="inurl" class="' + inurl_color + '"><div  class="keywordInput" data-target="inurl">' + keyword.inurl + '</div></td>';
+
+                            // For a failed analysis keep the value empty and surface the warning icon.
+                            if (intitleFailed) {
+                                newTR += '<td data-target="intitle"><div  class="keywordInput" data-target="intitle"></div>' + COMPETITION_FAILED_ICON + '</td>';
+                            } else {
+                                newTR += '<td data-target="intitle" class="' + intitle_color + '"><div  class="keywordInput" data-target="intitle">' + keyword.intitle + '</div></td>';
+                            }
+
+                            if (inurlFailed) {
+                                newTR += '<td data-target="inurl"><div  class="keywordInput" data-target="inurl"></div>' + COMPETITION_FAILED_ICON + '</td>';
+                            } else {
+                                newTR += '<td data-target="inurl" class="' + inurl_color + '"><div  class="keywordInput" data-target="inurl">' + keyword.inurl + '</div></td>';
+                            }
 
                             if (title_ratio != "") {
                                 if (tr_color == "tr_green" && (parseFloat(cf_template.tr_goldbar_volume) >= parseFloat(keyword.volume) && parseFloat(cf_template.tr_goldbar_intitle) >= parseFloat(keyword.intitle))) {

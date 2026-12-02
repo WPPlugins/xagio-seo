@@ -1,14 +1,73 @@
 (function ($) {
 
+    /**
+     * Top-ten lookup that waits out Google goto links. Google wraps result links in
+     * google.com/goto redirects that take a few minutes to unwrap after a search. The panel then
+     * answers status=pending + token; this shows a ticking timer and polls
+     * xagio_get_top_ten_resolve every 3s until the real links are back (the panel gives up after
+     * 6 minutes). done() gets the final answer, exactly as the old single request did.
+     */
+    window.xagioTopTenFetch = window.xagioTopTenFetch || function (holder, query, done) {
+        let started = Date.now();
+        let ticker  = null;
+        let stop    = function () {
+            if (ticker) {
+                clearInterval(ticker);
+                ticker = null;
+            }
+        };
+        let handle = function (d) {
+            if (d && d.status === 'pending' && d.token) {
+                if (!ticker) {
+                    holder.html(`
+                                    <div class="lds-facebook"><div></div><div></div><div></div></div>
+                                    <p class="xagio-text-center xag-loading-plugins">Resolving Google Goto Links... <span class="xagio-goto-elapsed">0m 0s</span><br>
+                                    Google now hides result links behind redirects. We unwrap them so you see the real websites. This can take up to a few minutes. (Please do not close, refresh or leave this page)</p>
+                             `);
+                    let tick = function () {
+                        let secs = Math.floor((Date.now() - started) / 1000);
+                        holder.find('.xagio-goto-elapsed').text(`${Math.floor(secs / 60)}m ${secs % 60}s`);
+                    };
+                    tick();
+                    ticker = setInterval(tick, 1000);
+                }
+                setTimeout(function () {
+                    poll(d.token);
+                }, 3000);
+                return;
+            }
+            stop();
+            done(d || {status: 'error', message: 'Oups, something happened, please contact support.'});
+        };
+        let poll = function (token) {
+            $.post(xagio_data.wp_post, 'action=xagio_get_top_ten_resolve&token=' + encodeURIComponent(token), handle).fail(function () {
+                // A dropped request is retried with the same token, for up to 8 minutes.
+                if (Date.now() - started > 480000) {
+                    stop();
+                    done({status: 'error', message: 'Could not resolve the Google links. Please try again.'});
+                    return;
+                }
+                handle({status: 'pending', token: token});
+            });
+        };
+        $.post(xagio_data.wp_post, query, handle).fail(function () {
+            stop();
+            done({status: 'error', message: 'Oups, something happened, please contact support.'});
+        });
+    };
+
     let GLOBAL_PRICING_DATA = {
         // from xags response
         competitionCost: null,
         // from average prices response
         optimizeAiCost       : null,
         generateAiContentCost: null,
-        generateAiSchemaCost : null
+        generateAiSchemaCost : null,
+        imagesEditAI         : null,
+        imagesGenerateAI     : null
     };
 
+    var average_prices = null;
     let requestsRemaining = 0;
     var selectedGroups = [];
     let elementorVersion = 'free';
@@ -112,14 +171,112 @@
     let nonce = xagio_data.elementor_nonce;
     let ajaxurl = xagio_data.wp_get;
     let homepage_group = 0;
+    let global_steps = [];
 
+    let matcher = function (params, data) {
+        var terms, text;
+        if (params.term == null) {
+            return data;
+        }
+        terms = params.term.toUpperCase().split(' ');
+        text = data.text.toUpperCase();
+        if (terms.every(function (term) {
+            if (text.indexOf(term) > -1) {
+                return true;
+            }
+        })) {
+            return data;
+        } else {
+            return null;
+        }
+    };
     let actions = {
-        allowances                               : {
+        allowances           : {
             xags_allowance: $('.xrenew'),
             xags          : $('.xbanks'),
             cost          : []
         },
-        wizardEvents                             : function () {
+        checkAIClusterStatus: function () {
+
+            $.post( xagio_data.wp_post, {
+                action       : 'xagio_ai_check_status_cluster',
+                project_id   : currentProjectID
+            }, function ( resp ) {
+
+                // resp example: {status:"success", message:"Image Status retrieved!", data:"completed"}
+                if ( resp.status === 'success' ) {
+
+                    const status = resp.data; // "running" | "queued" | "completed" | false
+
+                    if ( status === 'running' ) {
+                        $('.start-wizard, .reset-wizard, .ai-clustering')
+                            .each(function () {
+                                // works with your custom .enable() plugin if present,
+                                // otherwise fall back to a plain prop().
+                                if ( $.fn.disable ) {
+                                    $(this).disable();
+                                } else {
+                                    $(this).prop('disabled', false);
+                                }
+                            });
+
+                        $('.loading').removeClass('hidden');
+
+                        actions.pollClusterStatus(currentProjectID);
+                    }
+
+                }
+            }, 'json' );
+        },
+        remoteCheckStatuses  : function () {
+            $.post(xagio_data.wp_post, `action=xagio_ocw_check_statuses`);
+        },
+        trackRankings        : function () {
+
+            $('#search_country').select2({
+                                             width      : "100%",
+                                             placeholder: "Select a Country",
+                                         });
+
+            $('#search_location').select2({
+                                              width             : "100%",
+                                              placeholder       : "Select a Location",
+                                              allowClear        : true,
+                                              ajax              : {
+                                                  url           : xagio_data.wp_post,
+                                                  type          : 'POST',
+                                                  dataType      : 'json',
+                                                  delay         : 250,
+                                                  data          : function (params) {
+                                                      return {
+                                                          action      : 'xagio_get_cities',
+                                                          q           : params.term,
+                                                          countryCode : $('#search_country').find('option:selected').data('countrycode'),
+                                                          page        : params.page || 1,
+                                                          _xagio_nonce: xagio_data.nonce
+                                                      };
+                                                  },
+                                                  processResults: function (data, params) {
+                                                      params.page = params.page || 1;
+                                                      return {
+                                                          results   : data.data.items,
+                                                          pagination: {
+                                                              more: data.data.more
+                                                          }
+                                                      }
+                                                  },
+                                                  cache         : true
+                                              },
+                                              minimumInputLength: 3,
+                                          });
+
+            $('#search_engine').select2({
+                                            matcher    : matcher,
+                                            width      : "100%",
+                                            placeholder: "Select a Search Engine"
+                                        });
+        },
+        wizardEvents         : function () {
             $(document).on('click', '.reload-wizard', function (e) {
                 e.preventDefault();
                 document.location.reload();
@@ -137,6 +294,7 @@
                     let template_id = template_button.data('id');
                     let template_claimed = template.data('claimed');
                     let template_key = template.data('key');
+                    let template_platform = template.data('platform');
 
 
                     let step_5 = $('.ocw-step-templates');
@@ -147,58 +305,308 @@
                     });
 
 
-                    // First, ensure Elementor is installed (or install it)
-                    actions.checkAndInstallElementor().always(function () {
+                    // Project already loaded from Project Planner, skip keyword_research
+                    let update_step = 'keyword_research';
+                    if(global_steps.step === 'project_created') {
+                        update_step = `project_created&project_id=${global_steps.data.project_id}`;
+                    }
 
-                        $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=keyword_research&templates=${use_xagio_template}&remove_pages=${remove_pages}`);
 
-                        // Now that Elementor is present, continue with the template workflow
-                        if (template_claimed) {
-                            $.post(xagio_data.wp_post, `action=xagio_ocw_get_template&template_key=${template_key}`, function (d) {
-                                if (d.status === 'success' && d.data) {
-                                    // Fetch the template file
-                                    fetch(d.data)
-                                        .then(response => response.blob())
-                                        .then(blob => {
-                                            elementorTemplateZip = new File([blob], `${template_key}.zip`, {type: 'application/zip'});
-                                            actions.startImportProcess();
-                                        })
-                                        .catch(error => console.error("Error fetching template:", error));
-                                } else {
-                                    console.error("Error retrieving template:", d.message);
+                    if(template_platform === 'elementor') {
+                        // First, ensure Elementor is installed (or install it)
+                        actions.checkAndInstallElementor().always(function () {
+
+                            $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=${update_step}&templates=${use_xagio_template}&remove_pages=${remove_pages}&editor_type=${template_platform}&template_key=${template_key}`);
+
+                            // Now that Elementor is present, continue with the template workflow
+                            if (template_claimed) {
+                                $.post(xagio_data.wp_post, `action=xagio_ocw_get_template&template_key=${template_key}&template_platform=${template_platform}`, function (d) {
+                                    if (d.status === 'success' && d.data) {
+                                        // Fetch the template file
+                                        fetch(d.data)
+                                            .then(response => response.blob())
+                                            .then(blob => {
+                                                elementorTemplateZip = new File([blob], `${template_key}.zip`, {type: 'application/zip'});
+                                                actions.startImportProcess();
+                                            })
+                                            .catch(error => console.error("Error fetching template:", error));
+                                    } else {
+                                        console.error("Error retrieving template:", d.message);
+                                    }
+                                });
+                            } else {
+                                // Claim template first then get template
+                                $.post(xagio_data.wp_post, `action=xagio_ocw_claim_template&template_id=${template_id}`, function (d) {
+                                    if (d.status === 'success') {
+                                        template.data('claimed', true);
+                                        $.post(xagio_data.wp_post, `action=xagio_ocw_get_template&template_key=${template_key}&template_platform=${template_platform}`, function (d) {
+                                            if (d.status === 'success' && d.data) {
+                                                // Fetch the template file
+                                                fetch(d.data)
+                                                    .then(response => response.blob())
+                                                    .then(blob => {
+                                                        elementorTemplateZip = new File([blob], `${template_key}.zip`, {type: 'application/zip'});
+                                                        actions.startImportProcess();
+                                                    })
+                                                    .catch(error => console.error("Error fetching template:", error));
+                                            } else {
+                                                console.error("Error retrieving template:", d.message);
+                                            }
+                                        });
+                                    } else {
+                                        xagioNotify('error', d.message);
+                                    }
+                                });
+                            }
+                        });
+                    } else {
+                        actions.checkAndInstallKadence().always(function () {
+                            (function injectProgressCssOnce(){
+                                if (document.getElementById('xagio-progress-css')) return;
+                                const style = document.createElement('style');
+                                style.id = 'xagio-progress-css';
+                                document.head.appendChild(style);
+                            })();
+
+                            const out = $('#elementor-output');
+
+                            function uiInit() {
+                                out.append(`
+      <div class="xagio-stage">Preparing Kadence import…</div>
+      <div class="xagio-progress-wrap"><div class="xagio-progress-bar" style="background:#3b82f6;"></div></div>
+      <div class="xagio-logs"></div>
+    `);
+                            }
+                            function setStage(text) { out.find('.xagio-stage').text(text); }
+                            function setProgress(pct) { out.find('.xagio-progress-bar').css('width', Math.max(0, Math.min(100, pct)) + '%'); }
+                            function logLine(html) { out.find('.xagio-logs').append(`<div>${html}</div>`).scrollTop(999999); }
+                            function logInfo(msg){ logLine(`<span class="xagio-muted"><i class="xagio-icon xagio-icon-info"></i></span> ${escapeHtml(msg)}`); }
+                            function logOk(msg){ logLine(`<span class="xagio-ok"><i class="xagio-icon xagio-icon-check"></i></span> ${escapeHtml(msg)}`); }
+                            function logWarn(msg){ logLine(`<span class="xagio-warn"><i class="xagio-icon xagio-icon-warning"></i></span> ${escapeHtml(msg)}`); }
+                            function logErr(msg){ logLine(`<span class="xagio-err"><i class="xagio-icon xagio-icon-close"></i></span> ${escapeHtml(msg)}`); }
+
+                            function escapeHtml(s){
+                                if (s == null) return '';
+                                return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
+                            }
+
+                            // Mark OCW step (align label and payload)
+                            $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=${update_step}&templates=${use_xagio_template}&remove_pages=${remove_pages}&editor_type=gutenberg&template_key=${template_key}`);
+
+                            // Helper: stringify ajax error
+                            function errorToText(err) {
+                                try {
+                                    if (err && err.responseJSON && (err.responseJSON.message || err.responseJSON.data || err.responseJSON.error)) {
+                                        return err.responseJSON.message || err.responseJSON.data || err.responseJSON.error;
+                                    }
+                                    if (err && err.responseText) {
+                                        const j = JSON.parse(err.responseText);
+                                        if (j && (j.message || j.data || j.error)) return j.message || j.data || j.error;
+                                    }
+                                } catch (e) {}
+                                return typeof err === 'string' ? err : (err && err.message) || 'Unknown error';
+                            }
+
+                            // Import via browser upload (FormData)
+                            function importViaUpload(file, onUploadProgress) {
+                                const fd = new FormData();
+                                fd.append('action', 'xagio_kadence_import');
+                                fd.append('_xagio_nonce', xagio_data._wpnonce);
+                                fd.append('xagio_template_file', file);
+
+                                return $.ajax({
+                                    url: xagio_data.wp_post,
+                                    type: 'POST',
+                                    data: fd,
+                                    processData: false,
+                                    contentType: false,
+                                    dataType: 'json',
+                                    xhr: function () {
+                                        const xhr = $.ajaxSettings.xhr();
+                                        if (xhr.upload && typeof onUploadProgress === 'function') {
+                                            xhr.upload.addEventListener('progress', function (e) {
+                                                if (e.lengthComputable) {
+                                                    onUploadProgress(e.loaded, e.total);
+                                                } else {
+                                                    onUploadProgress(null, null);
+                                                }
+                                            });
+                                        }
+                                        return xhr;
+                                    }
+                                });
+                            }
+
+                            // Fetch template URL (claimed or claim+get)
+                            function getTemplateZipUrl() {
+                                return new Promise(function(resolve, reject){
+                                    if (template_claimed) {
+                                        $.post(xagio_data.wp_post, `action=xagio_ocw_get_template&template_key=${template_key}&template_platform=${template_platform}`, function (d) {
+                                            if (d.status === 'success' && d.data) resolve(d.data);
+                                            else reject(d.message || 'Could not retrieve Kadence template URL.');
+                                        }).fail(function(err){
+                                            reject(errorToText(err));
+                                        });
+                                    } else {
+                                        $.post(xagio_data.wp_post, `action=xagio_ocw_claim_template&template_id=${template_id}`, function (d) {
+                                            if (d.status === 'success') {
+                                                template.data('claimed', true);
+                                                $.post(xagio_data.wp_post, `action=xagio_ocw_get_template&template_key=${template_key}&template_platform=${template_platform}`, function (d2) {
+                                                    if (d2.status === 'success' && d2.data) resolve(d2.data);
+                                                    else reject(d2.message || 'Could not retrieve Kadence template URL after claim.');
+                                                }).fail(function(err){
+                                                    reject(errorToText(err));
+                                                });
+                                            } else {
+                                                reject(d.message || 'Template claim failed.');
+                                            }
+                                        }).fail(function(err){
+                                            reject(errorToText(err));
+                                        });
+                                    }
+                                });
+                            }
+
+                            // Fetch with progress (streams). Calls onProgress(bytesRead, totalBytes|null)
+                            async function fetchZipWithProgress(url, onProgress) {
+                                const t0 = performance.now();
+                                const resp = await fetch(url, { credentials: 'omit' });
+                                const status = resp.status;
+                                if (!resp.ok) throw new Error('Failed to fetch template ZIP in browser.');
+
+                                const contentLength = resp.headers.get('content-length');
+                                const total = contentLength ? parseInt(contentLength, 10) : null;
+
+                                if (!resp.body || !resp.body.getReader) {
+                                    // No streaming available; fallback to blob()
+                                    const blob = await resp.blob();
+                                    onProgress && onProgress(blob.size, blob.size);
+                                    logInfo(`Downloaded ${formatBytes(blob.size)} in ${formatMs(performance.now()-t0)}.`);
+                                    return blob;
                                 }
-                            });
-                        } else {
-                            // Claim template first then get template
-                            $.post(xagio_data.wp_post, `action=xagio_ocw_claim_template&template_id=${template_id}`, function (d) {
-                                if (d.status === 'success') {
-                                    template.data('claimed', true);
-                                    $.post(xagio_data.wp_post, `action=xagio_ocw_get_template&template_key=${template_key}`, function (d) {
-                                        if (d.status === 'success' && d.data) {
-                                            // Fetch the template file
-                                            fetch(d.data)
-                                                .then(response => response.blob())
-                                                .then(blob => {
-                                                    elementorTemplateZip = new File([blob], `${template_key}.zip`, {type: 'application/zip'});
-                                                    actions.startImportProcess();
-                                                })
-                                                .catch(error => console.error("Error fetching template:", error));
-                                        } else {
-                                            console.error("Error retrieving template:", d.message);
+
+                                const reader = resp.body.getReader();
+                                const chunks = [];
+                                let received = 0;
+
+                                while (true) {
+                                    const { done, value } = await reader.read();
+                                    if (done) break;
+                                    chunks.push(value);
+                                    received += value.byteLength;
+                                    onProgress && onProgress(received, total);
+                                }
+
+                                const blob = new Blob(chunks, { type: 'application/zip' });
+                                onProgress && onProgress(received, total ?? received);
+                                logInfo(`Downloaded ${formatBytes(received)}${total?` / ${formatBytes(total)}`:''} in ${formatMs(performance.now()-t0)}.`);
+                                return blob;
+                            }
+
+                            function formatBytes(n){
+                                if (!n && n !== 0) return '';
+                                const u = ['B','KB','MB','GB','TB'];
+                                let i = 0, v = n;
+                                while (v >= 1024 && i < u.length-1) { v /= 1024; i++; }
+                                return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${u[i]}`;
+                            }
+                            function formatMs(ms){
+                                if (ms < 1000) return `${Math.round(ms)} ms`;
+                                const s = ms/1000;
+                                return `${s.toFixed(s < 10 ? 1 : 0)} s`;
+                            }
+
+                            // ----- Run flow with progress UI -----
+                            uiInit();
+                            const tStart = performance.now();
+
+                            getTemplateZipUrl()
+                                .then(async function(zipUrl){
+                                    setStage('Downloading template (browser)…');
+                                    setProgress(2);
+                                    logInfo('Starting browser download…');
+
+                                    // Download progress maps to 0–50%
+                                    const blob = await fetchZipWithProgress(zipUrl, (loaded, total) => {
+                                        if (loaded != null) {
+                                            if (total) {
+                                                const pct = Math.max(0, Math.min(1, loaded/total));
+                                                setProgress(Math.round(pct * 50));
+                                            } else {
+                                                // Indeterminate: gently increase until 45%
+                                                const cur = parseInt(out.find('.xagio-progress-bar').css('width')) || 5;
+                                                setProgress(Math.min(45, cur + 1));
+                                            }
                                         }
                                     });
-                                } else {
-                                    xagioNotify('error', d.message);
-                                }
-                            });
-                        }
-                    });
+
+                                    const file = new File([blob], `${template_key}.zip`, { type: 'application/zip' });
+                                    logOk(`Download complete (${formatBytes(blob.size)}).`);
+
+                                    setStage('Uploading template to server…');
+                                    logInfo('Starting upload…');
+
+                                    // Upload progress maps to 50–90%
+                                    const res = await importViaUpload(file, (sent, total) => {
+                                        if (sent == null || total == null) {
+                                            // unknown length; nudge forward
+                                            const cur = parseFloat(out.find('.xagio-progress-bar')[0].style.width) || 50;
+                                            setProgress(Math.min(85, cur + 0.5));
+                                        } else {
+                                            const pct = Math.max(0, Math.min(1, sent/total));
+                                            setProgress(50 + Math.round(pct * 40)); // 50->90
+                                        }
+                                    });
+
+                                    // Server processing 90->100
+                                    setStage('Processing import on server…');
+                                    setProgress(95);
+                                    logInfo('Unzipping & importing content…');
+
+                                    return res;
+                                })
+                                .then(function(res){
+                                    if (res && res.status === 'success') {
+                                        setProgress(100);
+                                        setStage('Completed');
+                                        logOk('Kadence import completed successfully.');
+                                        if (res.data && res.data.thumbnails_notice) {
+                                            logWarn(res.data.thumbnails_notice);
+                                        }
+
+                                        // Transition & clear UI
+                                        $('.ocw-step-elementor').fadeOut(function () {
+                                            $('.ocw-step-profiles').fadeIn();
+                                        });
+
+                                        setTimeout(() => { out.empty(); }, 1500);
+                                    } else {
+                                        const msg = (res && (res.message || (res.data && (res.data.message || res.data.error)))) || 'Import failed.';
+                                        setStage('Error');
+                                        setProgress(100);
+                                        logErr(msg);
+                                        out.append('<p style="color:red;margin-top:8px;">' + escapeHtml(msg) + '</p>');
+                                    }
+                                })
+                                .catch(function(err){
+                                    const msg = errorToText(err);
+                                    setStage('Error');
+                                    setProgress(100);
+                                    logErr(msg);
+                                    out.append('<p style="color:red;margin-top:8px;">Error: ' + escapeHtml(msg) + '</p>');
+                                })
+                                .finally(function(){
+                                    const elapsed = formatMs(performance.now() - tStart);
+                                    logInfo(`Total time: ${elapsed}`);
+                                });
+                        });
+                    }
                 } else {
 
                     let step_templates = $('.ocw-step-templates');
-                    let step_1 = $('.ocw-step-1');
+                    let step_profiles = $('.ocw-step-profiles');
                     step_templates.fadeOut(function () {
-                        step_1.fadeIn();
+                        step_profiles.fadeIn();
                     });
 
                 }
@@ -242,6 +650,11 @@
 
             function processWizard() {
 
+                if (!xagio_data.connected) {
+                    xagioNotify('error', 'Your account is not connected to the Xagio panel. Please connect your account before running Agent X.');
+                    return;
+                }
+
                 let language = $('#getCompetition_languageCode').val()
                 let location = $('#getCompetition_locationCode').val()
 
@@ -254,6 +667,11 @@
 
                 if (balance < parseFloat($('.calculated-wizard-cost').text())) {
                     xagioNotify("warning", "You do not have enough XAGS to perform this operation!");
+                    return;
+                }
+
+                if (!actions.validateVolumeAndCPC()) {
+                    xagioNotify('error', 'Some keywords are missing Volume or CPC metrics. Please collect these metrics for all keywords before continuing. You can do this by going to Project Planner → Get Volume & CPC.');
                     return;
                 }
 
@@ -274,12 +692,17 @@
                 ids = ids.join(',');
 
                 // Rank Tracker
-                let search_engine = $('#search_engine').val();
-                let search_engine_param = search_engine.map(e => `rank_tracker_search_engine[]=${encodeURIComponent(e)}`).join('&');
+                let search_engine_param = $('input[name="search_engine[]"]')
+                    .map(function () {
+                        return `rank_tracker_search_engine[]=${encodeURIComponent($(this).val())}`;
+                    })
+                    .get()
+                    .join('&');
+
                 let search_country = $('#search_country').val();
                 let search_location = $('#search_location').val();
                 let loc_name = $('#search_location').val() ==
-                               '' ? $('#search_country option:selected').text() : $('#search_location option:selected').data('locname');
+                               '' ? $('#search_country option:selected').text() : $('#search_location option:selected').text();
 
                 $.post(xagio_data.wp_post, `action=xagio_ocw_step&step=running_wizard&progress=1&delete_groups=${ids}&language=${language}&location=${location}&rank_tracker_search_country=${search_country}&rank_tracker_search_location=${search_location}&locname=${loc_name}&${search_engine_param}`, function () {
 
@@ -289,9 +712,24 @@
 
             }
         },
-        xagsCostOutput                           : function (cost) {
-            let xReview = parseFloat(actions.allowances.xags_allowance.find('.value').html().trim());
-            let xBank = parseFloat(actions.allowances.xags.find('.value').html().trim());
+        validateVolumeAndCPC : function () {
+            let allValid = true;
+
+            $('.groupSelect:checked').closest('.xagio-group')
+                                     .find('.keywords-data div[data-target="volume"], .keywords-data div[data-target="cpc"]')
+                                     .each(function () {
+                                         if ($(this).text().trim() === '') {
+                                             allValid = false;
+                                             return false; // break loop
+                                         }
+                                     });
+
+            return allValid;
+        },
+        xagsCostOutput       : function (cost) {
+            let xReview = parseFloat(actions.allowances.xags_allowance.find('.value').html().trim()) || 0;
+            let xBank = parseFloat(actions.allowances.xags.find('.value').html().trim()) || 0;
+            cost = parseFloat(cost) || 0;
 
             let output = "";
             if (cost <= xReview) {
@@ -306,7 +744,7 @@
 
             return output;
         },
-        loadProjectEvents                        : function () {
+        loadProjectEvents    : function () {
             // init Masonry
             $grid = $('.data').masonry({
                                            itemSelector   : '.xagio-group',
@@ -411,7 +849,7 @@
                     }
                 });
 
-                let aiWizardCost = count_checked * actions.allowances.cost.wizards;
+                let aiWizardCost = count_checked * (actions.allowances.cost.wizards || 0);
 
                 let output = actions.xagsCostOutput(aiWizardCost);
                 $('.ai-wizard-cost-label').find('#xagsCost').html(`This action will cost you ${output}`);
@@ -506,6 +944,11 @@
             $(document).on('click', '.create-project', function (e) {
                 e.preventDefault();
 
+                if (!xagio_data.connected) {
+                    xagioNotify('error', 'Your account is not connected to the Xagio panel. Please connect your account before running Agent X.');
+                    return;
+                }
+
                 // Get all checked checkboxes that belong to the class 'select-website'
                 let selected_websites = $('.top-ten-results input[name="select-website"]:checked');
 
@@ -580,6 +1023,11 @@
             $(document).on('click', '.search-top-ten', function (e) {
                 e.preventDefault();
 
+                if (!xagio_data.connected) {
+                    xagioNotify('error', 'Your account is not connected to the Xagio panel. Please connect your account before running Agent X.');
+                    return;
+                }
+
                 let btn = $(this);
 
                 let websites_holder = $('.top-ten-results');
@@ -620,7 +1068,7 @@
                     $(this).attr('selected', false);
 
                     if ($(this).text().includes(search_location_text)) {
-                        $(this).attr('selected', true);
+                        $(this).prop('selected', true);
                         $('#top-ten-language-select').trigger('change');
                     }
                 });
@@ -631,7 +1079,7 @@
                     step_2.fadeIn();
                 });
 
-                $.post(xagio_data.wp_post, `action=xagio_get_top_ten&main-keyword=${main_keyword}&location=${location}&keyword=${keyword}&search_engine=${search_engine}&search_location=${search_location}&search_engine_text=${search_engine_text}&search_location_text=${search_location_text}`, function (d) {
+                xagioTopTenFetch(websites_holder, `action=xagio_get_top_ten&main-keyword=${main_keyword}&location=${location}&keyword=${keyword}&search_engine=${search_engine}&search_location=${search_location}&search_engine_text=${search_engine_text}&search_location_text=${search_location_text}`, function (d) {
 
                     top_ten_results_info.slideDown();
                     btn.disable();
@@ -684,7 +1132,7 @@
                         html += website_row.html();
                     }
 
-                    let aiWizardCost = count_checked * actions.allowances.cost.wizards;
+                    let aiWizardCost = count_checked * (actions.allowances.cost.wizards || 0);
 
                     let output = actions.xagsCostOutput(aiWizardCost);
                     $('.ai-wizard-cost-label').find('#xagsCost').html(`This action will cost you ${output}`);
@@ -718,6 +1166,11 @@
             });
 
             $(document).on('click', '.option-picker:not(.disabled)', function () {
+                if (!xagio_data.connected) {
+                    xagioNotify('error', 'Your account is not connected to the Xagio panel. Please connect your account before running Agent X.');
+                    return;
+                }
+
                 let option = $(this).attr('data-type');
                 $('#aiwizard-type').val(option);
 
@@ -766,11 +1219,50 @@
                 }
             });
 
+            $(document).on('click', '.prev-step-search', function (e) {
+                e.preventDefault();
+
+                $('.ocw-step-1').fadeOut(function () {
+                    $('.ocw-step-profiles').fadeIn();
+                });
+            });
+
             $(document).on('click', '.prev-step-templates', function (e) {
                 e.preventDefault();
 
                 $('.ocw-step-templates').fadeOut(function () {
                     $('.ocw-start').fadeIn();
+                });
+            });
+
+            $(document).on('click', '.next-profiles', function (e) {
+                $('.ocw-step-profiles').fadeOut(function () {
+
+                    if(global_steps.step === 'project_created') {
+
+                        currentProjectID = global_steps.data.project_id;
+                        let step_3 = $('.ocw-step-3');
+
+                        actions.checkAIClusterStatus();
+                        actions.loadProjectManually();
+                        actions.getSavedKeywordSettingsLanguageAndCountry();
+                        actions.setDefaultAiWizardSearchEngine();
+                        actions.setDefaultAiWizardLocation();
+
+                        step_3.fadeIn(function () {
+                            actions.updateGrid();
+                        });
+
+
+                    } else {
+                        $('.ocw-step-1').fadeIn();
+                    }
+                });
+            });
+
+            $(document).on('click', '.prev-step-profiles', function (e) {
+                $('.ocw-step-profiles').fadeOut(function () {
+                    $('.ocw-step-templates').fadeIn();
                 });
             });
 
@@ -806,10 +1298,10 @@
                 });
             });
         },
-        escapeRegExp                             : function (string) {
+        escapeRegExp         : function (string) {
             return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         },
-        matcher                                  : function (params, data) {
+        matcher              : function (params, data) {
             var terms, text;
             if (params.term == null) {
                 return data;
@@ -826,27 +1318,28 @@
                 return null;
             }
         },
-        saveLabelOnInput                         : function () {
+        saveLabelOnInput     : function () {
             $(document).on('keyup', 'input[name="group_name"]', actions.debounce(actions.saveData, 700));
         },
-        debounce                                 : function (func, delay) {
+        debounce             : function (func, delay) {
             let timeout;
             return function (...args) {
                 clearTimeout(timeout);
                 timeout = setTimeout(() => func.apply(this, args), delay);
             }
         },
-        saveData                                 : function () {
+        saveData             : function () {
             let group_input = $(this);
             let group = group_input.parents('.xagio-group');
             let group_id = group.find('input[name="group_id"]').val();
             let group_name = group_input.val();
+            group_name = encodeURIComponent(group_name);
 
             $.post(xagio_data.wp_post, `action=xagio_ocw_update_group_name&project_id=${currentProjectID}&group_id=${group_id}&group_name=${group_name}`, function (response) {
                 xagioNotify(response.status, response.message);
             });
         },
-        previewCluster                           : function () {
+        previewCluster       : function () {
             $(document).on('click', '.previewCluster', function (e) {
                 e.preventDefault();
 
@@ -882,7 +1375,7 @@
 
             });
         },
-        phraseMatch                              : function () {
+        phraseMatch          : function () {
             $(document).on('change', '#cluster_in_new_project', function () {
                 if ($(this).prop('checked')) {
                     $('.pm-project-name').slideDown();
@@ -1056,7 +1549,7 @@
 
             });
         },
-        deselectAllGroups                        : function () {
+        deselectAllGroups    : function () {
             $(document).on('click', '.deselectAllGroups', function (e) {
                 e.preventDefault();
                 $('.project-groups .groupSelect').prop('checked', false);
@@ -1064,7 +1557,7 @@
                 actions.calculateCosts();
             });
         },
-        selectAllGroups                          : function () {
+        selectAllGroups      : function () {
             $(document).on('click', '.selectAllGroups', function (e) {
                 e.preventDefault();
                 $('.project-groups .groupSelect').prop('checked', !$('.project-groups .groupSelect').prop('checked'));
@@ -1093,7 +1586,7 @@
             });
 
         },
-        consolidateKeywords                      : function () {
+        consolidateKeywords  : function () {
             $('#phraseMatchModal')[0].addEventListener("close", (event) => {
                 let modal = $(event.target);
                 modal.find('#group_name_phr').val('');
@@ -1136,7 +1629,7 @@
             })
 
         },
-        deleteGroups                             : function () {
+        deleteGroups         : function () {
             $(document).on('click', '.deleteGroups', function (e) {
                 e.preventDefault();
                 let modal = $('#deleteSelectedGroups');
@@ -1216,7 +1709,7 @@
                 modal.find('#skipGroups').prop('checked', false);
             });
         },
-        seedKeyword                              : function () {
+        seedKeyword          : function () {
             let phrase_match_labels = [
                 `Broad Match ( <span class="phrase-match-underline">cat</span>, <span class="phrase-match-underline">cat</span>s, <span class="phrase-match-underline">cat</span>apult, wild<span class="phrase-match-underline">cat</span> )`,
                 `Phrase Match ( <span class="phrase-match-underline">cat</span> )`
@@ -1309,7 +1802,7 @@
                 });
             });
         },
-        clearSeedKeywordModal                    : function () {
+        clearSeedKeywordModal: function () {
             let modal = $('#seedKeywordsModal');
 
             modal.find('.seed-word-match').val(0);
@@ -1338,7 +1831,7 @@
             selected_seed_keywords = [];
 
         },
-        copyKeywords                             : function () {
+        copyKeywords         : function () {
 
             $(document).on('click', '.copyKeywordsButton', function (e) {
                 e.preventDefault();
@@ -1378,7 +1871,7 @@
                 $("#copyKeywords")[0].showModal();
             });
         },
-        deleteKeywords                           : function () {
+        deleteKeywords       : function () {
             $(document).on('click', '.deleteKeywords', function (e) {
                 e.preventDefault();
                 let keyword_ids = $(this).parents('.xagio-group').find('.updateKeywords').serialize();
@@ -1421,7 +1914,7 @@
                 modal.find('.delete-keywords-number').text('-');
             });
         },
-        calculateAndTrim                         : function (t) {
+        calculateAndTrim     : function (t) {
             let words_split = [];
             for (let i = 0; i < t.length; i++) {
                 words_split.push(t[i].split(' '));
@@ -1591,12 +2084,12 @@
 
             return words;
         },
-        parseUrl                                 : function (url) {
+        parseUrl             : function (url) {
             return $('<a>', {
                 href: url
             });
         },
-        parseNumber                              : function (num) {
+        parseNumber          : function (num) {
             if (num === null || num === "") {
                 return '';
             } else {
@@ -1606,7 +2099,7 @@
                 return parseInt(num).toLocaleString();
             }
         },
-        selectAllKeywords                        : function () {
+        selectAllKeywords    : function () {
             $(document).on('click', '.select-all', function () {
                 let table = $(this).parents('table.keywords');
                 table.find('.keyword-selection').each(function () {
@@ -1614,59 +2107,7 @@
                 });
             });
         },
-        getDefaultSettings                       : function () {
-            /*Get default settings*/
-            $.post(xagio_data.wp_post, 'action=xagio_get_default_search_engine', function (d) {
-                if (d.status == 'success') {
-                    for (let i = 0; i < d.data.length; i++) {
-                        let id = d.data[i].id;
-                        if ($('#search_engine').find("option[value='" + id + "']").length) {
-                            $("#search_engine").find("option[value=" + id + "]").attr('selected', true);
-                        }
-                    }
-                }
-            });
-            $.post(xagio_data.wp_post, 'action=xagio_get_default_country', function (d) {
-                if (d.status == 'success') {
 
-                    let id = d.data;
-                    let country_code = '';
-                    $('#loading_cities').show();
-                    $('#search_location').prop("disabled", true);
-                    $("#search_location").empty();
-                    $("#search_location").append('<option value="">Select a City</option>');
-
-                    if ($('#search_country').find("option[value='" + id + "']").length) {
-                        $("#search_country").find("option[value=" + id + "]").attr('selected', true);
-                        country_code = $("#search_country").find("option[value=" + id + "]").data('countrycode');
-                    } else {
-                        country_code = 'US';
-                    }
-
-
-                    //get cities
-                    $.post(xagio_data.wp_post, `action=xagio_get_cities&countryCode=${country_code}`, function (d) {
-                        if (d.status == 'success') {
-
-                            $.each(d.data, function (index, city) {
-                                let default_city = $('#search_location').attr('data-default');
-                                let selected = default_city == city.loc_id ? 'selected' : '';
-                                if (city.loc_type !== 'Country' && city.loc_type !== 'Postal Code') {
-                                    $("#search_location").append('<option value="' + city.loc_id + '" data-locname="' +
-                                                                 city.loc_name + '" ' + selected + '>' +
-                                                                 city.loc_name_canonical + '</option>');
-                                }
-                            });
-                        }
-
-                        $('#search_location').prop("disabled", false);
-                        $("#loading_cities").hide();
-                    });
-
-
-                }
-            });
-        },
         newGroup                                 : function () {
             $(document).on('click', '.addGroup', function (e) {
                 e.preventDefault();
@@ -1744,8 +2185,7 @@
                                 </button>
                                 <button class="credits permanent" data-xagio-tooltip data-xagio-title="This is the number of xTemplates you have on your account. These claims do not expire and you can use them anytime you see fit!">
                                     <span class="credits-value">${d.data.template_bonus}</span> Bonus Claims
-                                </button>
-                                <a href="https://xagio.com/store/" target="_blank" class="xagio-button xagio-button-secondary"><i class="xagio-icon xagio-icon-store"></i> PURCHASE TEMPLATES</a>`);
+                                </button>`);
                     } else {
                         // Show unlimited
                         template_credits_el.html(`<button class="credits monthly" data-xagio-tooltip data-xagio-title="You can claim all current and future templates free of charge!">
@@ -2666,9 +3106,11 @@
                 let input = $(this);
                 let templates_holder = $('#templates');
                 let search_templates = $('.search-templates');
+                let xagio_gutenberg_filter = $('.xagio-gutenberg-filter');
 
                 if (input.val() == 1) {
                     search_templates.show();
+                    xagio_gutenberg_filter.show();
                     if (templates.length > 0) {
                         let currentPage = 1;
                         const itemsPerPage = 12;
@@ -2685,21 +3127,100 @@
 
                             pageTemplates.forEach(function (template) {
                                 let box_clone = $('.box-template.template').clone().removeClass('template');
+
+                                const hasElementor = (template.has_elementor === true || template.has_elementor === 1 || template.has_elementor === '1');
+                                const hasGutenberg = (template.has_gutenberg === true || template.has_gutenberg === 1 || template.has_gutenberg === '1');
+
+                                // Build platform badges
+                                const types = [];
+                                if (hasElementor) types.push('elementor');
+                                if (hasGutenberg) types.push('gutenberg');
+
+                                const platformBadges = types.map(function (t) {
+                                    const label = t.charAt(0).toUpperCase() + t.slice(1);
+                                    return `<span class="template-platform ${t}">${label}</span>`;
+                                }).join(' ');
+
+
+                                const $previewProto = box_clone.find('.preview-template').first();
+
+                                // decide selected platform
+                                let selectedPlatform = 'elementor';
+                                if (!hasElementor && hasGutenberg) {
+                                    selectedPlatform = 'gutenberg';
+                                }
+
+                                // show/hide buttons
+                                const $elBtn = box_clone.find('.theme-picker-buttons .xagio-button-elementor.select-theme-editor');
+                                const $guBtn = box_clone.find('.theme-picker-buttons .xagio-button-gutenberg.select-theme-editor');
+
+                                hasElementor ? $elBtn.show() : $elBtn.hide();
+                                hasGutenberg ? $guBtn.show() : $guBtn.hide();
+
+                                // reset icons/state
+                                $elBtn.removeClass('active').find('.xagio-icon.xagio-icon-check').remove();
+                                $guBtn.removeClass('active').find('.xagio-icon.xagio-icon-check').remove();
+
+                                // add check icon to the selected platform
+                                if (selectedPlatform === 'elementor' && hasElementor) {
+                                    if ($elBtn.find('.xagio-icon.xagio-icon-check').length === 0) {
+                                        $elBtn.prepend('<i class="xagio-icon xagio-icon-check"></i> ');
+                                    }
+                                    $elBtn.addClass('active');
+                                } else if (selectedPlatform === 'gutenberg' && hasGutenberg) {
+                                    if ($guBtn.find('.xagio-icon.xagio-icon-check').length === 0) {
+                                        $guBtn.prepend('<i class="xagio-icon xagio-icon-check"></i> ');
+                                    }
+                                    $guBtn.addClass('active');
+                                }
+
+                                // clear any accidental duplicates from the template clone
+                                box_clone.find('.preview-template').remove();
+
+                                if (hasElementor) {
+                                    const previewTitle = hasGutenberg ? 'Preview Template' : 'Preview Elementor Template';
+                                    const $el = $previewProto.clone();
+                                    $el.addClass('preview-template-elementor').attr('href', `https://templates.xagio.net/${template.key}`).attr('data-xagio-tooltip', '').attr('data-xagio-title', previewTitle).show();
+                                    box_clone.find('.buttons').prepend($el);
+                                } else if (hasGutenberg) {
+                                    const $gu = $previewProto.clone();
+                                    $gu.addClass('preview-template-gutenberg').attr('href', `https://gutenberg.xagio.net/${template.key}`).attr('data-xagio-tooltip', '').attr('data-xagio-title', 'Preview Gutenberg Template').show();
+                                    box_clone.find('.buttons').prepend($gu);
+                                }
+
                                 box_clone.attr('data-key', template.key);
                                 box_clone.attr('data-claimed', template.claimed);
+                                // persist selection on the card
+                                box_clone.attr('data-platform', selectedPlatform);
                                 box_clone.attr('data-category', template.category);
                                 box_clone.find('.screenshot').attr('src', template.image);
-                                box_clone.find('.template-name')
-                                         .html(template.name)
-                                         .attr('data-xagio-tooltip', '')
-                                         .attr('data-xagio-title', template.name);
-                                box_clone.find('.preview-template').attr('href', `https://templates.xagio.net/${template.key}`);
+                                box_clone.find('.template-name').html(template.name).attr('data-xagio-tooltip', '').attr('data-xagio-title', template.name);
+                                box_clone.find('.template-platform-box').html(platformBadges);
+                                if(hasElementor) {
+                                    box_clone.find('.theme-picker-buttons .xagio-button-elementor').show();
+                                }
+                                if(hasGutenberg) {
+                                    box_clone.find('.theme-picker-buttons .xagio-button-gutenberg').show();
+                                }
+
+                                box_clone.find('.theme-picker-title').html(template.name);
+
+                                box_clone.attr('data-key', template.key);
+                                box_clone.attr('data-claimed', template.claimed ? 1 : 0);
+                                box_clone.attr('data-platform', selectedPlatform);
+                                box_clone.attr('data-category', template.category);
+
+                                // Store ids on the card
+                                box_clone.attr('data-id-elementor', template.id);
+                                box_clone.attr('data-id-gutenberg', template.gutenberg_id ? template.gutenberg_id : 0);
+
+                                // Button: always use Elementor id for claiming
                                 box_clone.find('.template-action-button')
-                                         .attr('data-template', template.key)
-                                         .attr('data-id', template.id)
-                                         .attr('data-claimed', template.claimed)
-                                         .html(template.claimed ? "Select" : "Claim")
-                                         .addClass(template.claimed ? "btn-blue download-template" : "btn-orange claim-template");
+                                    .attr('data-template', template.key)
+                                    .attr('data-id', template.id)
+                                    .attr('data-claimed', template.claimed ? 1 : 0)
+                                    .html(template.claimed ? "Select" : "Claim")
+                                    .addClass(template.claimed ? "btn-blue download-template" : "btn-orange claim-template");
                                 templates_holder.append(box_clone);
                             });
                         }
@@ -2777,25 +3298,54 @@
                         // This now filters the full templates array and then re-renders the pagination
                         $(document).on('keyup', '.search', function (e) {
                             e.preventDefault();
-                            let search = $(this).val().toLowerCase();
+                            const search = ($(this).val() || '').toLowerCase();
+                            const gutenbergOnly = ($('#xagio_show_gutenberg').val() === '1');
+
                             filteredTemplates = templates.filter(function (template) {
-                                return template.name.toLowerCase().includes(search);
+                                const matchesSearch = !search || (template.name || '').toLowerCase().includes(search);
+
+                                const gbId = parseInt(template.gutenberg_id || 0, 10);
+                                const hasGutenberg = (template.has_gutenberg === true || template.has_gutenberg === 1 || template.has_gutenberg === '1' || gbId > 0);
+
+                                return matchesSearch && (!gutenbergOnly || hasGutenberg);
                             });
-                            currentPage = 1; // Reset to the first page after a search
+
+                            currentPage = 1;
                             renderPage(currentPage, filteredTemplates);
                             renderPagination(filteredTemplates);
 
-                            // Show or hide "no templates" message
-                            if (filteredTemplates.length === 0) {
-                                $("#no-templates").show();
-                            } else {
-                                $("#no-templates").hide();
-                            }
+                            $("#no-templates").toggle(filteredTemplates.length === 0);
                         });
                         // --- END SEARCH HANDLER ---
+
+                        $(document).on('click', '.xagio-slider-button[data-element="xagio_show_gutenberg"]', function () {
+                            // toggle hidden input 0/1
+                            const $input = $('#xagio_show_gutenberg');
+                            const nextVal = ($input.val() === '1') ? '1' : '0';
+
+                            const search = ($('.search').val() || '').toLowerCase();
+                            const gutenbergOnly = (nextVal === '1');
+
+                            filteredTemplates = templates.filter(function (template) {
+                                const matchesSearch = !search || (template.name || '').toLowerCase().includes(search);
+
+                                // treat as "has gutenberg" if either flag is set OR gutenberg_id exists
+                                const gbId = parseInt(template.gutenberg_id || 0, 10);
+                                const hasGutenberg = (template.has_gutenberg === true || template.has_gutenberg === 1 || template.has_gutenberg === '1' || gbId > 0);
+
+                                return matchesSearch && (!gutenbergOnly || hasGutenberg);
+                            });
+
+                            currentPage = 1;
+                            renderPage(currentPage, filteredTemplates);
+                            renderPagination(filteredTemplates);
+
+                            $("#no-templates").toggle(filteredTemplates.length === 0);
+                        });
                     }
                 } else {
                     search_templates.hide();
+                    xagio_gutenberg_filter.hide();
                     templates_holder.html('');
                     $('#pagination').empty();
                 }
@@ -2807,6 +3357,41 @@
                 let btn = $(this);
                 let box = btn.parents('.box-template');
                 box.toggleClass('selected');
+            });
+
+            $(document).on('click', '.close-theme-select .xagio-icon', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                $(this).closest('.box-template').removeClass('selected');
+            });
+
+            $(document).on('click', '.select-theme-editor', function (e) {
+                e.preventDefault();
+
+                const $btn   = $(this);
+                const plat   = $btn.data('platform');               // 'elementor' | 'gutenberg'
+                const $card  = $btn.closest('.box-template');
+
+                // 1) Persist selection on the card
+                $card.attr('data-platform', plat);
+
+                // 3) Toggle checked icon on buttons
+                const $buttons = $card.find('.theme-picker-buttons .select-theme-editor');
+
+                $buttons.each(function () {
+                    const $b = $(this);
+                    // remove any existing leading check icon
+                    $b.find('.xagio-icon.xagio-icon-check').remove();
+
+                    // visual 'active' state cleanup
+                    $b.removeClass('active');
+                });
+
+                // ensure a single leading check icon on the selected button
+                if ($btn.find('.xagio-icon.xagio-icon-check').length === 0) {
+                    $btn.prepend('<i class="xagio-icon xagio-icon-check"></i> ');
+                }
+                $btn.addClass('active');
             });
 
             $(document).on('click', '.claim-template', function (e) {
@@ -2845,9 +3430,37 @@
             let additional_arg = '';
             if (run_wizard) {
                 additional_arg += '&run_wizard=1'
+                $.post(xagio_data.wp_post, 'action=xagio_ocw_check_statuses');
             }
             $.post(xagio_data.wp_post, 'action=xagio_ocw_get_steps' + additional_arg, function (d) {
                 let steps = d.data;
+                global_steps = d.data;
+                let info = d.data.data;
+
+                let projectId = info.project_id || ' - ';
+
+                let editor    = (info.editor_type || '').toString().toLowerCase();
+                editor = editor ? (editor.charAt(0).toUpperCase() + editor.slice(1)) : '-';
+
+                // "sauna-contractors" -> "Sauna Contractors"
+                let templateName = (info.template_key || '').toString().replace(/[-_]+/g, ' ').replace(/\b\w/g, function(m){ return m.toUpperCase(); });
+
+                let installed = (parseInt(info.templates, 10) > 0) ? 'Yes' : 'No';
+                let templateInstalledName = '';
+                if(installed === 'Yes') {
+                    templateInstalledName = '<div>' + (templateName || '-') + ' <span class="template-platform gutenberg">' + editor + '</span></div><div><strong>Continue to generate pages</strong></div>';
+                }
+
+                let html = ''
+                    + '<div class="xagio-ocw-summary">'
+                    +   '<div>Loaded project #ID: <strong>' + projectId + '</strong></div>'
+                    +   '<div>Using Template: <strong>' + installed + '</strong></div>'
+                    +   templateInstalledName
+                    + '</div>';
+
+                $('.xagio-ocw-steps-info').html(html);
+
+
 
                 if (steps.data.hasOwnProperty('homepage_group')) {
                     homepage_group = steps.data.homepage_group;
@@ -2856,27 +3469,30 @@
                 if (steps.step == 'keyword_research') {
 
                     let step_start = $('.ocw-start');
-                    let step_1 = $('.ocw-step-1');
+                    let step_images = $('.ocw-step-1');
 
                     step_start.fadeOut(function () {
-                        step_1.fadeIn();
+                        step_images.fadeIn();
                     });
 
                 } else if (steps.step == 'project_created') {
 
                     currentProjectID = steps.data.project_id;
+
                     let step_1 = $('.ocw-start');
-                    let step_3 = $('.ocw-step-3');
+                    let step_2 = $('.ocw-step-templates');
+
+                    actions.checkAIClusterStatus();
 
 
                     step_1.fadeOut(function () {
-                        actions.loadProjectManually();
-                        actions.getSavedKeywordSettingsLanguageAndCountry();
-                        actions.setDefaultAiWizardSearchEngine();
-                        actions.setDefaultAiWizardLocation();
+                        // actions.loadProjectManually();
+                        // actions.getSavedKeywordSettingsLanguageAndCountry();
+                        // actions.setDefaultAiWizardSearchEngine();
+                        // actions.setDefaultAiWizardLocation();
 
-                        step_3.fadeIn(function () {
-                            actions.updateGrid();
+                        step_2.fadeIn(function () {
+                            // actions.updateGrid();
                         });
                     });
 
@@ -2995,9 +3611,6 @@
                     url     : xagio_data.wp_post,
                     data    : `action=xagio_generate_audit&name=Agent X&type=${type}&website=${domain}&lang_code=${lang_code}&lang=${lang}&keyword_contain=${keyword_contain}&keyword_contain_text=${keyword_contain_text}&is_relative=${is_relative}&agent_type=${agent_type}`,
                     success : function (d) {
-
-                        console.log('finish ' + domain);
-
                         if (d.status === 'credits') {
                             $.ajaxq.clear('ProjectQueue');
                             generating_el.html(d.message);
@@ -3027,16 +3640,12 @@
                 success : function (dd) {
                     project_id = dd.project_id;
                     project_ids.push(project_id);
-                    console.log('processProject: ' + project_id);
-                    console.log(project_ids);
                 },
                 complete: actions.completeRequests
             });
         },
         completeRequests                         : function () {
             requestsRemaining--; // Decrement the counter on each completion
-            console.log('complete:');
-            console.log(requestsRemaining);
             if (requestsRemaining === 0) {
                 console.log('finished all');
                 // If all requests are completed, redirect
@@ -3047,7 +3656,6 @@
         },
         finalProcessing                          : function () {
             if (domains_length > 1) {
-                console.log(`finalProcessing ${project_ids}`);
                 if (project_ids.length < 1) {
                     const generatingEl = $('.top-ten-results');
                     generatingEl.html(`
@@ -3196,10 +3804,23 @@
                               }
                           });
         },
-        startImportProcess                       : function () {
+        startImportProcess: function () {
             let file = elementorTemplateZip;
             let elementor_output = $('#elementor-output');
             elementor_output.append('<p><i class="xagio-icon xagio-icon-history"></i> Uploading kit file...</p>');
+
+            // helper to detect the specific error
+            function isThirdPartyError(err) {
+                try {
+                    if (err && err.responseJSON && err.responseJSON.data === 'third-party-error') return true;
+                    if (err && err.responseText) {
+                        const j = JSON.parse(err.responseText);
+                        if (j && j.data === 'third-party-error') return true;
+                    }
+                    if (typeof err === 'string' && err.indexOf('third-party-error') !== -1) return true;
+                } catch (e) {}
+                return false;
+            }
 
             actions.uploadKit(file, undefined)
                    .then(function (uploadResponse) {
@@ -3218,34 +3839,85 @@
                            "taxonomies",
                            "elementor-content",
                            "wp-content",
-                           "elements-default-values"
+                           "elements-default-values",
+                           "custom-fonts",
+                           "custom-icons",
+                           "custom-code",
                        ];
+
                        var chain = $.Deferred().resolve().promise();
+
                        $.each(runners, function (index, runner) {
                            chain = chain.then(function () {
-                               elementor_output.append('<p><i class="xagio-icon xagio-icon-history"></i> Importing: ' +
-                                                       runner + '...</p>');
-                               return actions.runImportKitRunner(session, runner)
-                                             .then(function () {
-                                                 elementor_output.append('<p><i class="xagio-icon xagio-icon-check"></i> Import of "' +
-                                                                         runner + '" completed.</p>');
-                                             });
+                               elementor_output.append('<p><i class="xagio-icon xagio-icon-history"></i> Importing: ' + runner + '...</p>');
+
+                               // IMPORTANT: handle the specific error and continue
+                               return actions.runImportKitRunner(session, runner).then(
+                                   function () {
+                                       elementor_output.append('<p><i class="xagio-icon xagio-icon-check"></i> Import of "' + runner + '" completed.</p>');
+                                   },
+                                   function (err) {
+                                       if (isThirdPartyError(err)) {
+                                           elementor_output.append(
+                                               '<p><i class="xagio-icon xagio-icon-warning"></i> "' + runner +
+                                               '" import not necessary. Skipping and continuing…</p>'
+                                           );
+                                           // swallow the error so the chain continues
+                                           return $.Deferred().resolve().promise();
+                                       }
+                                       // propagate any other error to stop the chain
+                                       return $.Deferred().reject(err).promise();
+                                   }
+                               );
                            });
                        });
+
                        return chain;
                    })
                    .done(function () {
-                       elementor_output.append('<p><i class="xagio-icon xagio-icon-check"></i>  Elementor kit import process complete.</p>');
-
+                       elementor_output.append('<p><i class="xagio-icon xagio-icon-check"></i> Elementor kit import process complete.</p>');
                        $('.ocw-step-elementor').fadeOut(function () {
-                           $('.ocw-step-1').fadeIn();
+                           $('.ocw-step-profiles').fadeIn();
                        });
-
                    })
                    .fail(function (error) {
                        elementor_output.append('<p style="color:red;">Error: ' + JSON.stringify(error) + '</p>');
                    });
         },
+        checkAndInstallKadence                 : function () {
+            $('#elementor-output').append('<p class="checking-elementor">Checking Requirements <i class="xagio-icon xagio-icon-refresh xagio-icon-spin"></i></p>');
+
+            return $.ajax({
+                url     : xagio_data.wp_post,
+                type    : 'POST',
+                dataType: 'json',
+                data    : {
+                    action: 'xagio_ocw_install_kadence'
+                }
+            }).then(function (response) {
+                if (response.status === 'success') {
+                    $('#elementor-output').find('.checking-elementor').html(response.message);
+                    // kadenceVersion = response.data.version;
+
+                    // Revert kit - ensure this doesn't fail the whole chain
+                    return $.ajax({
+                        url: xagio_data.wp_post,
+                        type: 'POST',
+                        dataType: 'json',
+                        data: {
+                            action: 'xagio_kadence_import',
+                            // _wpnonce: xagio_data._wpnonce,
+                            // If you want to import from a remote ZIP you prepared, pass it here:
+                            // import_url: 'https://cdn.example.com/kadence-site-bundle.zip'
+                        }
+                    });
+
+                } else {
+                    return $.Deferred().reject(response.data.error || 'Unknown error installing Elementor.');
+                }
+            });
+        },
+
         checkAndInstallElementor                 : function () {
             $('#elementor-output').append('<p class="checking-elementor">Checking Elementor <i class="xagio-icon xagio-icon-refresh xagio-icon-spin"></i></p>');
 
@@ -3281,7 +3953,6 @@
             $.post(xagio_data.wp_post, `action=xagio_ai_get_average_prices`, function (d) {
 
                 if (d.status == 'error') {
-                    xagioNotify('danger', 'There was a problem establishing connection, please contact Support.');
                     return;
                 }
 
@@ -3326,6 +3997,24 @@
                     });
                 }
 
+                // Extract Image Edit
+                if (avgPrices.IMAGE_EDIT && Array.isArray(avgPrices.IMAGE_EDIT)) {
+                    avgPrices.IMAGE_EDIT.forEach(item => {
+                        if (item.id === 12) {
+                            GLOBAL_PRICING_DATA.imagesEditAI = parseFloat(item.price);
+                        }
+                    });
+                }
+
+                // Extract Image Gen
+                if (avgPrices.IMAGE_GEN && Array.isArray(avgPrices.IMAGE_GEN)) {
+                    avgPrices.IMAGE_GEN.forEach(item => {
+                        if (item.id === 13) {
+                            GLOBAL_PRICING_DATA.imagesGenerateAI = parseFloat(item.price);
+                        }
+                    });
+                }
+
                 actions.calculateCosts();
 
             });
@@ -3355,15 +4044,240 @@
 
             $('.calculated-prices').html(`Total XAGS cost: <span class="calculated-wizard-cost">${total}</span>`);
             return competitionTotal + optimizeAITotal + generateAIContentTotal + generateAISchemaTotal;
+        },
+        /**
+         * Poll “checkClusterStatus” until the job is finished.
+         * @param {number} projectId
+         */
+        pollClusterStatus                        : function (projectId) {
+            const MAX_ATTEMPTS  = 60;   // 60 × 5 s = 5 min timeout
+            const INTERVAL_MS   = 5000; // 5 s
+            let   attempts      = 0;
+
+            const timer = setInterval( () => {
+
+                $.post( xagio_data.wp_post, {
+                    action       : 'xagio_ai_check_status_cluster',
+                    project_id   : projectId
+                }, function ( resp ) {
+
+                    // resp example: {status:"success", message:"Image Status retrieved!", data:"completed"}
+                    if ( resp.status === 'success' ) {
+
+                        const status = resp.data; // "running" | "queued" | "completed" | false
+
+                        if ( status === 'completed' || status === false ) {
+                            clearInterval( timer );
+                            actions.enableAiButtons();
+                            xagioNotify( 'success', 'AI clustering finished – reloading…', true );
+
+                            actions.loadProjectManually(  );
+                        }
+
+                    } else if ( resp.status === 'error' ) {
+                        clearInterval( timer );
+                        actions.enableAiButtons();
+                        xagioNotify( 'danger', resp.message || 'Error checking AI-cluster status', true );
+                    }
+                }, 'json' );
+
+                if ( ++attempts >= MAX_ATTEMPTS ) {
+                    clearInterval( timer );
+                    actions.enableAiButtons();
+                    xagioNotify( 'warning', 'AI clustering is still running; please try again later.', true );
+                }
+
+            }, INTERVAL_MS );
+        },
+        enableAiButtons                          : function () {
+            $('.start-wizard, .reset-wizard, .ai-clustering')
+                .each(function () {
+                    // works with your custom .enable() plugin if present,
+                    // otherwise fall back to a plain prop().
+                    if ( $.fn.disable ) {
+                        $(this).disable();
+                    } else {
+                        $(this).prop('disabled', false);
+                    }
+                });
+
+            $('.loading').addClass('hidden');
+        },
+        aiClustering                             : function () {
+            $(document).on('click', '.ai-clustering', function (e) {
+                e.preventDefault();
+                let btn = $(this);
+
+                if ($('.project-groups .groupSelect:checked').length < 1) {
+                    xagioNotify('danger', 'Please select some groups before');
+                    return;
+                }
+
+                actions.openAveragePrices(btn, 'AI Clustering', "CLUSTER", "generateAiContent");
+
+            });
+
+            $(document).on('click', '.makeAiRequest', function (e) {
+                e.preventDefault();
+
+                let price = parseInt($('#aiPrice').find('.average-price').html());
+                let credits = parseInt($('#aiPrice').find('.ai-credits').html());
+
+                if (credits < price) {
+                    xagioNotify("danger", "You do not have enough AI Credits, please top up and try again!");
+                    return;
+                }
+
+                $('#aiPrice')[0].close();
+                $('.start-wizard').disable();
+                $('.reset-wizard').disable();
+                $('.ai-clustering').disable();
+                $('.loading').toggleClass('hidden');
+
+                let all_groups = $('.project-groups .groupSelect:checked');
+
+                let data = [
+                    {
+                        name : 'action',
+                        value: 'xagio_ai_clustering'
+                    },
+                    {
+                        name : 'project_id',
+                        value: currentProjectID
+                    }
+                ];
+
+                // Push each keyword as a separate field named "keywords[]"
+                all_groups.each(function () {
+                    let all_keywords = $(this).parents('.xagio-group').find('.keywordInput[data-target="keyword"]');
+                    all_keywords.each(function () {
+                        let val = jQuery(this).text().trim();
+                        if (val.length > 0) {
+                            data.push({
+                                          name : 'keywords[]',
+                                          value: val
+                                      });
+                        }
+                    });
+                });
+
+                $.post(xagio_data.wp_post, data, function (d) {
+
+                    if (d.status == 'upgrade') {
+                        $('#aiUpgrade')[0].showModal();
+                        return;
+                    }
+
+                    xagioNotify(d.status, d.message, true);
+
+                    if (d.status == 'error') {
+                        btn.disable();
+                        return;
+                    }
+
+                    actions.pollClusterStatus( currentProjectID );
+                });
+
+            });
+        },
+        openAveragePrices                        : function (btn, title, input) {
+            btn.disable();
+
+            $.post(xagio_data.wp_post, `action=xagio_ai_get_average_prices`, function (d) {
+                btn.disable();
+
+                if (d.status == 'error') {
+                    return;
+                }
+
+                let defaultPrompt = null;
+                let prompt_id = $('#aiPrice').find('#prompt_id');
+                prompt_id.empty();
+
+                if (average_prices == null) {
+                    average_prices = d.data.average_prices;
+                }
+
+                for (let i = 0; i < average_prices[input].length; i++) {
+                    const pagecontentElement = average_prices[input][i];
+                    prompt_id.append(`<option value="${pagecontentElement.id}">${pagecontentElement.title}</option>`)
+                    if (pagecontentElement.default) {
+                        defaultPrompt = pagecontentElement;
+                        prompt_id.val(pagecontentElement.id);
+                    }
+                }
+
+                $('#aiPrice').find('.input-name').html(title);
+                $('#aiPrice').find('.average-price').html(parseFloat(defaultPrompt.price.toFixed(3)));
+                $('#aiPrice').find('.ai-credits').html(parseFloat(d.data.credits.toFixed(3)));
+
+                $('#aiPrice')[0].showModal();
+
+                actions.refreshXags();
+
+            });
+        },
+        loadProfiles: function () {
+            $.get(xagio_data.wp_post, `action=xagio_load_profiles`, function (d) {
+                if (d.data) {
+                    $.each(d.data, function (category, item) {
+                        $.each(item, function (key, value) {
+                            $(`input[name="XAGIO_SEO_PROFILES[${category}][${key}]"]`).val(value);
+                        });
+                    });
+                }
+            });
+        },
+        saveProfiles: function () {
+            function debounce(func, wait) {
+                let timeout;
+                return function (...args) {
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => func.apply(this, args), wait);
+                };
+            }
+
+            let debouncedSave = debounce(function () {
+                let data = [
+                    {
+                        name : 'action',
+                        value: 'xagio_save_profiles'
+                    }
+                ];
+
+                $('.profiles_input').each(function () {
+                    data.push({
+                        name : $(this).attr('name'),
+                        value: $(this).val()
+                    });
+                });
+
+                $.post(xagio_data.wp_post, data, function (d) {
+                    setTimeout(function () {
+                        xagioNotify(d.status, d.message);
+                    }, 500);
+                });
+            }, 350);
+
+            $(document).on('input', '.profiles_input', function (e) {
+                debouncedSave($(this));
+            });
+        },
+        showProfiles: function () {
+            $(document).on('change', '#XAGIO_PROFILE_DATA', function (e) {
+                let val = $(this).val();
+                let profiles_holder = $('#profiles-holder');
+
+                if (val === "1") {
+                    profiles_holder.show();
+                } else {
+                    profiles_holder.hide();
+                }
+            })
         }
     };
 
     $(document).ready(function () {
-
-        if (!xagio_data.connected) {
-            xagioConnectModal();
-            return;
-        }
 
         actions.refreshXags();
         actions.getAveragePrices();
@@ -3371,6 +4285,7 @@
         actions.loadTemplates();
         actions.loadProjectEvents();
         actions.wizardEvents();
+        actions.trackRankings();
         actions.wordCountCloud();
         actions.deleteGroup();
         actions.useTemplate();
@@ -3387,7 +4302,12 @@
         actions.saveLabelOnInput();
         actions.newGroup();
         actions.selectAllKeywords();
-        actions.getDefaultSettings();
+        actions.remoteCheckStatuses();
+        actions.aiClustering();
+        actions.loadProfiles();
+        actions.saveProfiles();
+        actions.showProfiles();
+
     });
 
 

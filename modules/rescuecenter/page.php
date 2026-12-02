@@ -9,20 +9,20 @@
  * Icon: /assets/img/logo-menu-xagio.webp
  * JavaScript: xagio_jstree,xagio_rescuecenter
  * Css: xagio_jstree,xagio_rescuecenter
- * Position: 13
+ * Position: 14
  * Version: 1.0.0
  */
 if (!defined('ABSPATH'))
     exit; // Exit if accessed directly
 
-$MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+$XAGIO_MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 ?>
 <div class="xagio-main-header xagio-main-header-big-gaps">
     <img class="logo-image repo-xagio" src="<?php echo esc_url(XAGIO_URL); ?>assets/img/logo-xagio.webp"/>
     <h2 class="logo-title logo-title-big">
         Rescue Center
     </h2>
-    <?php if (isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
+    <?php if (isset($XAGIO_MEMBERSHIP_INFO["membership"]) && $XAGIO_MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
         <div class="xagio-header-actions">
             <a href="https://xagio.com/?goto=wppremfeatures" target="_blank"
                class="xagio-button xagio-button-secondary xagio-button-premium-button">
@@ -132,8 +132,8 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 
                             <!-- There has to be a better way to do this -->
                             <optgroup label="All Versions">
-                                <?php foreach (XAGIO_MODEL_RESCUE::getAvailableCoreVersions() as $version) { ?>
-                                    <option value="<?php echo esc_attr($version); ?>"><?php echo esc_html($version); ?></option>
+                                <?php foreach (XAGIO_MODEL_RESCUE::getAvailableCoreVersions() as $xagio_version) { ?>
+                                    <option value="<?php echo esc_attr($xagio_version); ?>"><?php echo esc_html($xagio_version); ?></option>
                                 <?php } ?>
                             </optgroup>
 

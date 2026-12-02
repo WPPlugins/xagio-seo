@@ -9,13 +9,13 @@
  * Icon: /assets/img/logo-menu-xagio.webp
  * JavaScript: xagio_datatables,jquery-ui-core,jquery-ui-sortable,jquery-ui-draggable,xagio_tablesorter,xagio_jstree,xagio_select2,xagio_tagsinput,jquery-ui-core,xagio_jquery_sortable,xagio_multisortable,xagio_jqcloud,xagio_panzoom,xagio_mousewheel,xagio_flowchart,xagio_selectables,xagio_silobuilder
  * Css: xagio_multi_draggable,xagio_datatables,xagio_jstree,xagio_select2,xagio_tagsinput,xagio_jqcloud,xagio_flowchart,xagio_selectables,xagio_projectplanner,xagio_silobuilder
- * Position: 8
+ * Position: 9
  * Version: 1.0.0
  */
 if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 
 
-$MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
+$XAGIO_MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
 ?>
 <div class="xagio-main-header">
     <img class="logo-image repo-xagio" src="<?php echo  esc_url(XAGIO_URL); ?>assets/img/logo-xagio.webp"/>
@@ -23,7 +23,7 @@ $MEMBERSHIP_INFO = get_option('XAGIO_ACCOUNT_DETAILS');
         Silo Builder
     </h2>
 
-    <?php if(isset($MEMBERSHIP_INFO["membership"]) && $MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
+    <?php if(isset($XAGIO_MEMBERSHIP_INFO["membership"]) && $XAGIO_MEMBERSHIP_INFO["membership"] === "Xagio AI Free") { ?>
         <div class="xagio-header-actions">
             <a href="https://xagio.com/?goto=wppremfeatures" target="_blank" class="xagio-button xagio-button-secondary xagio-button-premium-button">
                 See Xagio Premium Features

@@ -10,6 +10,9 @@ if (!class_exists('XAGIO_CORE')) {
         // Init the plugin
         public static function init()
         {
+            // Set the initial defines
+            XAGIO_CORE::getUserPermissions();
+
             // Init the models
             XAGIO_CORE::loadModels();
 
@@ -18,6 +21,19 @@ if (!class_exists('XAGIO_CORE')) {
 
             // Perform a version check
             XAGIO_CORE::checkVersion();
+        }
+
+        public static function getUserPermissions() {
+            // Check for Permissions
+            $current_user = wp_get_current_user();
+
+            // If no user is found, assume an unauthenticated request (user ID 0)
+            if (!isset($current_user->ID) || 0 == $current_user->ID) {
+                define('XAGIO_HAS_ADMIN_PERMISSIONS', false);
+                return;
+            }
+
+            define('XAGIO_HAS_ADMIN_PERMISSIONS', user_can($current_user, 'manage_options'));
         }
 
         // Load all available Modules and init them
@@ -80,6 +96,11 @@ if (!class_exists('XAGIO_CORE')) {
         {
             // Update tables
             XAGIO_CORE::loadModels('removeTable');
+
+            // Clean up RingRobin integration options
+            if (class_exists('XAGIO_RINGROBIN')) {
+                XAGIO_RINGROBIN::removeTable();
+            }
         }
 
         // Create Menu Pages
@@ -130,8 +151,11 @@ if (!class_exists('XAGIO_CORE')) {
                 return $page1['Position'] <=> $page2['Position'];
             });
 
-
             foreach ($pages as $page) {
+
+                if (!XAGIO_DEV_MODE && $page['Slug'] == 'xagio-test') {
+                    continue;
+                }
 
                 $page_hook_suffix = NULL;
 
@@ -213,7 +237,6 @@ if (!class_exists('XAGIO_CORE')) {
                     'domain'          => XAGIO_DOMAIN,
                     'uploads_dir'     => wp_upload_dir(),
                     'connected'       => XAGIO_CONNECTED,
-                    'api_key'         => XAGIO_API::getAPIKey(),
                     'nonce'           => wp_create_nonce('xagio_nonce'),
                     '_wpnonce'        => wp_create_nonce('elementor_revert_kit'),
                     'elementor_nonce' => wp_create_nonce('elementor_ajax')
@@ -234,6 +257,10 @@ if (!class_exists('XAGIO_CORE')) {
         // Create/Modify Tables on new Update
         public static function checkVersion()
         {
+            if (get_transient('xagio_deactivating')) {
+                return;
+            }
+
             $current_version = xagio_get_version();
 
             if (get_option('XAGIO_CURRENT_VERSION') != $current_version) {
@@ -252,10 +279,10 @@ if (!class_exists('XAGIO_CORE')) {
         }
 
         // Enqueue scripts admin scripts
-        public static function loadAdminAssets($hook)
+        public static function loadAdminAssets($xagio_hook)
         {
 
-            if ($hook == 'post-new.php' || $hook == 'post.php' || $hook == 'term.php') {
+            if ($xagio_hook == 'post-new.php' || $xagio_hook == 'post.php' || $xagio_hook == 'term.php') {
 
                 wp_enqueue_style('xagio_chosen');
                 wp_enqueue_style('xagio_admin');
@@ -284,7 +311,7 @@ if (!class_exists('XAGIO_CORE')) {
 
             } else {
 
-                if ($hook === 'xagio_page_xagio-projectplanner') {
+                if ($xagio_hook === 'xagio_page_xagio-projectplanner') {
                     wp_enqueue_media();
                 }
 
@@ -304,12 +331,24 @@ if (!class_exists('XAGIO_CORE')) {
         {
             // Enqueue Scripts
             wp_enqueue_script('xagio_user');
+
+            if (!current_user_can('manage_options')) {
+                return;
+            }
+
+            if ((is_admin() && isset($_GET['action']) && $_GET['action'] === 'elementor') || isset($_GET['elementor-preview'])) {
+                return;
+            }
+
+            wp_enqueue_script('xagio_frontend');
+            wp_enqueue_style('xagio_frontend');
+            wp_enqueue_style('xagio_font_outfit');
         }
 
         // Add custom action links
-        public static function customActionLinks($links, $file)
+        public static function customActionLinks($links, $xagio_file)
         {
-            if ($file == XAGIO_SLUG) {
+            if ($xagio_file == XAGIO_SLUG) {
                 $custom_links   = [];
                 $custom_links[] = '<a target="popup" rel="noopener noreferrer" onclick="window.open(\'https://tawk.to/chat/5f9af4237f0a8e57c2d8421e/default\',\'popup\',\'width=600,height=600\'); return false;" href="https://tawk.to/chat/5f9af4237f0a8e57c2d8421e/default">Get Support</a>';
                 $links          = array_merge($custom_links, $links);

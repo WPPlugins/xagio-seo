@@ -12,6 +12,8 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             define('XAGIO_DISABLE_UPLOADS', filter_var(get_option('XAGIO_DISABLE_UPLOADS'), FILTER_VALIDATE_BOOLEAN));
             define('XAGIO_DISABLE_MAINTENANCE', filter_var(get_option('XAGIO_DISABLE_MAINTENANCE'), FILTER_VALIDATE_BOOLEAN));
 
+            define('XAGIO_REMOVE_CATEGORY_BASE', filter_var(get_option('XAGIO_REMOVE_CATEGORY_BASE'), FILTER_VALIDATE_BOOLEAN));
+
             define('XAGIO_RECAPTCHA', filter_var(get_option('XAGIO_RECAPTCHA'), FILTER_VALIDATE_BOOLEAN));
             define('XAGIO_RECAPTCHA_SITE_KEY', get_option('XAGIO_RECAPTCHA_SITE_KEY'));
             define('XAGIO_RECAPTCHA_SECRET_KEY', get_option('XAGIO_RECAPTCHA_SECRET_KEY'));
@@ -56,19 +58,22 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'recaptchaVerify'
             ], 10, 2);
 
-            // Comment Captcha
-            add_action('wp_enqueue_scripts', [
-                'XAGIO_MODEL_SETTINGS',
-                'captchaComment'
-            ]);
-            add_action('comment_form', [
-                'XAGIO_MODEL_SETTINGS',
-                'captchaCommentField'
-            ]);
-            add_filter('preprocess_comment', [
-                'XAGIO_MODEL_SETTINGS',
-                'captchaCommentVerify'
-            ]);
+            // Comment Captcha - only attach these hooks when reCAPTCHA is actually
+            // enabled and configured
+            if (XAGIO_RECAPTCHA && !empty(XAGIO_RECAPTCHA_SITE_KEY) && !empty(XAGIO_RECAPTCHA_SECRET_KEY)) {
+                add_action('wp_enqueue_scripts', [
+                    'XAGIO_MODEL_SETTINGS',
+                    'captchaComment'
+                ]);
+                add_action('comment_form', [
+                    'XAGIO_MODEL_SETTINGS',
+                    'captchaCommentField'
+                ]);
+                add_filter('preprocess_comment', [
+                    'XAGIO_MODEL_SETTINGS',
+                    'captchaCommentVerify'
+                ]);
+            }
 
             XAGIO_MODEL_SETTINGS::disableUploads();
 
@@ -174,6 +179,75 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'XAGIO_MODEL_SETTINGS',
                 'setDefaultAiWizardLocation'
             ]);
+
+            if (XAGIO_REMOVE_CATEGORY_BASE) {
+                add_filter('category_rewrite_rules', [
+                    'XAGIO_MODEL_SETTINGS',
+                    'categoryRewriteRules'
+                ]);
+
+                add_filter('term_link', [
+                    'XAGIO_MODEL_SETTINGS',
+                    'termLink'
+                ], 10, 3);
+
+                add_action('init', [
+                    'XAGIO_MODEL_SETTINGS',
+                    'changeCategoryPermalinkStructure'
+                ]);
+            }
+
+            // Rebuild the rewrite rules only when the category base setting or the category slugs change
+            add_action('wp_loaded', [
+                'XAGIO_MODEL_SETTINGS',
+                'maybeFlushRewriteRules'
+            ]);
+        }
+
+        public static function maybeFlushRewriteRules()
+        {
+            $state = 'off';
+            if (XAGIO_REMOVE_CATEGORY_BASE) {
+                $slugs = get_categories(['hide_empty' => false, 'fields' => 'id=>slug']);
+                $state = md5(wp_json_encode(is_array($slugs) ? $slugs : []));
+            }
+
+            if (get_option('XAGIO_CATEGORY_REWRITE_STATE') === $state) {
+                return;
+            }
+
+            update_option('XAGIO_CATEGORY_REWRITE_STATE', $state);
+            flush_rewrite_rules();
+        }
+
+        public static function categoryRewriteRules()
+        {
+            $new_rules = [];
+            $categories = get_categories(['hide_empty' => false]);
+
+            foreach ($categories as $cat) {
+                $slug = $cat->slug;
+
+                $new_rules[$slug . '/?$'] = 'index.php?category_name=' . $slug;
+                $new_rules[$slug . '/page/([0-9]{1,})/?$'] = 'index.php?category_name=' . $slug . '&paged=$matches[1]';
+                $new_rules[$slug . '/(.*)$'] = 'index.php?category_name=' . $slug . '&name=$matches[1]';
+            }
+
+            return $new_rules;
+        }
+
+        public static function termLink($xagio_url, $term, $taxonomy)
+        {
+            if ($taxonomy === 'category') {
+                $xagio_url = str_replace('/category/', '/', $xagio_url);
+            }
+            return $xagio_url;
+        }
+
+        public static function changeCategoryPermalinkStructure()
+        {
+            global $wp_rewrite;
+            $wp_rewrite->extra_permastructs['category']['struct'] = '%category%';
         }
 
         public static function setDefaultAiWizardLocation()
@@ -184,11 +258,9 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $value = sanitize_text_field(wp_unslash($_POST['value']));
+            $xagio_value = sanitize_text_field(wp_unslash($_POST['value']));
 
-            if (!empty($value)) {
-                update_option('XAGIO_LOCATION_DEFAULT_AI_LOCATION', $value);
-            }
+			update_option('XAGIO_LOCATION_DEFAULT_AI_LOCATION', $xagio_value);
 
             xagio_json('success', 'Default AI Wizard location changed.');
         }
@@ -201,31 +273,32 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $value = sanitize_text_field(wp_unslash($_POST['value']));
+            $xagio_value = sanitize_text_field(wp_unslash($_POST['value']));
 
-            if (!empty($value)) {
-                update_option('XAGIO_LOCATION_DEFAULT_AI_SEARCH_ENGINE', $value);
+            if (!empty($xagio_value)) {
+                update_option('XAGIO_LOCATION_DEFAULT_AI_SEARCH_ENGINE', $xagio_value);
             }
 
             xagio_json('success', 'Default AI Wizard search engine changed.');
         }
 
-        public static function setDefaultAuditLocation()
-        {
-            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+	    public static function setDefaultAuditLocation()
+	    {
+		    check_ajax_referer('xagio_nonce', '_xagio_nonce');
 
-            if (!isset($_POST['data'])) {
-                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
-            }
+		    $location     = isset($_POST['location']) ? sanitize_text_field(wp_unslash($_POST['location'])) : '';
+		    $locationCode = isset($_POST['location_code']) ? sanitize_text_field(wp_unslash($_POST['location_code'])) : '';
 
-            $data = sanitize_text_field(wp_unslash($_POST['data']));
+		    if ($location !== '' && $locationCode !== '') {
+			    $data = $location . ',' . $locationCode;
+		    } else {
+			    $data = '';
+		    }
 
-            if (!empty($data)) {
-                update_option('XAGIO_LOCATION_DEFAULT_AUDIT_LANGUAGE', $data);
-            }
+		    update_option('XAGIO_LOCATION_DEFAULT_AUDIT_LANGUAGE', $data);
 
-            xagio_json('success', 'Default Audit Location changed.');
-        }
+		    xagio_json('success', 'Default Audit Location changed.');
+	    }
 
         public static function setDefaultKeywordLanguage()
         {
@@ -235,10 +308,10 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $language = sanitize_text_field(wp_unslash($_POST['language']));
+            $xagio_language = sanitize_text_field(wp_unslash($_POST['language']));
 
-            if (!empty($language)) {
-                update_option('XAGIO_LOCATION_DEFAULT_KEYWORD_LANGUAGE', $language);
+            if (!empty($xagio_language)) {
+                update_option('XAGIO_LOCATION_DEFAULT_KEYWORD_LANGUAGE', $xagio_language);
             }
 
             xagio_json('success', 'Default Language changed.');
@@ -252,11 +325,9 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
-            $country = sanitize_text_field(wp_unslash($_POST['country']));
+            $xagio_country = sanitize_text_field(wp_unslash($_POST['country']));
 
-            if (!empty($country)) {
-                update_option('XAGIO_LOCATION_DEFAULT_KEYWORD_COUNTRY', $country);
-            }
+			update_option('XAGIO_LOCATION_DEFAULT_KEYWORD_COUNTRY', $xagio_country);
 
             xagio_json('success', 'Default Country changed.');
         }
@@ -271,15 +342,27 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
             $data = sanitize_text_field(wp_unslash($_POST['data']));
 
-            if (!empty($data)) {
+	        if ($data !== "" && $data !== null) {
                 update_option('XAGIO_LOCATION_DEFAULT_COUNTRY', $data);
                 update_option('XAGIO_LOCATION_DEFAULT_CITY', '');
+
+	            $xagio_output = XAGIO_API::apiRequest('rank_settings', 'POST', [
+		            'setting' => 'country',
+		            'domain' => XAGIO_DOMAIN,
+		            'country' => $data,
+		            'location' => ''
+	            ], $xagio_http_code);
+
                 xagio_json('success', 'Default Country changed.', $data);
-            }
+            } else {
+		        xagio_json('error', 'Something went wrong.');
+	        }
         }
 
         public static function getDefaultCountry()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $data = get_option('XAGIO_LOCATION_DEFAULT_COUNTRY');
             xagio_json('success', 'Default Country retrieved.', $data);
         }
@@ -295,11 +378,20 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             $data = sanitize_text_field(wp_unslash($_POST['data']));
 
             update_option('XAGIO_LOCATION_DEFAULT_CITY', $data);
+
+	        $xagio_output = XAGIO_API::apiRequest('rank_settings', 'POST', [
+		        'setting' => 'location',
+		        'domain' => XAGIO_DOMAIN,
+		        'location' => $data
+	        ], $xagio_http_code);
+
             xagio_json('success', 'Default City changed.', $data);
         }
 
         public static function getDefaultLocation()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $data = get_option('XAGIO_LOCATION_DEFAULT_CITY');
             xagio_json('success', 'Default City retrieved.', $data);
         }
@@ -315,12 +407,21 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
             if (!empty($data)) {
                 update_option('XAGIO_LOCATION_DEFAULT_SEARCH_ENGINE', $data);
+
+	            $xagio_output = XAGIO_API::apiRequest('rank_settings', 'POST', [
+		            'setting' => 'search_engine',
+		            'domain' => XAGIO_DOMAIN,
+		            'search_engine' => json_encode($data)
+	            ], $xagio_http_code);
+
                 xagio_json('success', 'Default Search Engine changed.', $data);
             }
         }
 
         public static function getDefaultSearchEngine($return = false)
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             $data = get_option('XAGIO_LOCATION_DEFAULT_SEARCH_ENGINE');
             if($return) {
                 return $data;
@@ -342,31 +443,29 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
         public static function captchaCommentVerify($commentdata)
         {
-            check_ajax_referer('xagio_nonce', '_xagio_nonce');
-
-            if (!isset($_POST['recaptcha_response'])) {
-                wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
+            if (!XAGIO_RECAPTCHA || empty(XAGIO_RECAPTCHA_SITE_KEY) || empty(XAGIO_RECAPTCHA_SECRET_KEY)) {
+                return $commentdata;
             }
 
-            if (XAGIO_RECAPTCHA && !empty(XAGIO_RECAPTCHA_SITE_KEY) && !empty(XAGIO_RECAPTCHA_SECRET_KEY)) {
+            // No token (third-party comment form or non-standard submission) — let
+            // WordPress handle the comment rather than rejecting it.
+            if (!isset($_POST['recaptcha_response'])) {
+                return $commentdata;
+            }
 
-                if (isset($_POST['recaptcha_response'])) {
-                    $recaptcha_response = sanitize_text_field(wp_unslash($_POST['recaptcha_response']));
-                    $response           = wp_remote_post('https://www.google.com/recaptcha/api/siteverify', [
-                        'body' => [
-                            'secret'   => XAGIO_RECAPTCHA_SECRET_KEY,
-                            'response' => $recaptcha_response
-                        ]
-                    ]);
+            $recaptcha_response = sanitize_text_field(wp_unslash($_POST['recaptcha_response']));
+            $xagio_response     = wp_remote_post('https://www.google.com/recaptcha/api/siteverify', [
+                'body' => [
+                    'secret'   => XAGIO_RECAPTCHA_SECRET_KEY,
+                    'response' => $recaptcha_response
+                ]
+            ]);
 
-                    $response_body = wp_remote_retrieve_body($response);
-                    $result        = json_decode($response_body);
+            $response_body = wp_remote_retrieve_body($xagio_response);
+            $xagio_result  = json_decode($response_body);
 
-                    if (!$result->success || $result->score < 0.5) {
-                        wp_die('<strong>ERROR</strong>: reCAPTCHA verification failed, please try again.');
-                    }
-                }
-
+            if (!$xagio_result || empty($xagio_result->success) || $xagio_result->score < 0.5) {
+                wp_die('<strong>ERROR</strong>: reCAPTCHA verification failed, please try again.');
             }
 
             return $commentdata;
@@ -377,7 +476,6 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             if (XAGIO_RECAPTCHA && !empty(XAGIO_RECAPTCHA_SITE_KEY) && !empty(XAGIO_RECAPTCHA_SECRET_KEY)) {
 
                 echo '<input type="hidden" name="recaptcha_response" id="recaptchaResponse">';
-                wp_nonce_field('xagio_nonce', '_xagio_nonce');
 
             }
         }
@@ -403,17 +501,17 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
                 if (isset($_POST['recaptcha_response'])) {
                     $recaptcha_response = sanitize_text_field(wp_unslash($_POST['recaptcha_response']));
-                    $response           = wp_remote_post('https://www.google.com/recaptcha/api/siteverify', [
+                    $xagio_response           = wp_remote_post('https://www.google.com/recaptcha/api/siteverify', [
                         'body' => [
                             'secret'   => XAGIO_RECAPTCHA_SECRET_KEY,
                             'response' => $recaptcha_response
                         ]
                     ]);
 
-                    $response_body = wp_remote_retrieve_body($response);
-                    $result        = json_decode($response_body);
+                    $response_body = wp_remote_retrieve_body($xagio_response);
+                    $xagio_result        = json_decode($response_body);
 
-                    if (!$result->success || $result->score < 0.5) {
+                    if (!$xagio_result->success || $xagio_result->score < 0.5) {
                         return new WP_Error('recaptcha_error', '<strong>ERROR</strong>: reCAPTCHA verification failed, please try again.');
                     }
                 }
@@ -441,7 +539,7 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
         public static function saveSettings_XAGIO_FORCE_HOMEPAGE_SCHEMA($option_value)
         {
-            if (!isset($_SERVER['SERVER_NAME'])) {
+            if (!defined('XAGIO_DOMAIN') || XAGIO_DOMAIN === '') {
                 wp_die('Required parameters are missing.', 'Missing Parameters', ['response' => 400]);
             }
 
@@ -450,7 +548,7 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 if (XAGIO_CONNECTED) {
                     XAGIO_API::apiRequest(
                         $endpoint = 'toggleForceSchema', $method = 'GET', [
-                            'domain'       => preg_replace('/^www\./', '', sanitize_text_field(wp_unslash($_SERVER['SERVER_NAME']))),
+                            'domain'       => XAGIO_DOMAIN,
                             'force_schema' => 1,
                         ]
                     );
@@ -461,7 +559,7 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 if (XAGIO_CONNECTED) {
                     XAGIO_API::apiRequest(
                         $endpoint = 'toggleForceSchema', $method = 'GET', [
-                            'domain'       => preg_replace('/^www\./', '', sanitize_text_field(wp_unslash($_SERVER['SERVER_NAME']))),
+                            'domain'       => XAGIO_DOMAIN,
                             'force_schema' => 0,
                         ]
                     );
@@ -498,10 +596,10 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
         public static function loadProfiles()
         {
-            $profiles = get_option("XAGIO_SEO_PROFILES");
+            $xagio_profiles = get_option("XAGIO_SEO_PROFILES");
 
-            if (isset($profiles)) {
-                xagio_json('success', 'Profiles successfully retrieved', $profiles);
+            if (isset($xagio_profiles)) {
+                xagio_json('success', 'Profiles successfully retrieved', $xagio_profiles);
             } else {
                 xagio_json('error', 'Profiles data not found.');
             }
@@ -535,21 +633,21 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                     }
 
                     // Process each field
-                    foreach ($fields as $field => $value) {
+                    foreach ($fields as $field => $xagio_value) {
                         // Always sanitize the field name
                         $field = sanitize_text_field($field);
 
-                        if (empty($value)) {
+                        if (empty($xagio_value)) {
                             unset($option[$type][$field]);
                         } else {
                             // Check if it's an "IMAGE" field to sanitize as a URL
                             if (strpos($field, 'IMAGE') !== false) {
-                                $value = sanitize_url(wp_unslash($value));
+                                $xagio_value = sanitize_url(wp_unslash($xagio_value));
                             } else {
                                 // Otherwise parse as boolean or treat as text
-                                $value = xagio_parse_bool(sanitize_text_field(wp_unslash($value)));
+                                $xagio_value = xagio_parse_bool(sanitize_text_field(wp_unslash($xagio_value)));
                             }
-                            $option[$type][$field] = $value;
+                            $option[$type][$field] = $xagio_value;
                         }
                     }
                 }
@@ -697,12 +795,6 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 update_option('XAGIO_GOOGLE_SEARCH_WINDOW_INURL', xagio_parse_bool($window_in_url));
             }
 
-
-
-
-
-
-
             if (isset($_POST['XAGIO_DEV_MODE'])) {
                 $dev_mode = sanitize_text_field(wp_unslash($_POST['XAGIO_DEV_MODE']));
                 update_option('XAGIO_DEV_MODE', xagio_parse_bool($dev_mode));
@@ -711,6 +803,11 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
             if (isset($_POST['XAGIO_DISABLE_UPLOADS'])) {
                 $disable_uploads = sanitize_text_field(wp_unslash($_POST['XAGIO_DISABLE_UPLOADS']));
                 update_option('XAGIO_DISABLE_UPLOADS', xagio_parse_bool($disable_uploads));
+            }
+
+            if (isset($_POST['XAGIO_REMOVE_CATEGORY_BASE'])) {
+                $remove_category_base = sanitize_text_field(wp_unslash($_POST['XAGIO_REMOVE_CATEGORY_BASE']));
+                update_option('XAGIO_REMOVE_CATEGORY_BASE', xagio_parse_bool($remove_category_base));
             }
 
             if (isset($_POST['XAGIO_RECAPTCHA'])) {
@@ -760,6 +857,8 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
         public static function fixCommonIssues()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             // updateAPIKeys
             XAGIO_SYNC::getAPIKeys();
             // updateSharedScripts
@@ -779,26 +878,23 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
 
         public static function updateBackupSettings()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             XAGIO_SYNC::getBackupSettings();
             xagio_json('success', "Successfully updated Backup settings on this website!");
         }
 
         public static function createBackup()
         {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
             xagio_jsonc(XAGIO_MODEL_BACKUPS::doBackup());
         }
 
-        public static function exportOptions()
+        // Options that the settings export writes and the import accepts
+        private static function exportOptionKeys()
         {
-            // Set headers for plain text and JSON download
-            header("Content-type: text/plain");
-            header('Content-Disposition: attachment; filename=Xagio_Export_Settings_' . gmdate('Y-m-d_H:i:s') . '.psexp');
-            header('Content-type: application/json');
-
-            global $wpdb;
-
-            // List of options to export
-            $all_wp_options = [
+            return [
                 'XAGIO_DISABLE_HTML_FOOTPRINT',
                 'XAGIO_DISABLE_WP_CANONICALS',
                 'XAGIO_FORCE_HOMEPAGE_SCHEMA',
@@ -838,18 +934,12 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'XAGIO_RECAPTCHA',
                 'ps_remove_footprint'
             ];
+        }
 
-            $return = [];
-            // Collect all options
-            foreach ($all_wp_options as $wp_option) {
-                $option_value = get_option($wp_option);
-                if ($option_value !== false) {
-                    $return['options'][$wp_option] = $option_value;
-                }
-            }
-
-            // List of post meta to export
-            $all_post_meta = [
+        // Post meta that the settings export writes and the import accepts
+        private static function exportMetaKeys()
+        {
+            return [
                 'XAGIO_SEO',
                 'XAGIO_SEO_SEARCH_PREVIEW_ENABLE',
                 'XAGIO_SEO_SOCIAL_ENABLE',
@@ -873,18 +963,45 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 'XAGIO_SEO_FACEBOOK_IMAGE',
                 'XAGIO_SEO_NOTES',
             ];
+        }
+
+        public static function exportOptions()
+        {
+            check_ajax_referer('xagio_nonce', '_xagio_nonce');
+
+            // Set headers for plain text and JSON download
+            header("Content-type: text/plain");
+            header('Content-Disposition: attachment; filename=Xagio_Export_Settings_' . gmdate('Y-m-d_H:i:s') . '.psexp');
+            header('Content-type: application/json');
+
+            global $wpdb;
+
+            // List of options to export
+            $all_wp_options = self::exportOptionKeys();
+
+            $return = [];
+            // Collect all options
+            foreach ($all_wp_options as $wp_option) {
+                $option_value = get_option($wp_option);
+                if ($option_value !== false) {
+                    $return['options'][$wp_option] = $option_value;
+                }
+            }
+
+            // List of post meta to export
+            $all_post_meta = self::exportMetaKeys();
 
             $by_id = [];
             // Collect all post meta
             foreach ($all_post_meta as $meta_key) {
                 // Securely prepare the query using wpdb::prepare
-                $results = $wpdb->get_results($wpdb->prepare("SELECT post_id, meta_key, meta_value FROM wp_postmeta WHERE meta_key = %s", $meta_key), ARRAY_A);
+                $results = $wpdb->get_results($wpdb->prepare("SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", $meta_key), ARRAY_A);
 
                 // Organize results by post ID
-                foreach ($results as $result) {
-                    $post_id = $result['post_id'];
-                    unset($result['post_id']); // Remove post_id from the individual result
-                    $by_id[$post_id][] = $result; // Store by post ID
+                foreach ($results as $xagio_result) {
+                    $post_id = $xagio_result['post_id'];
+                    unset($xagio_result['post_id']); // Remove post_id from the individual result
+                    $by_id[$post_id][] = $xagio_result; // Store by post ID
                 }
             }
 
@@ -906,16 +1023,16 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 xagio_json('error', 'File is not sent!');
             }
 
-            $file = map_deep(wp_unslash($_FILES['import_options_file']), 'sanitize_text_field');
+            $xagio_file = map_deep(wp_unslash($_FILES['import_options_file']), 'sanitize_text_field');
 
-            if ($file['error'] == UPLOAD_ERR_OK && is_uploaded_file($file['tmp_name'])) {
+            if ($xagio_file['error'] == UPLOAD_ERR_OK && is_uploaded_file($xagio_file['tmp_name'])) {
 
-                $info = pathinfo($file['name']);
+                $info = pathinfo($xagio_file['name']);
                 if ($info["extension"] != "psexp") {
                     xagio_json('error', 'File does not contain right extension!');
                 }
 
-                $json = xagio_file_get_contents($file['tmp_name']);
+                $json = xagio_file_get_contents($xagio_file['tmp_name']);
                 $json = @json_decode($json, TRUE);
 
                 if ($json === NULL && json_last_error() !== JSON_ERROR_NONE) {
@@ -929,15 +1046,29 @@ if (!class_exists('XAGIO_MODEL_SETTINGS')) {
                 $options  = $json['options'];
                 $postmeta = $json['postmeta'];
 
-                foreach ($options as $key => $option) {
-                    update_option($key, $option);
+                // Only the keys the export writes, so a crafted file cannot change other WordPress settings
+                $allowed_options = self::exportOptionKeys();
+                $allowed_meta    = self::exportMetaKeys();
+
+                foreach ($options as $xagio_key => $option) {
+                    if (!in_array($xagio_key, $allowed_options, TRUE)) {
+                        continue;
+                    }
+                    update_option($xagio_key, $option);
                 }
 
-                foreach ($postmeta as $key => $metas) {
-                    $post_id = $key;
-                    if (get_post_status($post_id) != FALSE) {
-                        foreach ($metas as $value) {
-                            update_post_meta($post_id, $value['meta_key'], maybe_unserialize($value['meta_value']));
+                foreach ($postmeta as $xagio_key => $metas) {
+                    $post_id = absint($xagio_key);
+                    if ($post_id && get_post_status($post_id) != FALSE && is_array($metas)) {
+                        foreach ($metas as $xagio_value) {
+                            if (!isset($xagio_value['meta_key'], $xagio_value['meta_value']) || !in_array($xagio_value['meta_key'], $allowed_meta, TRUE)) {
+                                continue;
+                            }
+                            $meta_value = $xagio_value['meta_value'];
+                            if (is_serialized($meta_value)) {
+                                $meta_value = @unserialize(trim($meta_value), ['allowed_classes' => FALSE]);
+                            }
+                            update_post_meta($post_id, $xagio_value['meta_key'], $meta_value);
                         }
                     }
                 }
